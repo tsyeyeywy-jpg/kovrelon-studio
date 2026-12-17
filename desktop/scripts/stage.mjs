@@ -11,6 +11,22 @@ const root = path.resolve(desk, '..');
 const out = path.join(desk, 'bundle');
 const run = (cmd, cwd = root) => (console.log(`> ${cmd}`), execSync(cmd, { cwd, stdio: 'inherit' }));
 
+// electron-builder deletes release/win-unpacked first. On Windows that fails with EBUSY
+// when the previously built app is still running from it (or the tray icon is still
+// there, or an Explorer window has the folder open). Check before the long build.
+const unpacked = path.join(desk, 'release', 'win-unpacked');
+if (fs.existsSync(unpacked)) {
+  try {
+    fs.rmSync(unpacked, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
+  } catch (e) {
+    console.error(`\n  Папка ${unpacked} занята (${e.code ?? e.message}).`);
+    console.error('  Скорее всего, запущена прошлая сборка Nexus AI Studio из этой папки.');
+    console.error('  Закройте Nexus AI Studio (и значок в трее: правый клик → Выход),');
+    console.error('  закройте окна Проводника с этой папкой и запустите сборку снова.\n');
+    process.exit(1);
+  }
+}
+
 if (!process.argv.includes('--no-build')) run('npm run build');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'server'), { recursive: true });
