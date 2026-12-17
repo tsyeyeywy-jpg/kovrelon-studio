@@ -1,3 +1,4 @@
+import { ComputerBanner } from './ComputerBanner';
 import { useRef, useState } from 'react';
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import { Activity, Brain, Loader2, SlidersHorizontal } from 'lucide-react';
@@ -88,6 +89,7 @@ export function ChatView() {
           />
         )}
       </div>
+      <ComputerBanner />
       <Composer />
     </section>
   );

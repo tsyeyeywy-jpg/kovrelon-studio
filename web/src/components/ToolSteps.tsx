@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import {
   Check, X, ChevronRight, FileText, FilePlus2, FilePen, FolderPlus, FolderTree, Search, Trash2, Terminal, Archive, FileSpreadsheet, FileType2, Info, GitBranch, Copy, MoveRight,
-  Loader2, ShieldAlert, Download, Eye, ExternalLink, Save, FolderOpen, Globe, Image as ImageIcon, FileCode2, FileArchive, Braces, Type,
+  Loader2, ShieldAlert, Download, Eye, ExternalLink, Save, FolderOpen, Globe, Image as ImageIcon, FileCode2, FileArchive, Braces, Type, MousePointerClick, Keyboard, Camera, Monitor, Mouse,
 } from 'lucide-react';
 import type { Artifact, Message, ToolStep, WsRef } from '../lib/api';
 import { api, wsRaw, wsZip } from '../lib/api';
@@ -31,6 +31,13 @@ const TOOL_META: Record<string, { label: string; icon: typeof FileText; phase: s
   run_command: { label: 'Команда', icon: Terminal, phase: 'Запуск команд' },
   git_status: { label: 'git status', icon: GitBranch, phase: 'Чтение проекта' },
   git_diff: { label: 'git diff', icon: GitBranch, phase: 'Чтение проекта' },
+  computer_status: { label: 'Проверка подключения к ПК', icon: Monitor, phase: 'Управление компьютером' },
+  computer_open_window: { label: 'Доступ к окну', icon: Monitor, phase: 'Управление компьютером' },
+  computer_screenshot: { label: 'Снимок окна', icon: Camera, phase: 'Управление компьютером' },
+  computer_click: { label: 'Клик', icon: MousePointerClick, phase: 'Управление компьютером' },
+  computer_type: { label: 'Ввод текста', icon: Keyboard, phase: 'Управление компьютером' },
+  computer_key: { label: 'Клавиши', icon: Keyboard, phase: 'Управление компьютером' },
+  computer_scroll: { label: 'Прокрутка', icon: Mouse, phase: 'Управление компьютером' },
 };
 const STATUS: Record<ToolStep['status'], { label: string; cls: string }> = {
   running: { label: 'выполняется', cls: 'text-cyan' },
@@ -40,7 +47,7 @@ const STATUS: Record<ToolStep['status'], { label: string; cls: string }> = {
   rejected: { label: 'отклонено', cls: 'text-faint' },
   invalid: { label: 'неверный вызов', cls: 'text-danger' },
 };
-const RISK: Record<string, string> = { safe: 'чтение', routine: 'изменение файлов', elevated: 'повышенный риск', destructive: 'необратимое действие', external: 'сеть / внешнее действие' };
+const RISK: Record<string, string> = { safe: 'чтение', routine: 'изменение файлов', elevated: 'повышенный риск', destructive: 'необратимое действие', external: 'сеть / внешнее действие', sensitive: 'действие на компьютере', normal: 'действие на компьютере', blocked: 'запрещено' };
 
 function argSummary(s: ToolStep): string {
   const a = s.args;
@@ -109,7 +116,7 @@ export const ToolCard = memo(function ToolCard({ s, streamId }: { s: ToolStep; s
         <span className={`shrink-0 ${st.cls}`}>{st.label}</span>
         {s.ms !== undefined && <span className="shrink-0 text-faint">{s.ms < 1000 ? `${s.ms} мс` : `${(s.ms / 1000).toFixed(1)} с`}</span>}
       </button>
-      {open && (
+      {(open || waiting) && (
         <div className="space-y-2 border-t border-line-soft px-2.5 py-2">
           {s.risk && s.risk !== 'safe' && (
             <div className="flex items-center gap-1.5 text-faint"><ShieldAlert size={12} className={s.risk === 'routine' ? 'text-muted' : 'text-warn'} /> {RISK[s.risk] ?? s.risk}{s.reason ? `: ${s.reason}` : ''}</div>
@@ -120,7 +127,7 @@ export const ToolCard = memo(function ToolCard({ s, streamId }: { s: ToolStep; s
             <div className="space-y-1.5">
               <input className="input text-xs" placeholder="Комментарий для модели (необязательно)" value={note} onChange={(e) => setNote(e.target.value)} />
               <div className="flex gap-1.5">
-                <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}><Check size={13} /> {s.name === 'run_command' ? 'Выполнить' : s.name === 'delete_file' ? 'Удалить' : 'Применить'}</button>
+                <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}><Check size={13} /> {s.name === 'run_command' ? 'Выполнить' : s.name === 'delete_file' ? 'Удалить' : s.name.startsWith('computer_') ? 'Разрешить' : 'Применить'}</button>
                 <button className="btn" disabled={busy} onClick={() => decide(false)}><X size={13} /> Отклонить</button>
               </div>
             </div>

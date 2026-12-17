@@ -57,6 +57,8 @@ export const SettingsSchema = z.object({
   /** UI theme customisation (Phase 72). */
   themePreset: z.enum(['nexus', 'graphite', 'midnight', 'aurora', 'paper']).default('nexus'),
   uiScale: z.number().min(0.75).max(2).default(1),
+  /** Computer Use in chat: off until the user turns it on. confirm 'assist' asks for every action. */
+  computerUse: z.object({ enabled: z.boolean().default(false), confirm: z.enum(['task', 'assist']).default('task') }).default({ enabled: false, confirm: 'task' }),
   bookmarks: z.array(z.object({ messageId: z.string().max(64), conversationId: z.string().max(64), note: z.string().max(200).default(''), at: z.number() })).max(500).default([]),
 });
 export type Settings = z.infer<typeof SettingsSchema>;

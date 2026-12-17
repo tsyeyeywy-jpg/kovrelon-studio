@@ -14,6 +14,7 @@ import { ModelMenu } from './composer/ModelMenu';
 import { ReasoningMenu } from './composer/ReasoningMenu';
 import { ModelSettings } from './composer/ModelSettings';
 import { ContextRing } from './composer/ContextRing';
+import { WorkspaceMenu } from './composer/WorkspaceMenu';
 
 const DOC_ACCEPT = '.pdf,.docx,.txt,.md,.csv,.tsv,.json,.yaml,.yml,.log,.ini,.toml,.xml,.c,.h,.cpp,.cc,.hpp,.cs,.py,.js,.ts,.tsx,.jsx,.html,.css,.rs,.go,.java,.lua,.hlsl,.hlsli,.fx,.glsl,.vert,.frag,.comp,.shader,.sh,.ps1,.bat,.cmd,.cmake,.sql';
 const MAX_DOCS = 8;
@@ -172,6 +173,7 @@ export function Composer() {
             <ReasoningMenu value={current.options.reasoning} plan={plan} onChange={(v) => updateConversation(current.id, { options: { ...current.options, reasoning: v, think: undefined } })} />
           )}
           <ToolsChip />
+          <WorkspaceMenu />
           <div className="min-w-2 flex-1" />
           {current && <ModelSettings plan={plan} />}
           <ContextRing />

@@ -388,6 +388,7 @@ export interface Settings {
   network?: { github: boolean; modelLibrary: boolean };
   themePreset?: ThemePreset;
   uiScale?: number;
+  computerUse?: { enabled: boolean; confirm: 'task' | 'assist' };
   bookmarks?: { messageId: string; conversationId: string; note: string; at: number }[];
 }
 export interface ProbeReport { model: string; digest: string; createdAt: number; results: { id: 'vision' | 'thinking' | 'tools'; status: 'pass' | 'fail' | 'skipped' | 'error'; detail: string; ms: number }[] }
@@ -468,7 +469,8 @@ export type CuMode = 'observe' | 'assist' | 'task';
 export interface CuWindow { hwnd: string; title: string; pid: number; process: string; protected: boolean; minimized: boolean }
 export interface CuLog { seq: number; t: number; kind: 'info' | 'snapshot' | 'model' | 'action' | 'result' | 'blocked' | 'approval' | 'decision' | 'error' | 'done'; text: string; risk?: 'routine' | 'sensitive' | 'blocked' }
 export interface CuSession { id: string; mode: CuMode; model: string; task: string; windows: CuWindow[]; status: 'idle' | 'running' | 'paused' | 'awaiting_approval' | 'done' | 'stopped' | 'error'; startedAt: number; endedAt: number | null; steps: number; maxSteps: number; maxMinutes: number; pending: { id: string; action: Record<string, unknown>; window: string; reason: string } | null; error?: string; summary?: string }
-export interface CuStatus { platform: string; available: { ok: boolean; reason?: string }; session: CuSession | null; log: CuLog[]; lastImage: { at: number; title: string } | null }
+export interface CuStatus { platform: string; available: { ok: boolean; reason?: string }; session: CuSession | null; log: CuLog[]; lastImage: { at: number; title: string } | null; chat?: CuChatStatus; enabled?: boolean }
+export interface CuChatStatus { available: { ok: boolean; reason?: string }; active: boolean; chats: { conversationId: string; windows: string[]; current: string | null }[] }
 
 export interface GitHubAccount { login: string; name: string | null; avatar: string | null; scopes: string[]; method: 'device' | 'pat'; expiresAt: number | null; needsReauth: boolean; active: boolean }
 export interface GitHubStatus { configured: boolean; clientIdSource: 'settings' | 'env' | null; connected: boolean; login?: string; scopes?: string[]; account: GitHubAccount | null; accounts: GitHubAccount[]; protection: 'dpapi' | 'file-key'; scopeInfo: Record<string, string> }
@@ -490,6 +492,8 @@ export const api = {
   cuStart: (b: { mode: CuMode; model: string; task: string; windows: string[]; maxSteps?: number; maxMinutes?: number }) => req<CuSession>('POST', '/api/cu/session', b),
   cuObserve: (question: string) => req<{ answer: string }>('POST', '/api/cu/observe', { question }),
   cuDecide: (id: string, approve: boolean, note?: string) => req('POST', '/api/cu/decide', { id, approve, note }),
+  cuCheck: () => req<{ ok: boolean; ms: number; windows: number; reason?: string }>('POST', '/api/cu/check', {}),
+  cuRevoke: (conversationId?: string) => req<CuChatStatus>('POST', '/api/cu/revoke', conversationId ? { conversationId } : {}),
   cuStop: () => req<{ stopped: boolean }>('POST', '/api/cu/stop', {}),
   cuPause: () => req('POST', '/api/cu/pause', {}),
   cuResume: () => req('POST', '/api/cu/resume', {}),

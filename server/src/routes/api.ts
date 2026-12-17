@@ -91,6 +91,7 @@ export async function apiRoutes(app: FastifyInstance, ctx: AppContext) {
           network: SettingsSchema.shape.network.optional(),
           themePreset: SettingsSchema.shape.themePreset.optional(),
           uiScale: SettingsSchema.shape.uiScale.optional(),
+          computerUse: SettingsSchema.shape.computerUse.optional(),
         })
         .strict()
         .parse(req.body);

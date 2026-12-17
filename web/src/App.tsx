@@ -22,7 +22,6 @@ const ProjectsPage = lazy(() => import('./pages/ProjectsPage'));
 const GitPage = lazy(() => import('./pages/GitPage'));
 const PerfPage = lazy(() => import('./pages/PerfPage'));
 const SkillsPage = lazy(() => import('./pages/SkillsPage'));
-const ComputerUsePage = lazy(() => import('./pages/ComputerUsePage'));
 const MemoryPage = lazy(() => import('./pages/MemoryPage'));
 
 export function App() {
@@ -89,7 +88,6 @@ export function App() {
           {view === 'github' && <GitPage />}
           {view === 'perf' && <PerfPage />}
           {view === 'skills' && <SkillsPage />}
-          {view === 'cu' && <ComputerUsePage />}
           {view === 'memory' && <MemoryPage />}
         </Suspense>
       </div>
@@ -232,4 +230,4 @@ function DesktopTitleBar() {
     </div>
   );
 }
-const VIEW_TITLES: Record<string, string> = { chat: 'Чат', models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', cu: 'Computer Use', memory: 'Память' };
+const VIEW_TITLES: Record<string, string> = { chat: 'Чат', models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', memory: 'Память' };

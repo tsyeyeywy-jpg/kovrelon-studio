@@ -6,7 +6,16 @@ import { openSse } from '../lib/sse.js';
 export async function cuRoutes(app: FastifyInstance, ctx: AppContext) {
   const cu = ctx.cu;
 
-  app.get('/api/cu/status', async () => ({ platform: process.platform, available: cu.available, ...cu.status() }));
+  app.get('/api/cu/status', async () => ({ platform: process.platform, available: cu.available, ...cu.status(), chat: ctx.computer.status(), enabled: ctx.settings.get().computerUse.enabled }));
+  /** Forget windows approved in chats (all, or one chat). */
+  app.post('/api/cu/revoke', async (req) => {
+    const b = z.object({ conversationId: z.string().max(64).optional() }).strict().parse(req.body ?? {});
+    ctx.computer.revoke(b.conversationId);
+    return ctx.computer.status();
+  });
+
+  /** Settings → Computer Use → "Проверить подключение". */
+  app.post('/api/cu/check', async () => ctx.computer.check());
 
   /** Window list for the picker. The UI calls this only when the user opens it; nothing goes to a model. */
   app.get('/api/cu/windows', async (_req, reply) => {
@@ -61,7 +70,11 @@ export async function cuRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   /** Emergency stop. Also called by the desktop app's global shortcut. */
-  app.post('/api/cu/stop', async () => ({ stopped: cu.stop() }));
+  app.post('/api/cu/stop', async () => {
+    const a = cu.stop();
+    const b = ctx.computer.stopAll();
+    return { stopped: a || b };
+  });
   app.post('/api/cu/pause', async (_req, reply) => (cu.pause() ? { ok: true } : reply.code(409).send({ error: 'Сессия не выполняется' })));
   app.post('/api/cu/resume', async (_req, reply) => (cu.resumeSession() ? { ok: true } : reply.code(409).send({ error: 'Сессия не на паузе' })));
 

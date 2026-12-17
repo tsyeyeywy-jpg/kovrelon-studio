@@ -9,6 +9,7 @@ import { toolsFor } from '../toolkit/registry.js';
 import { skillToolFilter } from './skills.js';
 import { newId } from '../lib/ids.js';
 import { chunkPages, selectContext } from '../docs/retrieve.js';
+import { COMPUTER_PROMPT, COMPUTER_TEXT_PROMPT } from '../cu/chatComputer.js';
 /** Rough chars-per-token for mixed RU/EN/code text; used only for budgeting. */
 const CHARS_PER_TOKEN = 3;
 const DEFAULT_CTX = 4096;
@@ -208,7 +209,13 @@ export class ChatService {
                 toolNotes.push(`Индекс проекта: добавлено фрагментов — ${parts.length} (${[...new Set(hits.slice(0, parts.length).map((h) => h.path))].slice(0, 3).join(', ')}).`);
             }
         }
-        const system = [base, this.customSkillPrompt(conv.projectId ?? undefined), conv.systemPrompt?.trim(), mem.text, projCtx].filter(Boolean).join('\n\n');
+        const cuWanted = !!this.tools?.computer && !!st?.computerUse.enabled && conv.mode !== 'plan' && conv.mode !== 'review' && (conv.options.tools ?? st?.chatTools) !== 'off';
+        // Models without native tool calling (e.g. gemma3) still get Computer Use, with calls written as text.
+        const cuText = cuWanted && !tp.active && tp.reason === 'unsupported';
+        const cuOn = cuWanted && (tp.active || cuText);
+        if (cuOn)
+            toolNotes.push(this.tools.computer.available.ok ? `Computer Use включён: ИИ может попросить доступ к окну${profile.capabilities.includes('vision') ? '' : ' (модель без vision: видит только список элементов окна, без изображения)'}.` : `Computer Use включён в настройках, но недоступен: ${this.tools.computer.available.reason}`);
+        const system = [base, cuOn ? COMPUTER_PROMPT : '', cuText ? COMPUTER_TEXT_PROMPT : '', this.customSkillPrompt(conv.projectId ?? undefined), conv.systemPrompt?.trim(), mem.text, projCtx].filter(Boolean).join('\n\n');
         // Model defaults (Models page) sit under the conversation's own options.
         const merged = { ...this.models.getDefaults(conv.model), ...conv.options };
         const { think: rawThink, keep_alive, preset: _p, reasoning, ...options } = merged;
@@ -314,16 +321,22 @@ export class ChatService {
             metrics.wall_ms = Date.now() - t0;
             return metrics;
         };
+        let cuBegan = false;
         try {
-            if (tp.active && this.tools) {
+            if ((tp.active || cuText) && this.tools) {
                 const t = this.tools;
                 loopSteps = [];
+                const cc = cuOn ? t.computer : undefined;
+                if (cc)
+                    (cc.begin(conversationId, ac), (cuBegan = true));
                 const r = await runToolLoop({
+                    computer: cc ? { cc, conversationId, vision: profile.capabilities.includes('vision'), confirm: t.settings().computerUse.confirm } : undefined,
                     client: this.getClient(),
                     request: built.request,
-                    scope: tp.scope,
-                    tools: tp.names,
-                    policy: tp.policy,
+                    scope: tp.active ? tp.scope : this.tools.workspaces.scopeFor(conv),
+                    tools: tp.active ? tp.names : [],
+                    policy: tp.active ? tp.policy : 'ask',
+                    native: tp.active,
                     maxSteps: t.settings().toolMaxSteps,
                     numCtx,
                     signal,
@@ -414,6 +427,8 @@ export class ChatService {
                 ev.error({ kind: oe.kind, message: oe.message, hint: oe.hint, message_id: msg.id });
         }
         finally {
+            if (cuBegan)
+                this.tools?.computer?.end(conversationId);
             this.streams.end(streamId);
         }
     }

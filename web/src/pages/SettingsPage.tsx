@@ -24,7 +24,7 @@ export default function SettingsPage() {
   if (!s) return null;
   const save = async () => {
     try {
-      await saveSettings({ ollamaUrl: s.ollamaUrl || undefined, language: s.language, theme: s.theme, accent: s.accent, keepAlive: s.keepAlive, lowResourceMode: s.lowResourceMode, statusPollSeconds: s.statusPollSeconds, defaultModel: s.defaultModel, ffmpegPath: s.ffmpegPath ?? '', ffprobePath: s.ffprobePath ?? '', whisperPath: s.whisperPath ?? '', whisperModel: s.whisperModel ?? '', tesseractPath: s.tesseractPath ?? '', nvidiaSmiPath: s.nvidiaSmiPath ?? '', pauseBackground: !!s.pauseBackground, hardwarePreset: s.hardwarePreset, customVramGb: s.customVramGb, themePreset: s.themePreset, uiScale: s.uiScale, routing: s.routing, network: s.network, verifyIncludeDirs: s.verifyIncludeDirs, backupEveryHours: s.backupEveryHours, backupKeep: s.backupKeep });
+      await saveSettings({ ollamaUrl: s.ollamaUrl || undefined, language: s.language, theme: s.theme, accent: s.accent, keepAlive: s.keepAlive, lowResourceMode: s.lowResourceMode, statusPollSeconds: s.statusPollSeconds, defaultModel: s.defaultModel, ffmpegPath: s.ffmpegPath ?? '', ffprobePath: s.ffprobePath ?? '', whisperPath: s.whisperPath ?? '', whisperModel: s.whisperModel ?? '', tesseractPath: s.tesseractPath ?? '', nvidiaSmiPath: s.nvidiaSmiPath ?? '', pauseBackground: !!s.pauseBackground, hardwarePreset: s.hardwarePreset, customVramGb: s.customVramGb, themePreset: s.themePreset, uiScale: s.uiScale, routing: s.routing, network: s.network, verifyIncludeDirs: s.verifyIncludeDirs, backupEveryHours: s.backupEveryHours, backupKeep: s.backupKeep, computerUse: s.computerUse });
       toast('ok', t('settings.saved'));
     } catch (e) {
       toast('error', (e as Error).message);
@@ -125,6 +125,7 @@ export default function SettingsPage() {
         <AppearanceCard s={s} setS={setS} />
         <RoutingCard s={s} setS={setS} />
         <VerifyCard s={s} setS={setS} />
+        <ComputerUseCard s={s} setS={setS} />
         <NetworkCard s={s} setS={setS} />
         <BackupsCard s={s} setS={setS} />
         <div className="card space-y-3 p-5">
@@ -276,6 +277,80 @@ function VerifyCard({ s, setS }: CardProps) {
         <textarea className="input min-h-[64px] font-mono text-xs" value={dirs} onChange={(e) => setS({ ...s, verifyIncludeDirs: e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) })} />
       </Field>
       <button className="btn text-xs" onClick={load}>Проверить снова</button>
+    </div>
+  );
+}
+
+function ComputerUseCard({ s, setS }: CardProps) {
+  const { toast, saveSettings } = useApp();
+  const cu = s.computerUse ?? { enabled: false, confirm: 'task' as const };
+  const [st, setSt] = useState<Awaited<ReturnType<typeof api.cuStatus>> | null>(null);
+  const [check, setCheck] = useState<Awaited<ReturnType<typeof api.cuCheck>> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api.cuStatus().then(setSt).catch(() => setSt(null));
+  useEffect(() => void load(), []);
+  const avail = st?.chat?.available ?? st?.available;
+  // The switch is applied at once (not only on «Сохранить»): it decides whether the next answer may offer computer tools.
+  const apply = async (next: typeof cu) => {
+    setS({ ...s, computerUse: next });
+    try {
+      await saveSettings({ computerUse: next });
+      toast('ok', next.enabled ? 'Computer Use в чате включён' : 'Computer Use выключен');
+    } catch (e) {
+      toast('error', (e as Error).message);
+    }
+  };
+  const test = async () => {
+    setBusy(true);
+    try {
+      setCheck(await api.cuCheck());
+    } catch (e) {
+      setCheck({ ok: false, ms: 0, windows: 0, reason: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const forget = async (conversationId?: string) => {
+    await api.cuRevoke(conversationId).catch((e) => toast('error', (e as Error).message));
+    void load();
+  };
+  const chats = st?.chat?.chats ?? [];
+  return (
+    <div className="card space-y-3 p-5" id="settings-computer-use">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-medium">Computer Use в чате</div>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] ${avail?.ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>{avail ? (avail.ok ? 'доступен в этой системе' : 'недоступен') : '…'}</span>
+      </div>
+      <p className="text-xs text-faint">Когда включено, ИИ в обычном чате может проверить подключение к компьютеру, попросить доступ к конкретному окну и управлять им: клики, ввод текста, клавиши, прокрутка. Каждое окно вы разрешаете отдельно, поля паролей и системные сочетания клавиш заблокированы. Экстренная остановка: Ctrl+Shift+F12 (в приложении) или кнопка «Стоп» в чате.</p>
+      {avail && !avail.ok && <p className="text-xs text-amber-400">{avail.reason}</p>}
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={cu.enabled} onChange={(e) => void apply({ ...cu, enabled: e.target.checked })} />
+        <span><span className="text-sm">Разрешить ИИ управлять компьютером из чата</span><br /><span className="text-xs text-faint">Нужна модель с инструментами (tools). Если у модели их нет, Nexus переводит её на текстовые вызовы — маленькие модели справляются с этим хуже.</span></span>
+      </label>
+      <Field label="Подтверждения">
+        <select className="input" value={cu.confirm} disabled={!cu.enabled} onChange={(e) => void apply({ ...cu, confirm: e.target.value as 'task' | 'assist' })}>
+          <option value="task">Спрашивать только опасные действия (удалить, отправить, оплатить, запуск командной строки)</option>
+          <option value="assist">Спрашивать перед каждым действием</option>
+        </select>
+      </Field>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn" disabled={busy} onClick={() => void test()}>{busy ? 'Проверяю…' : 'Проверить подключение'}</button>
+        {check && (check.ok
+          ? <span className="text-xs text-emerald-400">Подключение работает: помощник запустился за {check.ms} мс, видно окон: {check.windows}. Снимки не делались.</span>
+          : <span className="text-xs text-red-400">Не работает: {check.reason}</span>)}
+      </div>
+      {chats.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-xs text-faint">Разрешённые окна (до перезапуска Nexus):</div>
+          {chats.map((c) => (
+            <div key={c.conversationId} className="flex items-center justify-between gap-2 rounded-md bg-panel px-2 py-1 text-xs">
+              <span className="truncate">{c.windows.join(', ')}</span>
+              <button className="btn btn-ghost h-6 px-2 text-xs" onClick={() => void forget(c.conversationId)}>Забыть</button>
+            </div>
+          ))}
+          <button className="btn btn-ghost h-7 text-xs" onClick={() => void forget()}>Забыть все</button>
+        </div>
+      )}
     </div>
   );
 }

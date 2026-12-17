@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Puzzle, MessageSquare, FolderGit2, Boxes, Image, Clapperboard, Gauge, Settings, Stethoscope, GitBranch, Plus, Search, Archive, MoreHorizontal, Pin, Folder, Trash2, Pencil, Download, ArchiveRestore, MousePointerClick, Brain } from 'lucide-react';
+import { Puzzle, MessageSquare, FolderGit2, Boxes, Image, Clapperboard, Gauge, Settings, Stethoscope, GitBranch, Plus, Search, Archive, MoreHorizontal, Pin, Folder, Trash2, Pencil, Download, ArchiveRestore, Brain } from 'lucide-react';
 import { useApp, type View } from '../store';
 import { useT, type TKey } from '../lib/i18n';
 import { relTime } from '../lib/format';
@@ -17,7 +17,6 @@ const NAV: { view: View; icon: typeof MessageSquare; key: TKey; soon?: string }[
   { view: 'perf', icon: Gauge, key: 'nav.perf' },
   { view: 'memory', icon: Brain, key: 'nav.memory' },
   { view: 'skills', icon: Puzzle, key: 'nav.skills' },
-  { view: 'cu', icon: MousePointerClick, key: 'nav.cu' },
 ];
 
 export function NavRail() {

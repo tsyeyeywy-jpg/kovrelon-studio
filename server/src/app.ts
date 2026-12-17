@@ -19,6 +19,7 @@ import { verifyRoutes } from './routes/verify.js';
 import { intelRoutes } from './routes/intel.js';
 import { MemoryRepo } from './services/memory.js';
 import { ProjectIndexer } from './projects/indexer.js';
+import { ChatComputer } from './cu/chatComputer.js';
 import { BackupService, applyPendingRestore } from './services/backup.js';
 import { backupRoutes } from './routes/backup.js';
 import { storageRoutes } from './routes/storage.js';
@@ -71,6 +72,7 @@ export interface AppContext {
   memory: MemoryRepo;
   indexer: ProjectIndexer;
   backups: BackupService;
+  computer: ChatComputer;
   client(): OllamaClient;
   resetClient(): void;
   version: string;
@@ -113,11 +115,13 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
   const memory = new MemoryRepo(db);
   const indexer = new ProjectIndexer(db);
   const backups = new BackupService(db, cfg.dataDir, { everyHours: () => settings.get().backupEveryHours, keep: () => settings.get().backupKeep, dbFile: opts.dbFile });
-  const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer });
+  const cuHelper = opts.cuHelper ?? new WindowsHelper();
+  const computer = new ChatComputer(cuHelper);
+  const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer });
   const agent = new AgentManager({ db, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
   const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
   const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });
-  const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(opts.cuHelper ?? new WindowsHelper(), { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, client: getClient, resetClient: () => (client = null), version: VERSION };
+  const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, client: getClient, resetClient: () => (client = null), version: VERSION };
 
   // Recover messages left 'streaming' by a crash or forced shutdown.
   db.prepare("UPDATE messages SET status = CASE WHEN content = '' THEN 'error' ELSE 'interrupted' END, error = COALESCE(error, 'Server stopped during generation') WHERE status = 'streaming'").run();

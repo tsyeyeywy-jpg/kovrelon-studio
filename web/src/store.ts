@@ -3,7 +3,7 @@ import { api, postSse, ApiError, type Conversation, type Message, type ModelEntr
 import type { PreviewTarget } from './components/PreviewPane';
 import { desktop } from './lib/desktop';
 
-export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'cu' | 'memory';
+export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory';
 
 interface Toast {
   id: number;
