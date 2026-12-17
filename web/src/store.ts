@@ -3,7 +3,7 @@ import { api, postSse, ApiError, type Conversation, type Message, type ModelEntr
 import type { PreviewTarget } from './components/PreviewPane';
 import { desktop } from './lib/desktop';
 
-export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory';
+export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory' | 'knowledge' | 'arena' | 'prompts';
 
 interface Toast {
   id: number;
@@ -20,6 +20,8 @@ interface StreamState {
   adjustments: string[];
   /** Current app-level reasoning pass (Ultra/Max), if any. */
   phase?: { phase: 'draft' | 'review' | 'final'; index: number; total: number; label: string };
+  /** Pipeline stage running now (Phase 101). */
+  stage?: { stage: 'plan' | 'code' | 'review' | 'verify'; model: string | null; status: string; index: number; total: number };
 }
 
 interface AppState {
@@ -340,6 +342,12 @@ async function runGenerate(conversationId: string, regenerate: boolean) {
           if (data.content) pending.content += data.content;
           if (data.thinking) pending.thinking += data.thinking;
           if (!raf) raf = requestAnimationFrame(flush);
+        } else if (event === 'stage') {
+          const id = get().stream?.messageId;
+          set((s) => ({
+            stream: s.stream && { ...s.stream, stage: data },
+            messages: data.entry ? s.messages.map((m) => (m.id === id ? { ...m, workflow: [...(m.workflow ?? []), data.entry] } : m)) : s.messages,
+          }));
         } else if (event === 'phase') {
           if (raf) cancelAnimationFrame(raf), flush();
           const id = get().stream?.messageId;
@@ -372,6 +380,8 @@ async function runGenerate(conversationId: string, regenerate: boolean) {
         } else if (event === 'done') {
           if (raf) cancelAnimationFrame(raf), flush();
           set((s) => ({ messages: s.messages.map((m) => (m.id === data.message.id ? data.message : m)) }));
+          const vs = get().settings?.voice;
+          if (vs?.autoSpeak && data.message.content) void import('./components/composer/BoostMenu').then((m) => m.speak(String(data.message.content), vs));
           if (!document.hasFocus()) void desktop()?.notify('done', 'Ответ готов', String(data.message.content ?? '').slice(0, 140)).catch(() => {});
         } else if (event === 'error') {
           if (raf) cancelAnimationFrame(raf), flush();

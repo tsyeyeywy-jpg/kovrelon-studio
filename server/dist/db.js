@@ -230,6 +230,67 @@ const MIGRATIONS = [
     PRIMARY KEY (model, digest)
   );
   `,
+    // 0.8 — summaries (smart context), checkpoints, knowledge base, prompt library, model arena.
+    `
+  CREATE TABLE conversation_summaries (
+    conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+    upto_seq INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    model TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE checkpoints (
+    id TEXT PRIMARY KEY,
+    ws_root TEXT NOT NULL,
+    conversation_id TEXT,
+    message_id TEXT,
+    label TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    rolled_back_at INTEGER
+  );
+  CREATE INDEX checkpoints_ws ON checkpoints(ws_root, created_at);
+  CREATE TABLE checkpoint_files (
+    checkpoint_id TEXT NOT NULL REFERENCES checkpoints(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    version_id TEXT NOT NULL,
+    PRIMARY KEY (checkpoint_id, path)
+  );
+  CREATE TABLE kb_docs (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    source TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    chunks INTEGER NOT NULL,
+    embed_model TEXT NOT NULL,
+    dims INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE kb_chunks (
+    doc_id TEXT NOT NULL REFERENCES kb_docs(id) ON DELETE CASCADE,
+    idx INTEGER NOT NULL,
+    page INTEGER,
+    text TEXT NOT NULL,
+    vec BLOB NOT NULL,
+    PRIMARY KEY (doc_id, idx)
+  );
+  CREATE TABLE prompt_library (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    body TEXT NOT NULL,
+    builtin INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE arena_runs (
+    id TEXT PRIMARY KEY,
+    prompt TEXT NOT NULL,
+    result TEXT NOT NULL,
+    vote TEXT,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 export function openDb(dataDir, file = 'nexus.db') {
     fs.mkdirSync(dataDir, { recursive: true });

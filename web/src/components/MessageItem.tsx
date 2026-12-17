@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from 'react';
-import { RotateCcw, Pencil, AlertTriangle, Wrench, User, Sparkles, GitFork, FileDown, ShieldCheck, Bookmark } from 'lucide-react';
+import { RotateCcw, Pencil, AlertTriangle, Wrench, User, Sparkles, GitFork, FileDown, ShieldCheck, Bookmark, Volume2 } from 'lucide-react';
+import { speak } from './composer/BoostMenu';
 import { VerifyPanel } from './VerifyPanel';
 import type { VerifyReport } from '../lib/api';
 import type { Message } from '../lib/api';
@@ -130,6 +131,9 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
           {!streaming && !editing && (
             <div className="mt-1.5 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
               <CopyButton text={m.content} />
+              {!isUser && m.content && typeof window !== 'undefined' && 'speechSynthesis' in window && (
+                <button className="icon-btn" title="Озвучить (голос системы; нажмите ещё раз, чтобы остановить)" aria-label="Озвучить" onClick={() => (window.speechSynthesis.speaking ? window.speechSynthesis.cancel() : speak(m.content, useApp.getState().settings?.voice))}><Volume2 size={14} /></button>
+              )}
               {isUser && <button className="icon-btn" title={t('chat.edit')} onClick={() => setEditing(true)} disabled={busy}><Pencil size={14} /></button>}
               {!isUser && isLast && <button className="icon-btn" title={t('chat.regenerate')} onClick={() => regenerate()} disabled={busy}><RotateCcw size={14} /></button>}
               <button className="icon-btn" title="Ветвить диалог отсюда (новый чат до этого сообщения)" onClick={() => fork(m.seq)} disabled={busy}><GitFork size={14} /></button>

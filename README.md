@@ -2,9 +2,23 @@
 
 Локальная среда для работы с ИИ-моделями через **Ollama**. Всё работает на вашем компьютере: без подписок, без облака и без отправки данных наружу.
 
-> **Статус: Beta 0.7.0.** Новое: строка ввода со всеми настройками, проверка кода компилятором, локальная память и индекс проекта, глобальный поиск, выбор модели по задаче, резервные копии, заставка и трей. Ранее (0.6): модели сами создают и правят файлы, приложение для Windows, Computer Use, навыки, вход через GitHub. Что проверено на реальном железе, а что только в тестовой среде — в [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+> **Статус: Beta 0.8.0.** Новое: умный контекст для длинных чатов, восстановление агента после ошибок, контрольные точки с откатом, конвейер из нескольких моделей, арена моделей, локальная база знаний, веб-поиск по желанию, голос, автонастройка под железо, расширения навыков, библиотека промптов, таймлайн действий, обновления через GitHub Releases, Computer Use прямо в чате. Что проверено на реальном железе, а что только в тестовой среде — в [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
 
-![status](https://img.shields.io/badge/version-0.7.0--beta-8b5cf6) ![license](https://img.shields.io/badge/license-MIT-22d3ee)
+![status](https://img.shields.io/badge/version-0.8.0--beta-8b5cf6) ![license](https://img.shields.io/badge/license-MIT-22d3ee)
+
+## Что нового в Beta 0.8
+- **Computer Use в чате.** Отдельной вкладки больше нет. Поставьте галочку «Computer Use в чате» в настройках (или в меню режима), и в обычном чате ИИ напишет «Проверяю подключение к компьютеру…», спросит, какое окно ему можно видеть и трогать, и покажет каждое действие карточкой. Кнопка «Стоп» и «Забыть окна» над строкой ввода. Подробнее: [docs/COMPUTER_USE.md](docs/COMPUTER_USE.md).
+- **Длинные чаты.** Когда история не помещается в контекст, старые сообщения сжимаются в пересказ той же моделью (виден и сбрасывается в «Действия в чате → Контекст»), старые картинки убираются первыми. Память и индекс проекта получают ограниченную долю контекста.
+- **Агент не застревает.** Сбой модели до первого слова — один повтор; три ошибки аргументов подряд или повтор одного и того же вызова — остановка с понятной причиной; модели сообщается настоящая ошибка и список параметров.
+- **Контрольные точки.** Каждый ответ, менявший файлы, — отдельная точка: diff по файлам и откат шага или одного файла по кнопке («Действия в чате → Изменения файлов»).
+- **Конвейер моделей.** «Возможности → Конвейер»: план одной моделью, код второй, проверка третьей и компилятором. Модели выгружаются по очереди, чтобы помещаться в VRAM.
+- **Арена.** Один запрос двум моделям по очереди, измеренные первый токен, ток/с, занятый контекст и память, голосование и статистика.
+- **База знаний.** Свои файлы и документы с локальными эмбеддингами Ollama (`nomic-embed-text` и др.); если модели эмбеддингов нет, честный поиск по словам. Фрагменты подставляются как данные, со ссылками на источник.
+- **Веб-поиск** (выключен по умолчанию): DuckDuckGo, Wikipedia, MDN, Microsoft Learn; найденное помечено как непроверенные данные с номерами источников.
+- **Голос.** Распознавание через ваш whisper.cpp (только пока нажата кнопка микрофона), озвучивание ответа голосом Windows.
+- **Автонастройка под железо.** Профили «Сбалансированный / Производительность / Тихий», предупреждения, если модель не помещается в VRAM.
+- **Расширения навыков** с проверкой версии и разрешений перед установкой: [docs/SKILL_EXTENSIONS.md](docs/SKILL_EXTENSIONS.md).
+- **Библиотека промптов**, **таймлайн действий** чата, **обновления** через GitHub Releases с проверкой SHA-256: [docs/UPDATES.md](docs/UPDATES.md).
 
 ## Что нового в Beta 0.7
 - **Всё управление в строке ввода.** Режим, модель, рассуждение, инструменты, настройки модели и кольцо контекста; правой панели больше нет, диагностика открывается по Ctrl+].
@@ -98,11 +112,14 @@
 | Alpha 0.2 | Документы, видео (FFmpeg, кадры), аудио, медиа-пространство | ✅ |
 | Alpha 0.3 | Проекты, Monaco-редактор, файловые инструменты, патчи, сборка | ✅ |
 | Alpha 0.4 | Git/GitHub, агент с tool calling, память проекта, чекпоинты | ✅ (память — только ручные заметки) |
-| **Beta 0.5** | Мониторинг железа, бенчмарки, Performance Lab, уровни рассуждения, пресеты железа | ✅ текущая |
-| 1.0 | Проверка на Windows-ПК, семантическая память проекта, автообновление | ⏳ |
+| Beta 0.5 | Мониторинг железа, бенчмарки, Performance Lab, уровни рассуждения, пресеты железа | ✅ |
+| Beta 0.6 | Инструменты файлов в чате, приложение для Windows, Computer Use, навыки, вход через GitHub | ✅ |
+| Beta 0.7 | Композер со всеми настройками, проверка кода, память, индекс проекта, резервные копии | ✅ |
+| **Beta 0.8** | Умный контекст, контрольные точки, конвейер моделей, арена, база знаний, веб-поиск, голос, расширения, обновления, Computer Use в чате | ✅ текущая |
+| 1.0 | Полная проверка на Windows-ПК и обоих GPU, подписанный установщик | ⏳ |
 
 ## English summary
-Nexus AI Studio is a free, local-first AI workspace for Ollama on Windows. Beta 0.5 adds media and document analysis, projects with a Monaco editor and a controlled tool-calling agent (approvals, diffs, checkpoints, rollback), Git and GitHub with confirmed pushes, five reasoning levels, hardware presets, and a Performance Lab (on-demand nvidia-smi monitoring, model benchmarks from Ollama's own counters, frametime analysis with 1%/0.1% lows and stutter detection). The base release shipped native Ollama integration (NDJSON streaming, cancellation, capability discovery, compatibility layer), a full chat UI with history, folders, search, editing, regeneration, export, Markdown/KaTeX/code highlighting, image attachments with a vision-capability check, a model manager (pull with progress, load and unload, delete with confirmation), diagnostics, RU/UK/EN localisation and dark/light themes. The server binds to localhost only. Install with `INSTALL_NEXUS_AI.cmd` and run with `START_NEXUS_AI.cmd`.
+Nexus AI Studio is a free, local-first AI workspace for Ollama on Windows. Beta 0.8 adds context compression for long chats, agent error recovery, per-answer checkpoints with diff and rollback, a multi-model plan/code/review pipeline, a model arena with measured metrics, a local embedding knowledge base, opt-in web search, push-to-talk voice via whisper.cpp, hardware tuning profiles, permission-checked skill extensions, a prompt library, an activity timeline, GitHub Releases updates verified by SHA-256, and Computer Use directly in chat. Earlier betas added media and document analysis, projects with a Monaco editor and a controlled tool-calling agent (approvals, diffs, checkpoints, rollback), Git and GitHub with confirmed pushes, five reasoning levels, hardware presets, and a Performance Lab (on-demand nvidia-smi monitoring, model benchmarks from Ollama's own counters, frametime analysis with 1%/0.1% lows and stutter detection). The base release shipped native Ollama integration (NDJSON streaming, cancellation, capability discovery, compatibility layer), a full chat UI with history, folders, search, editing, regeneration, export, Markdown/KaTeX/code highlighting, image attachments with a vision-capability check, a model manager (pull with progress, load and unload, delete with confirmation), diagnostics, RU/UK/EN localisation and dark/light themes. The server binds to localhost only. Install with `INSTALL_NEXUS_AI.cmd` and run with `START_NEXUS_AI.cmd`.
 
 ## Лицензия
 MIT, см. [LICENSE](LICENSE). Лицензии сторонних пакетов перечислены в [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Модели Ollama распространяются по своим лицензиям и в состав Nexus не входят.

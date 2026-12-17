@@ -8,6 +8,10 @@ export const CustomSkillSchema = z
     instructions: z.string().min(1).max(8000),
     /** Tools the user allowed for this skill; checked against the built-in tool list. */
     tools: z.array(z.string().max(40)).max(30).default([]),
+    /** Phase 107: installed from an extension file (reviewed and approved by the user). */
+    version: z.string().max(40).optional(),
+    author: z.string().max(120).optional(),
+    source: z.enum(['user', 'extension']).optional(),
 })
     .strict();
 /** Tool names owned by each built-in skill (used to filter what the model is offered). */
@@ -74,5 +78,74 @@ export function parseSkillFile(text, fileName) {
 }
 export function hasFile(p) {
     return !!p && fs.existsSync(p);
+}
+const verParts = (v) => (/^v?(\d+)\.(\d+|x)(?:\.(\d+|x))?/i.exec(v.trim()) ?? []).slice(1).map((x) => (x === undefined || /x/i.test(x) ? null : Number(x)));
+/** -1 / 0 / 1; `x` (or a missing part) in `b` matches anything. */
+function cmpPattern(a, b) {
+    const x = verParts(a);
+    const y = verParts(b);
+    for (let i = 0; i < 3; i++) {
+        if (y[i] === null || y[i] === undefined)
+            return 0;
+        const d = (x[i] ?? 0) - y[i];
+        if (d)
+            return Math.sign(d);
+    }
+    return 0;
+}
+export function parseSkillManifest(text, fileName, appVersion, toolNames) {
+    const t = text.replace(/^\uFEFF/, '').trim();
+    let meta = {};
+    let instructions = '';
+    if (t.startsWith('{')) {
+        meta = JSON.parse(t);
+        instructions = String(meta.instructions ?? meta.prompt ?? '');
+    }
+    else {
+        const fm = /^---\n([\s\S]*?)\n---\n?/.exec(t);
+        instructions = fm ? t.slice(fm[0].length) : t;
+        for (const line of (fm?.[1] ?? '').split('\n')) {
+            const m = /^([\w-]+):\s*(.*)$/.exec(line.trim());
+            if (m)
+                meta[m[1]] = m[2];
+        }
+    }
+    const list = (v) => (Array.isArray(v) ? v.map(String) : typeof v === 'string' ? v.replace(/^\[|\]$/g, '').split(/[,\s]+/).filter(Boolean) : []);
+    const asked = [...new Set(list(meta.permissions ?? meta.tools ?? meta['allowed-tools']).map((x) => x.replace(/^["']|["']$/g, '')))];
+    const permissions = asked.filter((p) => toolNames.includes(p));
+    const unknownPermissions = asked.filter((p) => !toolNames.includes(p));
+    const name = String(meta.name ?? /^#\s+(.+)$/m.exec(instructions)?.[1] ?? fileName).slice(0, 80);
+    const id = String(meta.id ?? name).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'extension';
+    const minAppVersion = meta.minAppVersion ? String(meta.minAppVersion) : null;
+    const maxAppVersion = meta.maxAppVersion ? String(meta.maxAppVersion) : null;
+    let compatible = { ok: true, reason: 'Совместимо с этой версией Nexus' };
+    if (minAppVersion && cmpPattern(appVersion, minAppVersion) < 0)
+        compatible = { ok: false, reason: `Нужна Nexus ${minAppVersion} или новее (у вас ${appVersion})` };
+    if (maxAppVersion && cmpPattern(appVersion, maxAppVersion) > 0)
+        compatible = { ok: false, reason: `Расширение рассчитано на Nexus до ${maxAppVersion} (у вас ${appVersion})` };
+    const warnings = [];
+    if (meta.format !== 'nexus-skill')
+        warnings.push('Файл без "format": "nexus-skill" — версия и совместимость не указаны автором.');
+    if (unknownPermissions.length)
+        warnings.push(`Запрошены несуществующие в Nexus разрешения — они не будут выданы: ${unknownPermissions.join(', ')}`);
+    if (permissions.includes('run_command'))
+        warnings.push('Запрошен запуск команд. Даже если разрешить, каждая команда будет требовать вашего подтверждения.');
+    if (!instructions.trim())
+        throw new Error('В расширении нет инструкций');
+    return {
+        id,
+        name,
+        version: String(meta.version ?? '0.0.0').slice(0, 40),
+        author: String(meta.author ?? 'не указан').slice(0, 120),
+        description: String(meta.description ?? '').slice(0, 400),
+        instructions: instructions.slice(0, 8000),
+        permissions,
+        unknownPermissions,
+        minAppVersion,
+        maxAppVersion,
+        compatible,
+        format: meta.format === 'nexus-skill' ? 'nexus-skill' : 'legacy',
+        warnings,
+    };
 }
 //# sourceMappingURL=skills.js.map

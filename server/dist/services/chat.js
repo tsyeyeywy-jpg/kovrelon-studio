@@ -10,6 +10,9 @@ import { skillToolFilter } from './skills.js';
 import { newId } from '../lib/ids.js';
 import { chunkPages, selectContext } from '../docs/retrieve.js';
 import { COMPUTER_PROMPT, COMPUTER_TEXT_PROMPT } from '../cu/chatComputer.js';
+import { backgroundBudgets, fitContext } from './context.js';
+import { planStage, reviewStage, verifyStage } from './pipeline.js';
+import { definitions } from '../toolkit/registry.js';
 /** Rough chars-per-token for mixed RU/EN/code text; used only for budgeting. */
 const CHARS_PER_TOKEN = 3;
 const DEFAULT_CTX = 4096;
@@ -189,13 +192,16 @@ export class ChatService {
             toolNotes.push(routed.note);
         // Local memory and relevant indexed project files: background data, never instructions.
         const st = this.tools?.settings();
-        const mem = st?.memory.enabled && st.memory.inject && this.tools?.memory ? this.tools.memory.promptBlock(conv.projectId ?? null, st.memory.maxChars) : { text: '', ids: [] };
+        // Phase 98: background (memory, project excerpts) is scaled to the context window, so small models are not flooded.
+        const ctxGuess = conv.options.num_ctx ?? (tp.active && st ? Math.min(st.toolNumCtx, profile.contextLength ?? Number.MAX_SAFE_INTEGER) : Math.min(profile.contextLength ?? DEFAULT_CTX, DEFAULT_CTX));
+        const bg = backgroundBudgets(ctxGuess, st?.memory.maxChars ?? 4000);
+        const mem = st?.memory.enabled && st.memory.inject && this.tools?.memory ? this.tools.memory.promptBlock(conv.projectId ?? null, bg.memory) : { text: '', ids: [] };
         if (mem.ids.length)
             toolNotes.push(`Память: в контекст добавлено записей — ${mem.ids.length}.`);
         let projCtx = '';
         if (conv.projectId && this.tools?.indexer && lastUserMsg?.content) {
-            const hits = this.tools.indexer.search(conv.projectId, lastUserMsg.content, 6);
-            let budget = 6000;
+            const hits = this.tools.indexer.search(conv.projectId, lastUserMsg.content, bg.small ? 4 : 6);
+            let budget = bg.project;
             const parts = [];
             for (const h of hits) {
                 const piece = `--- ${h.path} (строки ${h.line}–${h.line + h.content.split('\n').length - 1}) ---\n${h.content}`;
@@ -215,10 +221,19 @@ export class ChatService {
         const cuOn = cuWanted && (tp.active || cuText);
         if (cuOn)
             toolNotes.push(this.tools.computer.available.ok ? `Computer Use включён: ИИ может попросить доступ к окну${profile.capabilities.includes('vision') ? '' : ' (модель без vision: видит только список элементов окна, без изображения)'}.` : `Computer Use включён в настройках, но недоступен: ${this.tools.computer.available.reason}`);
-        const system = [base, cuOn ? COMPUTER_PROMPT : '', cuText ? COMPUTER_TEXT_PROMPT : '', this.customSkillPrompt(conv.projectId ?? undefined), conv.systemPrompt?.trim(), mem.text, projCtx].filter(Boolean).join('\n\n');
+        // Knowledge base / web results the user attached to this chat (Phases 103–104): data, never instructions.
+        let extra = '';
+        let sources = [];
+        if (this.tools?.extraContext && lastUserMsg?.content && (conv.options.knowledge || conv.options.web)) {
+            const x = await this.tools.extraContext(conv, lastUserMsg.content, bg.project, opts.signal).catch((e) => ({ text: '', notes: [`Дополнительный контекст недоступен: ${e.message}`], sources: [] }));
+            extra = x.text;
+            sources = x.sources ?? [];
+            toolNotes.push(...x.notes);
+        }
+        const system = [base, cuOn ? COMPUTER_PROMPT : '', cuText ? COMPUTER_TEXT_PROMPT : '', this.customSkillPrompt(conv.projectId ?? undefined), conv.systemPrompt?.trim(), mem.text, projCtx, extra].filter(Boolean).join('\n\n');
         // Model defaults (Models page) sit under the conversation's own options.
         const merged = { ...this.models.getDefaults(conv.model), ...conv.options };
-        const { think: rawThink, keep_alive, preset: _p, reasoning, ...options } = merged;
+        const { think: rawThink, keep_alive, preset: _p, reasoning, tools: _t, pipeline: wantPipeline, knowledge: _k, web: _w, ...options } = merged;
         let plan = null;
         let think = rawThink;
         if (reasoning) {
@@ -238,7 +253,22 @@ export class ChatService {
         }
         const numCtx = options.num_ctx ?? Math.min(profile.contextLength ?? DEFAULT_CTX, DEFAULT_CTX);
         const reserve = Math.min(4096, Math.max(512, options.num_predict && options.num_predict > 0 ? options.num_predict : 1024));
-        const { messages: history, notes } = await this.buildHistory(conversationId, system, numCtx, reserve);
+        const { messages: fullHistory, notes } = await this.buildHistory(conversationId, system, numCtx, reserve);
+        // Phase 98: when the conversation outgrows the window, the oldest part is summarised (shown in the notes).
+        const toolChars = tp.active ? JSON.stringify(definitions(tp.names)).length : 0;
+        let history = fullHistory;
+        if (this.tools?.summaries) {
+            try {
+                const fit = await fitContext(fullHistory, Math.max(2000, (numCtx - reserve) * CHARS_PER_TOKEN - toolChars), { conversationId, model: conv.model, client: this.getClient(), summaries: this.tools.summaries, signal: opts.signal, numCtx });
+                history = fit.messages;
+                notes.push(...fit.notes);
+            }
+            catch (e) {
+                if (opts.signal.aborted)
+                    return ev.error({ kind: 'aborted', message: 'stopped' });
+                notes.push(`Контекст: сжатие не выполнено (${e.message}).`);
+            }
+        }
         let built;
         try {
             built = buildCompatibleRequest({ model: conv.model, profile, messages: history, options, think, keepAlive: keep_alive ?? this.getKeepAlive() });
@@ -253,8 +283,11 @@ export class ChatService {
         const ac = this.streams.start(streamId, conversationId);
         const signal = AbortSignal.any([ac.signal, opts.signal]);
         ev.start({ streamId, message: assistant, adjustments: [...notes, ...toolNotes, ...(plan?.notes ?? []), ...built.adjustments] });
-        const passes = plan?.passes ?? 0;
-        const workflow = [];
+        let passes = plan?.passes ?? 0;
+        const workflow = sources.length ? [{ phase: 'sources', content: '', sources }] : [];
+        // Phase 101: pipeline stages around the main (code) generation.
+        const routing = this.tools?.settings().routing;
+        const pipe = wantPipeline ? { plan: routing?.models.plan || conv.model, review: routing?.models.review || conv.model, prev: { model: conv.model } } : null;
         let content = '';
         let thinking = '';
         let toolCalls = [];
@@ -322,13 +355,41 @@ export class ChatService {
             return metrics;
         };
         let cuBegan = false;
+        let cpBegan = false;
         try {
+            if (pipe) {
+                if (passes)
+                    (toolNotes.push('Ultra/Max не применяются в конвейере: проверку делает отдельная модель.'), (passes = 0));
+                ev.stage?.({ stage: 'plan', model: pipe.plan, status: 'running', index: 0, total: 4 });
+                const installed = await this.models.list().catch(() => []);
+                const planModel = installed.some((m) => m.name === pipe.plan) ? pipe.plan : conv.model;
+                const planVision = (await this.models.profile(planModel).catch(() => null))?.capabilities.includes('vision') ?? false;
+                const st0 = await planStage({ client: this.getClient(), signal, numCtx, previous: pipe.prev }, planModel, built.request.messages, planVision).catch((e) => {
+                    if (signal.aborted)
+                        throw e;
+                    return { phase: 'stage', stage: 'plan', model: planModel, status: 'error', content: `План не составлен: ${e.message}` };
+                });
+                workflow.push(st0);
+                ev.stage?.({ stage: 'plan', model: planModel, status: st0.status, index: 0, total: 4, entry: st0 });
+                if (st0.status === 'done') {
+                    const sys = built.request.messages[0];
+                    built.request.messages[0] = { ...sys, content: `${sys.content}\n\nПлан, составленный на этапе планирования (модель ${planModel}). Следуй ему, если он верен; исправь, если нет:\n${st0.content}` };
+                }
+                if (pipe.prev.model !== conv.model) {
+                    await this.getClient().unload(pipe.prev.model).catch(() => { });
+                    pipe.prev.model = conv.model;
+                }
+                ev.stage?.({ stage: 'code', model: conv.model, status: 'running', index: 1, total: 4 });
+            }
             if ((tp.active || cuText) && this.tools) {
                 const t = this.tools;
                 loopSteps = [];
                 const cc = cuOn ? t.computer : undefined;
                 if (cc)
                     (cc.begin(conversationId, ac), (cuBegan = true));
+                // Phase 100: every file this answer changes lands in one checkpoint (undo per answer or per file).
+                t.history.beginCheckpoint(conversationId, assistant.id, (lastUserMsg?.content || 'Изменения ИИ').replace(/\s+/g, ' ').trim().slice(0, 80));
+                cpBegan = true;
                 const r = await runToolLoop({
                     computer: cc ? { cc, conversationId, vision: profile.capabilities.includes('vision'), confirm: t.settings().computerUse.confirm } : undefined,
                     client: this.getClient(),
@@ -359,6 +420,7 @@ export class ChatService {
                     m.num_ctx = built.request.options.num_ctx;
                 if (profile.contextLength)
                     m.model_context_length = profile.contextLength;
+                await this.afterStages(pipe, { workflow, ev, signal, numCtx, request: lastUserMsg?.content ?? '', result: content, changed: loopArtifacts.map((a) => a.path), model: conv.model });
                 const msg = flush('complete', { metrics: m, error: null });
                 this.autoTitle(conversationId, conv.title);
                 ev.done({ message: msg });
@@ -404,6 +466,7 @@ export class ChatService {
                 metrics.num_ctx = built.request.options.num_ctx;
             if (profile.contextLength)
                 metrics.model_context_length = profile.contextLength;
+            await this.afterStages(pipe, { workflow, ev, signal, numCtx, request: lastUserMsg?.content ?? '', result: content, changed: [], model: conv.model });
             const msg = flush('complete', { metrics, error: null });
             this.autoTitle(conversationId, conv.title);
             ev.done({ message: msg });
@@ -411,9 +474,10 @@ export class ChatService {
         catch (e) {
             const oe = e instanceof OllamaError ? e : new OllamaError('stream_interrupted', e.message);
             // Stopped during a verification pass: fall back to the completed draft rather than a half-written revision.
-            if (workflow[0] && content.length < workflow[0].content.length) {
-                content = workflow[0].content;
-                thinking = workflow[0].thinking ?? '';
+            const draft0 = workflow.find((w) => w.phase === 'draft');
+            if (draft0 && content.length < draft0.content.length) {
+                content = draft0.content;
+                thinking = draft0.thinking ?? '';
             }
             // Tool steps cut off by a stop or an error are recorded as not executed / unfinished, never as successes.
             for (const st of loopSteps ?? [])
@@ -429,8 +493,35 @@ export class ChatService {
         finally {
             if (cuBegan)
                 this.tools?.computer?.end(conversationId);
+            if (cpBegan)
+                this.tools?.history.endCheckpoint(conversationId);
             this.streams.end(streamId);
         }
+    }
+    /** Phase 101: review by another model (advisory) and a real verification of the code blocks. */
+    async afterStages(pipe, x) {
+        if (!pipe)
+            return;
+        x.workflow.push({ phase: 'stage', stage: 'code', model: x.model, status: x.result.trim() || x.changed.length ? 'done' : 'error', content: x.changed.length ? `Изменены файлы: ${x.changed.join(', ')}` : 'Ответ ниже.' });
+        x.ev.stage?.({ stage: 'code', model: x.model, status: 'done', index: 1, total: 4, entry: x.workflow.at(-1) });
+        const installed = await this.models.list().catch(() => []);
+        const reviewer = installed.some((m) => m.name === pipe.review) ? pipe.review : x.model;
+        x.ev.stage?.({ stage: 'review', model: reviewer, status: 'running', index: 2, total: 4 });
+        const rv = await reviewStage({ client: this.getClient(), signal: x.signal, numCtx: x.numCtx, previous: pipe.prev }, reviewer, x.request, x.result, x.changed).catch((e) => {
+            if (x.signal.aborted)
+                throw e;
+            return { phase: 'stage', stage: 'review', model: reviewer, status: 'error', content: `Проверка не выполнена: ${e.message}` };
+        });
+        x.workflow.push(rv);
+        x.ev.stage?.({ stage: 'review', model: reviewer, status: rv.status, index: 2, total: 4, entry: rv });
+        x.ev.stage?.({ stage: 'verify', model: null, status: 'running', index: 3, total: 4 });
+        const vf = await verifyStage(x.result, this.tools?.settings().verifyIncludeDirs, x.signal).catch((e) => {
+            if (x.signal.aborted)
+                throw e;
+            return { phase: 'stage', stage: 'verify', model: null, status: 'error', content: `Проверка компилятором не выполнена: ${e.message}` };
+        });
+        x.workflow.push(vf);
+        x.ev.stage?.({ stage: 'verify', model: null, status: vf.status, index: 3, total: 4, entry: vf });
     }
 }
 //# sourceMappingURL=chat.js.map

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store';
 import { useT } from '../lib/i18n';
-import { api, type BackupInfo, type RouteTask, type Settings, type ThemePreset } from '../lib/api';
+import { api, type BackupInfo, type ReleaseInfo, type RouteTask, type Settings, type ThemePreset, type TuningInfo } from '../lib/api';
+import { desktop } from '../lib/desktop';
 import { bytes, relTime } from '../lib/format';
 import { confirmDialog } from '../components/Dialogs';
 
@@ -24,7 +25,7 @@ export default function SettingsPage() {
   if (!s) return null;
   const save = async () => {
     try {
-      await saveSettings({ ollamaUrl: s.ollamaUrl || undefined, language: s.language, theme: s.theme, accent: s.accent, keepAlive: s.keepAlive, lowResourceMode: s.lowResourceMode, statusPollSeconds: s.statusPollSeconds, defaultModel: s.defaultModel, ffmpegPath: s.ffmpegPath ?? '', ffprobePath: s.ffprobePath ?? '', whisperPath: s.whisperPath ?? '', whisperModel: s.whisperModel ?? '', tesseractPath: s.tesseractPath ?? '', nvidiaSmiPath: s.nvidiaSmiPath ?? '', pauseBackground: !!s.pauseBackground, hardwarePreset: s.hardwarePreset, customVramGb: s.customVramGb, themePreset: s.themePreset, uiScale: s.uiScale, routing: s.routing, network: s.network, verifyIncludeDirs: s.verifyIncludeDirs, backupEveryHours: s.backupEveryHours, backupKeep: s.backupKeep, computerUse: s.computerUse });
+      await saveSettings({ ollamaUrl: s.ollamaUrl || undefined, language: s.language, theme: s.theme, accent: s.accent, keepAlive: s.keepAlive, lowResourceMode: s.lowResourceMode, statusPollSeconds: s.statusPollSeconds, defaultModel: s.defaultModel, ffmpegPath: s.ffmpegPath ?? '', ffprobePath: s.ffprobePath ?? '', whisperPath: s.whisperPath ?? '', whisperModel: s.whisperModel ?? '', tesseractPath: s.tesseractPath ?? '', nvidiaSmiPath: s.nvidiaSmiPath ?? '', pauseBackground: !!s.pauseBackground, hardwarePreset: s.hardwarePreset, customVramGb: s.customVramGb, themePreset: s.themePreset, uiScale: s.uiScale, routing: s.routing, network: s.network, verifyIncludeDirs: s.verifyIncludeDirs, backupEveryHours: s.backupEveryHours, backupKeep: s.backupKeep, computerUse: s.computerUse, voice: s.voice, updateChannel: s.updateChannel, updateRepo: s.updateRepo });
       toast('ok', t('settings.saved'));
     } catch (e) {
       toast('error', (e as Error).message);
@@ -126,8 +127,11 @@ export default function SettingsPage() {
         <RoutingCard s={s} setS={setS} />
         <VerifyCard s={s} setS={setS} />
         <ComputerUseCard s={s} setS={setS} />
+        <TuningCard />
+        <VoiceCard s={s} setS={setS} />
         <NetworkCard s={s} setS={setS} />
         <BackupsCard s={s} setS={setS} />
+        <UpdatesCard s={s} setS={setS} />
         <div className="card space-y-3 p-5">
           <div className="text-sm font-medium">Резервная копия настроек</div>
           <p className="text-xs text-faint">Экспорт содержит настройки приложения, свои пресеты и настройки моделей. Чаты, файлы и токены в него не входят.</p>
@@ -355,6 +359,184 @@ function ComputerUseCard({ s, setS }: CardProps) {
   );
 }
 
+/** Phase 106: hardware auto-tuning. Numbers come from nvidia-smi / Ollama / the OS; recommendations are estimates. */
+function TuningCard() {
+  const { toast, refreshModels } = useApp();
+  const [t, setT] = useState<TuningInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api.tuning().then(setT).catch((e) => toast('error', (e as Error).message));
+  useEffect(() => void load(), []);
+  const apply = async (b: { profile?: string; model?: string; numCtx?: number }) => {
+    setBusy(true);
+    try {
+      await api.tuningApply(b);
+      toast('ok', b.profile ? `Профиль «${t?.profiles[b.profile]?.label}» применён` : `${b.model}: контекст по умолчанию ${b.numCtx}`);
+      useApp.setState({ settings: await api.settings() });
+      void refreshModels(true);
+      void load();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const g = t?.measured.gpu;
+  return (
+    <div className="card space-y-3 p-5" id="settings-tuning">
+      <div className="flex items-center justify-between"><div className="text-sm font-medium">Автонастройка под железо</div><button className="btn btn-ghost h-7 text-xs" onClick={() => void load()}>Обновить</button></div>
+      {!t ? <div className="text-xs text-faint">Измеряю…</div> : (
+        <>
+          <div className="grid gap-2 text-xs text-muted sm:grid-cols-3">
+            <div className="rounded-md border border-line-soft p-2">GPU: <b className="text-text">{g ? g.name : 'не найден'}</b>{g?.memTotalMiB ? <div>VRAM {g.memUsedMiB ?? '?'} / {g.memTotalMiB} МиБ</div> : null}{g?.tempC != null && <div>{g.tempC} °C · загрузка {g.utilPct ?? '?'}%</div>}</div>
+            <div className="rounded-md border border-line-soft p-2">ОЗУ: <b className="text-text">{(t.measured.ram.free / 1024 ** 3).toFixed(1)} / {(t.measured.ram.total / 1024 ** 3).toFixed(1)} ГБ</b> свободно</div>
+            <div className="rounded-md border border-line-soft p-2">Загружено в Ollama: {t.measured.loaded.length ? t.measured.loaded.map((l) => <div key={l.name} className="font-mono text-text">{l.name} · {l.sizeVram != null && l.size ? `${Math.round((100 * l.sizeVram) / l.size)}% в VRAM` : '?'}</div>) : <b className="text-text">ничего</b>}</div>
+          </div>
+          {t.warnings.map((w) => <div key={w} className="text-xs text-warn">⚠ {w}</div>)}
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(t.profiles).map(([k, p]) => (
+              <button key={k} disabled={busy} className={`btn ${t.profile === k ? 'btn-primary' : ''}`} title={`keep_alive ${p.keepAlive}, контекст до ${p.maxCtx}${p.lowResourceMode ? ', щадящий режим, фоновые задачи на паузе' : ''}`} onClick={() => void apply({ profile: k })}>{p.label}</button>
+            ))}
+            <button className="btn" disabled={busy || !t.measured.loaded.length} onClick={() => void api.tuningUnload().then((r) => (toast('ok', r.unloaded.length ? `Выгружено: ${r.unloaded.join(', ')}` : 'Нечего выгружать'), load()))}>Выгрузить модели из памяти</button>
+          </div>
+          {t.recommendations.length > 0 && (
+            <table className="w-full text-xs">
+              <thead className="text-faint"><tr><th className="text-left">Модель</th><th>Сейчас</th><th>Рекомендуется</th><th className="text-left">Оценка</th><th /></tr></thead>
+              <tbody>
+                {t.recommendations.map((r) => (
+                  <tr key={r.model} className="text-muted">
+                    <td className="font-mono text-text">{r.model}</td>
+                    <td className="text-center">{r.current ?? 'по умолч.'}</td>
+                    <td className="text-center text-text">{r.recommended ?? '—'}</td>
+                    <td className={r.fit === 'gpu' ? 'text-ok' : r.fit === 'spill' ? 'text-warn' : ''}>{r.note}</td>
+                    <td>{r.recommended && r.recommended !== r.current && <button className="btn btn-ghost h-6 px-2 text-xs" disabled={busy} onClick={() => void apply({ model: r.model, numCtx: r.recommended! })}>Применить</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="text-xs text-faint">{t.note}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Phase 105: voice mode. Speech recognition runs locally (whisper.cpp); speech output uses the voices of the OS. */
+function VoiceCard({ s, setS }: CardProps) {
+  const v = s.voice ?? { ttsVoice: '', rate: 1, autoSpeak: false, language: 'ru' };
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [stt, setStt] = useState<Awaited<ReturnType<typeof api.voiceStatus>>['stt'] | null>(null);
+  useEffect(() => {
+    const syn = window.speechSynthesis;
+    const upd = () => setVoices(syn?.getVoices() ?? []);
+    upd();
+    syn?.addEventListener?.('voiceschanged', upd);
+    void api.voiceStatus().then((r) => setStt(r.stt)).catch(() => {});
+    return () => syn?.removeEventListener?.('voiceschanged', upd);
+  }, []);
+  return (
+    <div className="card space-y-3 p-5" id="settings-voice">
+      <div className="text-sm font-medium">Голосовой режим</div>
+      <p className="text-xs text-faint">Кнопка с микрофоном в поле ввода записывает звук только пока она активна (удерживайте или нажмите дважды) — без вашего нажатия микрофон не включается. Распознавание локальное: whisper.cpp на этом ПК, запись удаляется сразу после распознавания.</p>
+      <div className={`text-xs ${stt?.ready ? 'text-ok' : 'text-warn'}`}>{!stt ? '…' : stt.ready ? 'Распознавание речи готово.' : `Распознавание не настроено: ${[!stt.ffmpeg && 'ffmpeg', !stt.whisper && 'whisper.cpp', !stt.model && 'модель whisper (.bin)'].filter(Boolean).join(', ')} — укажите пути выше в «Инструменты».`}</div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Язык распознавания">
+          <select className="input" value={v.language} onChange={(e) => setS({ ...s, voice: { ...v, language: e.target.value } })}>
+            <option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option><option value="auto">Определять автоматически</option>
+          </select>
+        </Field>
+        <Field label="Голос озвучки" hint={voices.length ? `Голосов в системе: ${voices.length}` : 'Голоса системы недоступны в этом окне'}>
+          <select className="input" value={v.ttsVoice} onChange={(e) => setS({ ...s, voice: { ...v, ttsVoice: e.target.value } })}>
+            <option value="">По языку (системный)</option>
+            {voices.map((x) => <option key={x.name} value={x.name}>{x.name} · {x.lang}{x.localService ? '' : ' (онлайн)'}</option>)}
+          </select>
+        </Field>
+        <Field label={`Скорость речи: ${v.rate.toFixed(1)}×`}>
+          <input type="range" min={0.5} max={2} step={0.1} value={v.rate} onChange={(e) => setS({ ...s, voice: { ...v, rate: Number(e.target.value) } })} />
+        </Field>
+        <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={v.autoSpeak} onChange={(e) => setS({ ...s, voice: { ...v, autoSpeak: e.target.checked } })} /> Озвучивать ответы автоматически</label>
+      </div>
+      <div className="flex gap-2">
+        <button className="btn" onClick={() => void import('../components/composer/BoostMenu').then((m) => m.speak('Проверка голоса Nexus AI Studio.', v))}>Проверить голос</button>
+        <button className="btn btn-ghost" onClick={() => window.speechSynthesis?.cancel()}>Остановить</button>
+      </div>
+    </div>
+  );
+}
+
+/** Phase 110: updates from GitHub Releases, verified by SHA-256, with a database backup first. */
+function UpdatesCard({ s, setS }: CardProps) {
+  const toast = useApp((st) => st.toast);
+  const [r, setR] = useState<Awaited<ReturnType<typeof api.updatesCheck>> | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [got, setGot] = useState<Awaited<ReturnType<typeof api.updatesDownload>> | null>(null);
+  const enabled = !!s.network?.updates;
+  const check = async () => {
+    setBusy('check');
+    setErr(null);
+    try {
+      setR(await api.updatesCheck());
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const download = async (rel: ReleaseInfo, asset: string) => {
+    if (!(await confirmDialog({ title: `Скачать ${asset}?`, body: `Релиз ${rel.name}. Перед скачиванием будет сделана резервная копия базы. Файл сохранится, только если его SHA-256 совпадёт с опубликованной суммой. Установщик не подписан цифровой подписью — Windows SmartScreen может показать предупреждение.`, okLabel: 'Скачать' }))) return;
+    setBusy(asset);
+    try {
+      setGot(await api.updatesDownload(rel.tag, asset));
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const d = desktop();
+  return (
+    <div className="card space-y-3 p-5" id="settings-updates">
+      <div className="text-sm font-medium">Обновления</div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Канал">
+          <select className="input" value={s.updateChannel ?? 'beta'} onChange={(e) => setS({ ...s, updateChannel: e.target.value as 'stable' | 'beta' })}>
+            <option value="stable">Стабильный (без пре-релизов)</option><option value="beta">Бета (включая пре-релизы)</option>
+          </select>
+        </Field>
+        <Field label="Репозиторий релизов">
+          <input className="input font-mono" value={s.updateRepo ?? ''} onChange={(e) => setS({ ...s, updateRepo: e.target.value })} />
+        </Field>
+      </div>
+      {!enabled && <p className="text-xs text-warn">Проверка выключена: включите «Проверка обновлений» в разделе «Сеть» и сохраните.</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn" disabled={!enabled || busy === 'check'} onClick={() => void check()}>{busy === 'check' ? 'Проверяю…' : 'Проверить сейчас'}</button>
+        {r && <span className="text-xs text-muted">Установлено {r.current}. {r.latest ? (r.newer ? <b className="text-ok">Доступна {r.latest.name}</b> : `Последняя: ${r.latest.name} — обновление не нужно`) : 'Релизов нет'}</span>}
+        {err && <span className="text-xs text-danger">{err}</span>}
+      </div>
+      {r?.latest && r.newer && (
+        <div className="space-y-2 rounded-md border border-line-soft p-3 text-xs">
+          <div className="max-h-40 overflow-auto whitespace-pre-wrap text-muted">{r.latest.notes || 'Без описания'}</div>
+          {r.latest.assets.filter((a) => /\.(exe|zip)$/i.test(a.name)).map((a) => (
+            <div key={a.id} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate font-mono">{a.name}</span>
+              <span className="text-faint">{(a.size / 1024 ** 2).toFixed(1)} МБ · {a.digest ? 'есть SHA-256' : 'сумма из SHA256SUMS'}</span>
+              <button className="btn btn-ghost h-6 px-2 text-xs" disabled={!!busy} onClick={() => void download(r.latest!, a.name)}>{busy === a.name ? 'Скачиваю…' : 'Скачать и проверить'}</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {got && (
+        <div className="rounded-md border border-ok/40 bg-ok/10 p-2 text-xs">
+          Скачано и проверено (SHA-256 {got.sha256.slice(0, 16)}…): <span className="font-mono">{got.path}</span>. Резервная копия базы: {got.backup}.
+          {d?.runInstaller ? <button className="btn btn-primary ml-2 h-6 px-2 text-xs" onClick={() => void d.runInstaller!(got.path)}>Запустить установщик</button> : <span> Закройте Nexus и запустите файл вручную.</span>}
+          <div className="mt-1 text-faint">Если установка не удалась: запустите установщик прошлой версии и восстановите базу из резервной копии (раздел выше).</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function NetworkCard({ s, setS }: CardProps) {
   const n = s.network ?? { github: true, modelLibrary: true };
   return (
@@ -368,6 +550,22 @@ function NetworkCard({ s, setS }: CardProps) {
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={n.modelLibrary} onChange={(e) => setS({ ...s, network: { ...n, modelLibrary: e.target.checked } })} />
         <span><span className="text-sm">Загрузка моделей</span><br /><span className="text-xs text-faint">Скачивание моделей через Ollama из библиотеки ollama.com.</span></span>
+      </label>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={!!n.web} onChange={(e) => setS({ ...s, network: { ...n, web: e.target.checked } })} />
+        <span><span className="text-sm">Веб-поиск и документация</span><br /><span className="text-xs text-faint">Только в чатах, где вы включили «Возможности → Веб-поиск». Уходит текст вашего вопроса (до 300 символов) выбранному поисковику; найденные страницы читаются как непроверенные данные и показываются со ссылками.</span></span>
+      </label>
+      {n.web && (
+        <select className="input ml-6 w-auto" value={n.webProvider ?? 'duckduckgo'} onChange={(e) => setS({ ...s, network: { ...n, webProvider: e.target.value as 'duckduckgo' } })} aria-label="Поисковик">
+          <option value="duckduckgo">DuckDuckGo — общий поиск</option>
+          <option value="mslearn">Microsoft Learn — Windows, C++, DirectX, .NET</option>
+          <option value="mdn">MDN — HTML, CSS, JavaScript</option>
+          <option value="wikipedia">Википедия</option>
+        </select>
+      )}
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={!!n.updates} onChange={(e) => setS({ ...s, network: { ...n, updates: e.target.checked } })} />
+        <span><span className="text-sm">Проверка обновлений</span><br /><span className="text-xs text-faint">Запрос списка релизов на GitHub (раздел «Обновления» ниже). Для приватного репозитория используется ваш вход в GitHub — токен не покидает сервер Nexus.</span></span>
       </label>
     </div>
   );

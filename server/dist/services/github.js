@@ -187,6 +187,67 @@ export class GitHubService {
             scopeInfo: SCOPE_INFO,
         };
     }
+    // ---------------------------------------------------------------- Releases (Phase 110)
+    /** Releases of `repo`. The signed-in account's token is used server-side when there is one (private repos); it never leaves the server. */
+    async releases(repo) {
+        this.ensureOnline();
+        const acct = await this.active().catch(() => null);
+        let r;
+        try {
+            r = await fetch(`${this.apiBase}/repos/${repo}/releases?per_page=30`, {
+                headers: { ...(acct?.token ? { authorization: `Bearer ${acct.token}` } : {}), accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'nexus-ai-studio' },
+                signal: AbortSignal.timeout(20_000),
+            });
+        }
+        catch (e) {
+            throw new GitHubError(`GitHub недоступен: ${e.message}`, 502, 'network');
+        }
+        if (r.status === 404)
+            throw new GitHubError(acct ? `Репозиторий ${repo} не найден или у аккаунта нет доступа` : `Репозиторий ${repo} не найден. Если он приватный — войдите в GitHub (Настройки → GitHub).`, 404, 'not_found');
+        if (!r.ok)
+            throw new GitHubError(`GitHub ответил HTTP ${r.status}`, 502, 'http');
+        const j = (await r.json());
+        return j
+            .filter((x) => !x.draft)
+            .map((x) => ({
+            tag: String(x.tag_name),
+            name: String(x.name || x.tag_name),
+            prerelease: !!x.prerelease,
+            publishedAt: String(x.published_at ?? ''),
+            notes: String(x.body ?? ''),
+            url: String(x.html_url ?? ''),
+            assets: (x.assets ?? []).map((a) => ({ id: Number(a.id), name: String(a.name), size: Number(a.size), digest: typeof a.digest === 'string' ? a.digest : null })),
+        }));
+    }
+    /** Download one release asset to `dest`, hashing it on the way. */
+    async downloadAsset(repo, assetId, dest, signal) {
+        this.ensureOnline();
+        const acct = await this.active().catch(() => null);
+        const r = await fetch(`${this.apiBase}/repos/${repo}/releases/assets/${assetId}`, {
+            headers: { ...(acct?.token ? { authorization: `Bearer ${acct.token}` } : {}), accept: 'application/octet-stream', 'user-agent': 'nexus-ai-studio' },
+            redirect: 'follow',
+            signal: AbortSignal.any([AbortSignal.timeout(30 * 60_000), ...(signal ? [signal] : [])]),
+        });
+        if (!r.ok || !r.body)
+            throw new GitHubError(`Не удалось скачать файл: HTTP ${r.status}`, 502, 'http');
+        const { createHash } = await import('node:crypto');
+        const fsm = await import('node:fs');
+        const h = createHash('sha256');
+        let bytes = 0;
+        const out = fsm.createWriteStream(dest);
+        try {
+            for await (const chunk of r.body) {
+                h.update(chunk);
+                bytes += chunk.length;
+                if (!out.write(chunk))
+                    await new Promise((res) => out.once('drain', res));
+            }
+        }
+        finally {
+            await new Promise((res) => out.end(res));
+        }
+        return { bytes, sha256: h.digest('hex') };
+    }
     // ---------------------------------------------------------------- HTTP
     async call(method, p, body, token) {
         this.ensureOnline();

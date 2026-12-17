@@ -41,6 +41,9 @@ export interface ConvOptions {
   keep_alive?: string | number;
   preset?: string;
   tools?: 'off' | 'ask' | 'auto';
+  pipeline?: boolean;
+  knowledge?: boolean;
+  web?: boolean;
 }
 export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high' | 'ultra' | 'max';
 export interface ReasoningPlan {
@@ -279,7 +282,7 @@ export interface Message {
   status: 'complete' | 'streaming' | 'stopped' | 'error' | 'interrupted';
   error: string | null;
   metrics: Record<string, number> | null;
-  workflow?: { phase: 'draft' | 'review'; content: string; thinking?: string | null; metrics?: Record<string, number> | null }[] | null;
+  workflow?: { phase: 'draft' | 'review' | 'stage' | 'sources'; content: string; thinking?: string | null; metrics?: Record<string, number> | null; stage?: 'plan' | 'code' | 'review' | 'verify'; model?: string | null; status?: 'done' | 'skipped' | 'error'; sources?: WorkflowSource[] }[] | null;
   steps?: MessageStep[] | null;
   artifacts?: Artifact[] | null;
   createdAt: number;
@@ -385,10 +388,15 @@ export interface Settings {
   memory?: { enabled: boolean; inject: boolean; maxChars: number };
   backupEveryHours?: number;
   backupKeep?: number;
-  network?: { github: boolean; modelLibrary: boolean };
+  network?: { github: boolean; modelLibrary: boolean; web?: boolean; webProvider?: 'duckduckgo' | 'wikipedia' | 'mdn' | 'mslearn'; updates?: boolean };
   themePreset?: ThemePreset;
   uiScale?: number;
   computerUse?: { enabled: boolean; confirm: 'task' | 'assist' };
+  knowledge?: { model: string | null; topK: number };
+  voice?: { ttsVoice: string; rate: number; autoSpeak: boolean; language: string };
+  perfProfile?: 'balanced' | 'performance' | 'quiet';
+  updateChannel?: 'stable' | 'beta';
+  updateRepo?: string;
   bookmarks?: { messageId: string; conversationId: string; note: string; at: number }[];
 }
 export interface ProbeReport { model: string; digest: string; createdAt: number; results: { id: 'vision' | 'thinking' | 'tools'; status: 'pass' | 'fail' | 'skipped' | 'error'; detail: string; ms: number }[] }
@@ -476,6 +484,28 @@ export interface GitHubAccount { login: string; name: string | null; avatar: str
 export interface GitHubStatus { configured: boolean; clientIdSource: 'settings' | 'env' | null; connected: boolean; login?: string; scopes?: string[]; account: GitHubAccount | null; accounts: GitHubAccount[]; protection: 'dpapi' | 'file-key'; scopeInfo: Record<string, string> }
 export interface DeviceFlow { id: string; userCode: string; verificationUri: string; expiresAt: number; interval: number; state: 'pending' | 'success' | 'denied' | 'expired' | 'cancelled' | 'error'; error?: string; login?: string; scopes?: string[] }
 
+
+// ---- 0.8 (Phases 98–110)
+export interface WorkflowSource { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string }
+export interface Checkpoint { id: string; label: string; conversationId: string | null; messageId: string | null; createdAt: number; rolledBackAt: number | null; files: { path: string; versionId: string; existedBefore: boolean }[] }
+export interface TimelineEvent { at: number; messageId: string; kind: string; title: string; status: string; detail?: string; ms?: number; files?: string[]; model?: string | null }
+export interface KbDoc { id: string; name: string; kind: string; source: string; bytes: number; chunks: number; embedModel: string; dims: number; createdAt: number }
+export interface KbHit { docId: string; name: string; ref: string; page: number | null; text: string; score: number; via: 'embedding' | 'keywords' }
+export interface PromptItem { id: string; title: string; category: string; body: string; builtin: boolean; createdAt: number; updatedAt: number }
+export interface ArenaSide { model: string; text: string; metrics: Record<string, number>; memory: { size: number; sizeVram: number | null } | null; verify: { compiled: boolean; verdicts: string[]; note: string } | null }
+export interface ArenaRun { id: string; prompt: string; result: { a?: ArenaSide; b?: ArenaSide; numCtx: number }; vote: string | null; createdAt: number }
+export interface ArenaStat { model: string; runs: number; wins: number; losses: number; ties: number; avgTps: number | null; avgTtftMs: number | null }
+export interface TuningInfo {
+  measured: { gpu: { name: string; memUsedMiB: number | null; memTotalMiB: number | null; tempC: number | null; utilPct: number | null } | null; gpuError: string | null; ram: { total: number; free: number }; loaded: { name: string; size: number; sizeVram: number | null; contextLength: number | null }[] };
+  profile: 'balanced' | 'performance' | 'quiet';
+  profiles: Record<string, { label: string; keepAlive: string; lowResourceMode: boolean; pauseBackground: boolean; maxCtx: number }>;
+  recommendations: { model: string; size: number; current: number | null; recommended: number | null; fit: string; note: string }[];
+  warnings: string[];
+  note: string;
+}
+export interface SkillManifest { id: string; name: string; version: string; author: string; description: string; instructions: string; permissions: string[]; unknownPermissions: string[]; minAppVersion: string | null; maxAppVersion: string | null; compatible: { ok: boolean; reason: string }; format: string; warnings: string[] }
+export interface ReleaseInfo { tag: string; name: string; prerelease: boolean; publishedAt: string; notes: string; url: string; assets: { id: number; name: string; size: number; digest: string | null }[] }
+
 export const api = {
   status: () => req<OllamaStatus>('GET', '/api/ollama/status'),
   diagnostics: () => req<{ checks: { id: string; status: string; title: string; detail?: string; hint?: string }[]; endpoints: Record<string, string>; ollamaVersion: string | null }>('GET', '/api/diagnostics'),
@@ -492,6 +522,53 @@ export const api = {
   cuStart: (b: { mode: CuMode; model: string; task: string; windows: string[]; maxSteps?: number; maxMinutes?: number }) => req<CuSession>('POST', '/api/cu/session', b),
   cuObserve: (question: string) => req<{ answer: string }>('POST', '/api/cu/observe', { question }),
   cuDecide: (id: string, approve: boolean, note?: string) => req('POST', '/api/cu/decide', { id, approve, note }),
+  // ---- 0.8
+  summary: (id: string) => req<{ summary: { upto: number; text: string; model: string; createdAt: number } | null }>('GET', `/api/conversations/${id}/summary`),
+  clearSummary: (id: string) => req('DELETE', `/api/conversations/${id}/summary`, {}),
+  timeline: (id: string) => req<{ events: TimelineEvent[]; summary: { tools: number; failed: number; files: string[] } }>('GET', `/api/conversations/${id}/timeline`),
+  checkpoints: (w: WsRef) => req<{ checkpoints: Checkpoint[] }>('GET', `/api/ws/${w.kind}/${w.id}/checkpoints`),
+  checkpointDiff: (w: WsRef, cid: string, path: string) => req<{ path: string; before: string | null; after: string | null; binary: boolean; diff: string }>('GET', `/api/ws/${w.kind}/${w.id}/checkpoints/${cid}/diff?path=${encodeURIComponent(path)}`),
+  rollback: (w: WsRef, cid: string, path?: string) => req<{ restored: string[]; deleted: string[]; missing: string[] }>('POST', `/api/ws/${w.kind}/${w.id}/checkpoints/${cid}/rollback`, path ? { confirm: true, path } : { confirm: true }),
+  kb: () => req<{ docs: KbDoc[]; models: string[]; model: string | null }>('GET', '/api/kb'),
+  kbPassages: (id: string) => req<{ passages: { idx: number; page: number | null; text: string }[] }>('GET', `/api/kb/${id}/passages`),
+  kbDelete: (id: string) => req('DELETE', `/api/kb/${id}`, {}),
+  kbSearch: (q: string) => req<{ hits: KbHit[]; notes: string[] }>('POST', '/api/kb/search', { q }),
+  kbFromWorkspace: (b: { kind: 'project' | 'chat'; id: string; path: string; model?: string }) => req<KbDoc>('POST', '/api/kb/from-workspace', b),
+  kbUpload: async (file: File, model?: string): Promise<KbDoc> => {
+    const fd = new FormData();
+    if (model) fd.append('model', model);
+    fd.append('file', file);
+    const r = await fetch('/api/kb/upload', { method: 'POST', headers: { 'x-nexus-client': '1' }, body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new ApiError(r.status, j.error ?? `HTTP ${r.status}`);
+    return j as KbDoc;
+  },
+  webProviders: () => req<{ providers: Record<string, string>; enabled: boolean; provider: string }>('GET', '/api/web/providers'),
+  webSearch: (q: string, provider?: string) => req<{ results: { title: string; url: string; snippet: string }[] }>('POST', '/api/web/search', provider ? { q, provider } : { q }),
+  prompts: () => req<{ prompts: PromptItem[] }>('GET', '/api/prompts'),
+  savePrompt: (p: { id?: string; title: string; category: string; body: string }) => (p.id ? req<PromptItem>('PUT', `/api/prompts/${p.id}`, { title: p.title, category: p.category, body: p.body }) : req<PromptItem>('POST', '/api/prompts', p)),
+  deletePrompt: (id: string) => req('DELETE', `/api/prompts/${id}`, {}),
+  exportPrompts: () => req<{ format: string; version: number; items: { title: string; category: string; body: string }[] }>('GET', '/api/prompts/export'),
+  importPrompts: (j: unknown) => req<{ added: number; skipped: number }>('POST', '/api/prompts/import', j),
+  arena: () => req<{ runs: ArenaRun[]; stats: ArenaStat[] }>('GET', '/api/arena'),
+  arenaVote: (id: string, vote: 'a' | 'b' | 'tie' | 'both_bad') => req('POST', `/api/arena/${id}/vote`, { vote }),
+  arenaDelete: (id: string) => req('DELETE', `/api/arena/${id}`, {}),
+  tuning: () => req<TuningInfo>('GET', '/api/tuning'),
+  tuningApply: (b: { profile?: string; model?: string; numCtx?: number }) => req('POST', '/api/tuning/apply', b),
+  tuningUnload: () => req<{ unloaded: string[] }>('POST', '/api/tuning/unload', {}),
+  voiceStatus: () => req<{ stt: { ready: boolean; ffmpeg: boolean; whisper: boolean; model: boolean } }>('GET', '/api/voice/status'),
+  voiceTranscribe: async (audio: Blob): Promise<{ text: string }> => {
+    const fd = new FormData();
+    fd.append('audio', audio, 'voice.webm');
+    const r = await fetch('/api/voice/transcribe', { method: 'POST', headers: { 'x-nexus-client': '1' }, body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new ApiError(r.status, j.error ?? `HTTP ${r.status}`);
+    return j as { text: string };
+  },
+  reviewSkill: (text: string, fileName: string) => req<SkillManifest>('POST', '/api/skills/review', { text, fileName }),
+  installSkill: (text: string, fileName: string, grant: string[]) => req('POST', '/api/skills/install', { approve: true, text, fileName, grant }),
+  updatesCheck: () => req<{ current: string; channel: string; repo: string; latest: ReleaseInfo | null; newer: boolean; checkedAt: number }>('GET', '/api/updates/check'),
+  updatesDownload: (tag: string, asset: string) => req<{ path: string; bytes: number; sha256: string; verified: boolean; backup: string; notes: string }>('POST', '/api/updates/download', { confirm: true, tag, asset }),
   cuCheck: () => req<{ ok: boolean; ms: number; windows: number; reason?: string }>('POST', '/api/cu/check', {}),
   cuRevoke: (conversationId?: string) => req<CuChatStatus>('POST', '/api/cu/revoke', conversationId ? { conversationId } : {}),
   cuStop: () => req<{ stopped: boolean }>('POST', '/api/cu/stop', {}),

@@ -23,6 +23,9 @@ const GitPage = lazy(() => import('./pages/GitPage'));
 const PerfPage = lazy(() => import('./pages/PerfPage'));
 const SkillsPage = lazy(() => import('./pages/SkillsPage'));
 const MemoryPage = lazy(() => import('./pages/MemoryPage'));
+const KnowledgePage = lazy(() => import('./pages/KnowledgePage'));
+const ArenaPage = lazy(() => import('./pages/ArenaPage'));
+const PromptsPage = lazy(() => import('./pages/PromptsPage'));
 
 export function App() {
   const { init, view, panels, togglePanel, newConversation, stop, stream, refreshStatus, settings, paletteOpen, setPalette } = useApp();
@@ -89,6 +92,9 @@ export function App() {
           {view === 'perf' && <PerfPage />}
           {view === 'skills' && <SkillsPage />}
           {view === 'memory' && <MemoryPage />}
+          {view === 'knowledge' && <KnowledgePage />}
+          {view === 'arena' && <ArenaPage />}
+          {view === 'prompts' && <PromptsPage />}
         </Suspense>
       </div>
       <StatusBar />
@@ -127,7 +133,7 @@ function StatusBar() {
 function Toasts() {
   const { toasts, dismissToast } = useApp();
   return (
-    <div className="pointer-events-none fixed right-4 top-12 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed right-4 top-28 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={`pointer-events-auto card flex gap-2 p-3 text-sm shadow-xl ${t.kind === 'error' ? 'border-danger/50' : t.kind === 'ok' ? 'border-ok/40' : ''}`}>
           <div className="min-w-0 flex-1">
@@ -230,4 +236,4 @@ function DesktopTitleBar() {
     </div>
   );
 }
-const VIEW_TITLES: Record<string, string> = { chat: 'Чат', models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', memory: 'Память' };
+const VIEW_TITLES: Record<string, string> = { chat: 'Чат', models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', memory: 'Память', knowledge: 'База знаний', arena: 'Арена моделей', prompts: 'Библиотека промптов' };

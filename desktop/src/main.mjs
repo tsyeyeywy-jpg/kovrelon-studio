@@ -409,6 +409,27 @@ handle('nexus:cuArm', async (on) => {
     if (!ok) log(`could not register ${CU_STOP_KEY} (used by another program)`);
   } else if (!on && globalShortcut.isRegistered(CU_STOP_KEY)) globalShortcut.unregister(CU_STOP_KEY);
 });
+// 0.8 updates: run an installer the server downloaded and verified (SHA-256) into data/updates.
+// Only files inside that folder, only .exe, and only after the user confirms in a native dialog.
+handle('nexus:runInstaller', async (file) => {
+  const dir = path.resolve(dataDir, 'updates');
+  const p = path.resolve(String(file ?? ''));
+  if (!p.startsWith(dir + path.sep) || !/\.exe$/i.test(p) || !fs.existsSync(p)) return { started: false, error: 'Файл не из папки обновлений Nexus' };
+  const r = await dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['Установить', 'Отмена'],
+    defaultId: 1,
+    cancelId: 1,
+    title: 'Обновление Nexus AI Studio',
+    message: `Запустить установщик ${path.basename(p)}?`,
+    detail: 'Nexus закроется, чтобы установщик мог заменить файлы. Ваши чаты и настройки хранятся отдельно; перед скачиванием сделана резервная копия базы. Установщик без цифровой подписи — Windows может показать предупреждение SmartScreen.',
+  });
+  if (r.response !== 0) return { started: false };
+  const child = spawn(p, [], { detached: true, stdio: 'ignore', windowsHide: false });
+  child.unref();
+  setTimeout(() => app.quit(), 500);
+  return { started: true };
+});
 handle('nexus:openPath', async (which) => {
   const p = which === 'logs' ? logsDir : which === 'data' ? dataDir : null;
   if (!p) throw new Error('Неизвестная папка');

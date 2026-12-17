@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Puzzle, RefreshCw, Plus, Upload, Trash2, Pencil, CheckCircle2, AlertTriangle, MonitorSmartphone, XCircle, ShieldCheck, Wrench } from 'lucide-react';
 import { useApp } from '../store';
-import { api, type CustomSkill, type Project, type SkillInfo, type SkillsResponse, type SkillStatus } from '../lib/api';
+import { api, type SkillManifest, type CustomSkill, type Project, type SkillInfo, type SkillsResponse, type SkillStatus } from '../lib/api';
 import { confirmDialog } from '../components/Dialogs';
 
 const STATUS: Record<SkillStatus, { label: string; cls: string; Icon: typeof CheckCircle2 }> = {
@@ -22,6 +22,8 @@ export default function SkillsPage() {
   const [scope, setScope] = useState<string>('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const extRef = useRef<HTMLInputElement>(null);
+  const [ext, setExt] = useState<{ text: string; fileName: string; m: SkillManifest } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,6 +68,15 @@ export default function SkillsPage() {
     await api.deleteCustomSkill(c.id).catch((e) => toast('error', (e as Error).message));
     await load();
   };
+  const reviewExt = async (f: File) => {
+    if (f.size > 64_000) return toast('error', 'Файл расширения больше 64 КБ');
+    try {
+      const text = await f.text();
+      setExt({ text, fileName: f.name, m: await api.reviewSkill(text, f.name) });
+    } catch (e) {
+      toast('error', (e as Error).message);
+    }
+  };
   const importFile = async (f: File) => {
     if (f.size > 64_000) return toast('error', 'Файл навыка больше 64 КБ');
     try {
@@ -105,10 +116,13 @@ export default function SkillsPage() {
           <div className="flex-1" />
           <input ref={fileRef} type="file" accept=".md,.json,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
           <button className="btn" onClick={() => fileRef.current?.click()}><Upload size={14} /> Импорт файла</button>
+          <input ref={extRef} type="file" accept=".md,.json,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void reviewExt(f); e.target.value = ''; }} />
+          <button className="btn" onClick={() => extRef.current?.click()} title="Расширение в формате nexus-skill: проверка версии и запрошенных разрешений перед установкой"><Puzzle size={14} /> Установить расширение</button>
           <button className="btn btn-primary" onClick={() => setDraft({ name: '', description: '', instructions: '', tools: [] })}><Plus size={14} /> Новый навык</button>
         </div>
 
         {draft && data && <DraftEditor draft={draft} setDraft={setDraft} allTools={data.allTools} onSave={save} />}
+        {ext && <ExtensionReview ext={ext} onClose={() => setExt(null)} onInstalled={() => (setExt(null), void load())} />}
 
         <div className="grid gap-3 md:grid-cols-2">
           {data?.custom.map((c) => (
@@ -201,5 +215,46 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
     <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={`relative h-5 w-9 rounded-full transition ${on ? 'bg-accent' : 'bg-line'}`}>
       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
     </button>
+  );
+}
+
+/**
+ * Phase 107: install review. The extension only REQUESTS permissions; nothing is granted unless the
+ * user ticks it here. Unknown permissions are shown and can never be granted.
+ */
+function ExtensionReview({ ext, onClose, onInstalled }: { ext: { text: string; fileName: string; m: SkillManifest }; onClose: () => void; onInstalled: () => void }) {
+  const toast = useApp((s) => s.toast);
+  const m = ext.m;
+  const [grant, setGrant] = useState<string[]>([]);
+  const install = async () => {
+    try {
+      await api.installSkill(ext.text, ext.fileName, grant);
+      toast('ok', `Расширение «${m.name}» ${m.version} установлено${grant.length ? `, разрешено: ${grant.join(', ')}` : ' без инструментов'}`);
+      onInstalled();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    }
+  };
+  return (
+    <div className="card mb-4 space-y-3 border-accent/40 p-4 text-sm" role="dialog" aria-label="Установка расширения">
+      <div className="flex items-center gap-2"><Puzzle size={16} className="text-accent" /><b>{m.name}</b><span className="text-faint">v{m.version} · автор: {m.author}</span></div>
+      {m.description && <div className="text-muted">{m.description}</div>}
+      <div className={`text-xs ${m.compatible.ok ? 'text-ok' : 'text-danger'}`}>{m.compatible.reason}{m.minAppVersion ? ` (нужна ${m.minAppVersion}${m.maxAppVersion ? `–${m.maxAppVersion}` : '+'})` : ''}</div>
+      {m.warnings.map((w) => <div key={w} className="text-xs text-warn">⚠ {w}</div>)}
+      <div>
+        <div className="mb-1 text-xs font-medium">Запрошенные разрешения — отметьте, что разрешить:</div>
+        {!m.permissions.length && <div className="text-xs text-faint">Расширение не просит инструментов: только текст инструкций.</div>}
+        {m.permissions.map((p) => (
+          <label key={p} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={grant.includes(p)} onChange={(e) => setGrant(e.target.checked ? [...grant, p] : grant.filter((x) => x !== p))} /> <code>{p}</code></label>
+        ))}
+        {m.unknownPermissions.map((p) => <div key={p} className="text-xs text-faint line-through">{p} — нет в Nexus, не выдаётся</div>)}
+      </div>
+      <details className="text-xs"><summary className="cursor-pointer text-muted">Инструкции расширения ({m.instructions.length} симв.)</summary><pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded border border-line-soft p-2 text-faint">{m.instructions}</pre></details>
+      <p className="text-xs text-faint">Расширение не может запускать свой код, добавлять инструменты или менять настройки. Даже с разрешением удаление файлов и команды каждый раз требуют вашего подтверждения.</p>
+      <div className="flex gap-2">
+        <button className="btn btn-primary" disabled={!m.compatible.ok} onClick={() => void install()}>Установить</button>
+        <button className="btn" onClick={onClose}>Отмена</button>
+      </div>
+    </div>
   );
 }

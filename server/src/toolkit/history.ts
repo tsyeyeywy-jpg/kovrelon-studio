@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { DB } from '../db.js';
 import { newId } from '../lib/ids.js';
 import { sha, type Workspace } from '../projects/workspace.js';
+import { unifiedDiff } from '../lib/diff.js';
 
 export interface FileVersion {
   id: string;
@@ -77,7 +78,7 @@ export class FileHistory {
   }
 
   /** Before/after text of one file of a checkpoint (after = the file as it is now). */
-  checkpointDiff(ws: Workspace, checkpointId: string, rel: string): { path: string; before: string | null; after: string | null; binary: boolean } {
+  checkpointDiff(ws: Workspace, checkpointId: string, rel: string): { path: string; before: string | null; after: string | null; binary: boolean; diff: string } {
     const f = this.db.prepare('SELECT f.version_id FROM checkpoint_files f JOIN checkpoints c ON c.id = f.checkpoint_id WHERE f.checkpoint_id = ? AND f.path = ? AND c.ws_root = ?').get(checkpointId, rel, ws.root) as { version_id: string } | undefined;
     if (!f) throw new Error('Файл не входит в эту контрольную точку');
     const v = this.content(ws, f.version_id);
@@ -85,7 +86,10 @@ export class FileHistory {
     const abs = ws.resolve(rel);
     const now = fs.existsSync(abs) && fs.statSync(abs).isFile() ? fs.readFileSync(abs) : null;
     const bin = (b: Buffer | null) => !!b && b.subarray(0, 8000).includes(0);
-    return { path: rel, before: v.content ? v.content.toString('utf8') : null, after: now ? now.toString('utf8') : null, binary: bin(v.content) || bin(now) };
+    const before = v.content ? v.content.toString('utf8') : null;
+    const after = now ? now.toString('utf8') : null;
+    const binary = bin(v.content) || bin(now);
+    return { path: rel, before, after, binary, diff: binary ? '' : unifiedDiff(before ?? '', after ?? '', rel) };
   }
 
   /** Roll back a whole checkpoint, or one file of it. Each current state is saved first, so this can be undone too. */

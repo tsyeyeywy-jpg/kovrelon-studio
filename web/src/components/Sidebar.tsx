@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Puzzle, MessageSquare, FolderGit2, Boxes, Image, Clapperboard, Gauge, Settings, Stethoscope, GitBranch, Plus, Search, Archive, MoreHorizontal, Pin, Folder, Trash2, Pencil, Download, ArchiveRestore, Brain } from 'lucide-react';
+import { Puzzle, MessageSquare, FolderGit2, Boxes, Image, Clapperboard, Gauge, Settings, Stethoscope, GitBranch, Plus, Search, Archive, MoreHorizontal, Pin, Folder, Trash2, Pencil, Download, ArchiveRestore, Brain, BookOpen, Swords, Library } from 'lucide-react';
 import { useApp, type View } from '../store';
 import { useT, type TKey } from '../lib/i18n';
 import { relTime } from '../lib/format';
@@ -16,6 +16,9 @@ const NAV: { view: View; icon: typeof MessageSquare; key: TKey; soon?: string }[
   { view: 'github', icon: GitBranch, key: 'nav.github' },
   { view: 'perf', icon: Gauge, key: 'nav.perf' },
   { view: 'memory', icon: Brain, key: 'nav.memory' },
+  { view: 'knowledge', icon: BookOpen, key: 'nav.knowledge' },
+  { view: 'arena', icon: Swords, key: 'nav.arena' },
+  { view: 'prompts', icon: Library, key: 'nav.prompts' },
   { view: 'skills', icon: Puzzle, key: 'nav.skills' },
 ];
 
@@ -26,7 +29,7 @@ export function NavRail() {
   const Item = ({ v, icon: Icon, label, soon }: { v: View; icon: typeof MessageSquare; label: string; soon?: string }) => (
     <button
       onClick={() => setView(v)}
-      className={`group relative flex w-full flex-col items-center gap-1 rounded-lg py-2 text-[10.5px] ${view === v ? 'bg-hover text-text' : 'text-faint hover:text-text'}`}
+      className={`group relative flex w-full shrink-0 flex-col items-center gap-1 rounded-lg py-1.5 text-[10.5px] ${view === v ? 'bg-hover text-text' : 'text-faint hover:text-text'}`}
       title={soon ? `${label} — ${soon}` : label}
       aria-current={view === v ? 'page' : undefined}
     >
@@ -37,12 +40,16 @@ export function NavRail() {
     </button>
   );
   return (
-    <nav className="flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-line bg-panel px-1.5 py-3" aria-label="Main">
-      <div className="mb-3"><Logo size={28} /></div>
-      {NAV.map((n) => <Item key={n.view} v={n.view} icon={n.icon} label={t(n.key)} soon={n.soon} />)}
-      <div className="flex-1" />
-      <Item v="diagnostics" icon={Stethoscope} label={t('nav.diagnostics')} />
-      <Item v="settings" icon={Settings} label={t('nav.settings')} />
+    <nav className="flex min-h-0 w-[72px] shrink-0 flex-col items-center border-r border-line bg-panel px-1.5 py-3" aria-label="Main">
+      <div className="mb-3 shrink-0"><Logo size={28} /></div>
+      {/* 0.8: 14 sections — the main list scrolls on short windows, Diagnostics/Settings stay pinned. */}
+      <div className="nav-scroll flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto">
+        {NAV.map((n) => <Item key={n.view} v={n.view} icon={n.icon} label={t(n.key)} soon={n.soon} />)}
+      </div>
+      <div className="mt-1 flex w-full shrink-0 flex-col gap-1 border-t border-line-soft pt-1">
+        <Item v="diagnostics" icon={Stethoscope} label={t('nav.diagnostics')} />
+        <Item v="settings" icon={Settings} label={t('nav.settings')} />
+      </div>
     </nav>
   );
 }

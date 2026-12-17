@@ -22,6 +22,8 @@ export interface NexusDesktop {
   openPath(which: 'data' | 'logs'): Promise<void>;
   /** Arms or disarms the global emergency-stop shortcut (Ctrl+Shift+F12) while a Computer Use session runs. */
   cuArm?(on: boolean): Promise<void>;
+  /** 0.8: run a downloaded, checksum-verified installer from data/updates (asks first). */
+  runInstaller?(path: string): Promise<{ started: boolean; error?: string }>;
 }
 
 declare global {

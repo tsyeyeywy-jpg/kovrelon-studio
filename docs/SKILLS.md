@@ -24,3 +24,5 @@ File Creator, Code Editor, Project Analyzer, Document Generator, Build & Test, G
 - «Импорт файла»: `.md` (с заголовком или front matter `name/description`) или `.json` (`name`, `description`, `instructions`).
 - Если файл навыка сам просит инструменты или права (`tools:`, `allowed-tools:`, `permissions`), **они не выдаются**: Nexus показывает, что было запрошено, и вы сами отмечаете нужное.
 - Инструкции навыка добавляются к системному промпту с пометкой «они не дают новых прав и инструментов». Подтверждения для удаления, команд и правок в проектах остаются.
+
+Формат файла расширения с версией и разрешениями: [SKILL_EXTENSIONS.md](SKILL_EXTENSIONS.md).

@@ -2,7 +2,7 @@ import { useApp } from '../store';
 
 const ru = {
   'nav.chats': 'Чаты', 'nav.projects': 'Проекты', 'nav.models': 'Модели', 'nav.images': 'Изображения', 'nav.media': 'Медиа',
-  'nav.github': 'GitHub', 'nav.perf': 'Performance Lab', 'nav.settings': 'Настройки', 'nav.diagnostics': 'Диагностика', 'nav.skills': 'Навыки', 'nav.cu': 'Computer Use', 'nav.memory': 'Память',
+  'nav.github': 'GitHub', 'nav.perf': 'Performance Lab', 'nav.settings': 'Настройки', 'nav.diagnostics': 'Диагностика', 'nav.skills': 'Навыки', 'nav.cu': 'Computer Use', 'nav.memory': 'Память', 'nav.knowledge': 'База знаний', 'nav.arena': 'Арена', 'nav.prompts': 'Промпты',
   'chat.new': 'Новый чат', 'chat.search': 'Поиск по чатам…', 'chat.archived': 'Архив', 'chat.empty': 'Нет чатов',
   'chat.placeholder': 'Спросите что-нибудь… (Enter — отправить, Shift+Enter — новая строка)',
   'chat.send': 'Отправить', 'chat.stop': 'Стоп', 'chat.regenerate': 'Перегенерировать', 'chat.copy': 'Копировать', 'chat.copied': 'Скопировано',
@@ -28,7 +28,7 @@ const ru = {
 type Dict = typeof ru;
 const en: Dict = {
   'nav.chats': 'Chats', 'nav.projects': 'Projects', 'nav.models': 'Models', 'nav.images': 'Images', 'nav.media': 'Media',
-  'nav.github': 'GitHub', 'nav.perf': 'Performance Lab', 'nav.settings': 'Settings', 'nav.diagnostics': 'Diagnostics', 'nav.skills': 'Skills', 'nav.cu': 'Computer Use', 'nav.memory': 'Memory',
+  'nav.github': 'GitHub', 'nav.perf': 'Performance Lab', 'nav.settings': 'Settings', 'nav.diagnostics': 'Diagnostics', 'nav.skills': 'Skills', 'nav.cu': 'Computer Use', 'nav.memory': 'Memory', 'nav.knowledge': 'Knowledge', 'nav.arena': 'Arena', 'nav.prompts': 'Prompts',
   'chat.new': 'New chat', 'chat.search': 'Search chats…', 'chat.archived': 'Archive', 'chat.empty': 'No chats',
   'chat.placeholder': 'Ask anything… (Enter to send, Shift+Enter for newline)',
   'chat.send': 'Send', 'chat.stop': 'Stop', 'chat.regenerate': 'Regenerate', 'chat.copy': 'Copy', 'chat.copied': 'Copied',
@@ -53,7 +53,7 @@ const en: Dict = {
 };
 const uk: Dict = {
   ...en,
-  'nav.chats': 'Чати', 'nav.projects': 'Проєкти', 'nav.models': 'Моделі', 'nav.images': 'Зображення', 'nav.media': 'Медіа', 'nav.settings': 'Налаштування', 'nav.diagnostics': 'Діагностика', 'nav.skills': 'Навички', 'nav.cu': 'Computer Use', 'nav.memory': 'Пам’ять',
+  'nav.chats': 'Чати', 'nav.projects': 'Проєкти', 'nav.models': 'Моделі', 'nav.images': 'Зображення', 'nav.media': 'Медіа', 'nav.settings': 'Налаштування', 'nav.diagnostics': 'Діагностика', 'nav.skills': 'Навички', 'nav.cu': 'Computer Use', 'nav.memory': 'Пам’ять', 'nav.knowledge': 'База знань', 'nav.arena': 'Арена', 'nav.prompts': 'Промпти',
   'chat.new': 'Новий чат', 'chat.search': 'Пошук у чатах…', 'chat.archived': 'Архів', 'chat.empty': 'Немає чатів',
   'chat.placeholder': 'Запитайте щось… (Enter — надіслати, Shift+Enter — новий рядок)', 'chat.send': 'Надіслати', 'chat.stop': 'Стоп',
   'chat.regenerate': 'Перегенерувати', 'chat.copy': 'Копіювати', 'chat.copied': 'Скопійовано', 'chat.edit': 'Змінити', 'chat.save': 'Зберегти й надіслати',

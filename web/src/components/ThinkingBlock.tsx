@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Brain, ChevronRight, ListChecks, ArrowDownToLine, EyeOff } from 'lucide-react';
+import { Brain, ChevronRight, ListChecks, ArrowDownToLine, EyeOff, Workflow, BookOpen, Globe, Loader2 } from 'lucide-react';
+import { useApp } from '../store';
 import type { Message } from '../lib/api';
 import { Markdown } from './Markdown';
 
@@ -54,11 +55,85 @@ export function ThinkingBlock({ thinking, active, thinkingMs, label = 'Расс�
 }
 
 /** Earlier app-level passes (Ultra/Max). Clearly not the model's native reasoning. */
+const STAGE: Record<string, string> = { plan: 'План', code: 'Код', review: 'Проверка другой моделью', verify: 'Проверка компилятором' };
+const STAGE_ST: Record<string, string> = { done: 'готово', skipped: 'пропущено', error: 'ошибка', running: 'идёт…' };
+
+/** Phase 101: the stages that actually ran, with the model that ran each and its measured time. */
+function PipelineBlock({ m, steps }: { m: Message; steps: NonNullable<Message['workflow']> }) {
+  const live = useApp((s) => (s.stream?.messageId === m.id ? s.stream.stage : undefined));
+  const [open, setOpen] = useState<number | null>(null);
+  const done = new Set(steps.map((s) => s.stage));
+  return (
+    <div className="mb-2 rounded-lg border border-line-soft bg-raised/30 text-xs" data-testid="pipeline">
+      <div className="flex items-center gap-1.5 px-3 py-1.5 text-muted">
+        <Workflow size={13} className="text-cyan" /> Конвейер моделей
+        {live && !done.has(live.stage) && live.status === 'running' && (
+          <span className="ml-auto flex items-center gap-1 text-accent"><Loader2 size={12} className="animate-spin" /> {STAGE[live.stage]}{live.model ? ` · ${live.model}` : ''}…</span>
+        )}
+      </div>
+      {steps.map((s, i) => (
+        <div key={i} className="border-t border-line-soft">
+          <button className="flex w-full items-center gap-1.5 px-3 py-1 text-left text-faint hover:text-text" onClick={() => setOpen(open === i ? null : i)}>
+            <ChevronRight size={12} className={open === i ? 'rotate-90' : ''} />
+            <span className="font-medium text-muted">{i + 1}. {STAGE[s.stage ?? ''] ?? s.stage}</span>
+            {s.model && <span className="font-mono">{s.model}</span>}
+            <span className={s.status === 'error' ? 'text-danger' : s.status === 'skipped' ? 'text-warn' : 'text-ok'}>{STAGE_ST[s.status ?? 'done']}</span>
+            {s.metrics?.wall_ms !== undefined && <span>· {fmtMs(s.metrics.wall_ms)}</span>}
+          </button>
+          {open === i && <div className="px-3 pb-2 text-[12.5px] text-muted"><Markdown text={s.content} /></div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Phases 103–104: passages and pages the answer was given, with their file names / URLs. */
+function SourcesBlock({ sources }: { sources: NonNullable<NonNullable<Message['workflow']>[number]['sources']> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mb-2 rounded-lg border border-line-soft bg-raised/30 text-xs" data-testid="sources">
+      <button className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-muted" onClick={() => setOpen(!open)}>
+        <ChevronRight size={12} className={open ? 'rotate-90' : ''} /> Источники ({sources.length})
+        <span className="truncate text-faint">{[...new Set(sources.map((s) => s.title))].slice(0, 3).join(' · ')}</span>
+      </button>
+      {open && (
+        <ol className="space-y-1.5 border-t border-line-soft px-3 py-2">
+          {sources.map((s, i) => (
+            <li key={i} className="flex gap-2">
+              {s.kind === 'kb' ? <BookOpen size={12} className="mt-0.5 shrink-0 text-accent" /> : <Globe size={12} className="mt-0.5 shrink-0 text-cyan" />}
+              <div className="min-w-0">
+                <div className="text-text">
+                  [{i + 1}] {s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener" className="underline decoration-dotted">{s.title}</a> : s.title}
+                  {s.ref && <span className="text-faint"> · {s.ref}</span>}
+                  {s.kind === 'web' && <span className="text-faint"> · {s.fetched ? 'страница прочитана' : s.error ? `не загружена: ${s.error}` : 'только сниппет'}</span>}
+                </div>
+                <div className="line-clamp-3 text-faint">{s.snippet}</div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 export function WorkflowBlock({ m, phaseLabel }: { m: Message; phaseLabel?: string }) {
   const [open, setOpen] = useState<number | null>(null);
-  const steps = m.workflow ?? [];
-  if (!steps.length && !phaseLabel) return null;
+  const all = m.workflow ?? [];
+  const stages = all.filter((s) => s.phase === 'stage');
+  const sources = all.filter((s) => s.phase === 'sources').flatMap((s) => s.sources ?? []);
+  const steps = all.filter((s) => s.phase === 'draft' || s.phase === 'review');
+  const live = useApp((s) => (s.stream?.messageId === m.id ? s.stream.stage : undefined));
+  const extra = (
+    <>
+      {sources.length > 0 && <SourcesBlock sources={sources} />}
+      {(stages.length > 0 || live) && <PipelineBlock m={m} steps={stages} />}
+    </>
+  );
+  if (!steps.length && !phaseLabel) return extra;
   return (
+    <>
+    {extra}
     <div className="mb-2 rounded-lg border border-line-soft bg-raised/30 text-xs">
       <div className="flex items-center gap-1.5 px-3 py-1.5 text-muted">
         <ListChecks size={13} className="text-cyan" /> Проверка приложением Nexus
@@ -74,5 +149,6 @@ export function WorkflowBlock({ m, phaseLabel }: { m: Message; phaseLabel?: stri
         </div>
       ))}
     </div>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 // Narrow bridge for the Nexus page. Each call maps to one validated handler in
-// main.mjs; there is no way to run programs or read arbitrary files from here.
+// main.mjs; there is no way to run arbitrary programs or read arbitrary files from here
+// (the only launch is runInstaller: a checksum-verified file in data/updates, after a native confirm).
 const { contextBridge, ipcRenderer } = require('electron');
 
 const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
@@ -18,4 +19,5 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   info: () => call('nexus:info'),
   openPath: (which) => call('nexus:openPath', String(which)),
   cuArm: (on) => call('nexus:cuArm', !!on),
+  runInstaller: (file) => call('nexus:runInstaller', String(file)),
 });

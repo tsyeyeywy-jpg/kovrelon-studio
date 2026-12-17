@@ -1,4 +1,4 @@
-# Nexus AI Studio 0.7.0-beta — source files of this release (used by scripts/clean-stale.mjs)
+# Nexus AI Studio 0.8.0-beta — source files of this release (used by scripts/clean-stale.mjs)
 desktop/scripts/afterPack.cjs
 desktop/scripts/icon.mjs
 desktop/scripts/installer.mjs
@@ -9,6 +9,7 @@ server/src/agent/runner.ts
 server/src/agent/tools.ts
 server/src/app.ts
 server/src/config.ts
+server/src/cu/chatComputer.ts
 server/src/cu/helper.ts
 server/src/cu/manager.ts
 server/src/cu/policy.ts
@@ -45,6 +46,7 @@ server/src/routes/cu.ts
 server/src/routes/documents.ts
 server/src/routes/git.ts
 server/src/routes/intel.ts
+server/src/routes/intelligence.ts
 server/src/routes/media.ts
 server/src/routes/perf.ts
 server/src/routes/projects.ts
@@ -59,20 +61,24 @@ server/src/services/backup.ts
 server/src/services/bench.ts
 server/src/services/chat.ts
 server/src/services/chatTools.ts
+server/src/services/context.ts
 server/src/services/conversations.ts
 server/src/services/diagnostics.ts
 server/src/services/github.ts
 server/src/services/hardware.ts
 server/src/services/jobs.ts
+server/src/services/knowledge.ts
 server/src/services/memory.ts
 server/src/services/models.ts
 server/src/services/monitor.ts
+server/src/services/pipeline.ts
 server/src/services/probes.ts
 server/src/services/prompts.ts
 server/src/services/settings.ts
 server/src/services/skills.ts
 server/src/services/streams.ts
 server/src/services/terminal.ts
+server/src/services/web.ts
 server/src/toolkit/context.ts
 server/src/toolkit/docgen.ts
 server/src/toolkit/history.ts
@@ -96,6 +102,7 @@ server/test/unit/backup-network.mock.test.ts
 server/test/unit/capabilities.test.ts
 server/test/unit/chat-tools.mock.test.ts
 server/test/unit/client.mock.test.ts
+server/test/unit/cu-chat.mock.test.ts
 server/test/unit/cu.mock.test.ts
 server/test/unit/docs.real.test.ts
 server/test/unit/frametime.real.test.ts
@@ -109,14 +116,17 @@ server/test/unit/ndjson.test.ts
 server/test/unit/perf.mock.test.ts
 server/test/unit/probes.mock.test.ts
 server/test/unit/reasoning.test.ts
+server/test/unit/v08.mock.test.ts
 server/test/unit/verify.real.test.ts
 server/test/unit/workspace.real.test.ts
 web/src/App.tsx
+web/src/components/ActivityPanel.tsx
 web/src/components/AgentPanel.tsx
 web/src/components/CapBadges.tsx
 web/src/components/ChatView.tsx
 web/src/components/Collapsible.tsx
 web/src/components/Composer.tsx
+web/src/components/ComputerBanner.tsx
 web/src/components/DiagnosticsDrawer.tsx
 web/src/components/Dialogs.tsx
 web/src/components/DocViewer.tsx
@@ -135,12 +145,14 @@ web/src/components/ToolSteps.tsx
 web/src/components/ToolsChip.tsx
 web/src/components/VerifyPanel.tsx
 web/src/components/charts.tsx
+web/src/components/composer/BoostMenu.tsx
 web/src/components/composer/ContextRing.tsx
 web/src/components/composer/ModeMenu.tsx
 web/src/components/composer/ModelMenu.tsx
 web/src/components/composer/ModelSettings.tsx
 web/src/components/composer/Popover.tsx
 web/src/components/composer/ReasoningMenu.tsx
+web/src/components/composer/WorkspaceMenu.tsx
 web/src/components/editor/CodeEditor.tsx
 web/src/components/editor/ReviewDiff.tsx
 web/src/components/editor/monaco.ts
@@ -151,15 +163,17 @@ web/src/lib/format.ts
 web/src/lib/i18n.ts
 web/src/lib/image.ts
 web/src/main.tsx
-web/src/pages/ComputerUsePage.tsx
+web/src/pages/ArenaPage.tsx
 web/src/pages/DiagnosticsPage.tsx
 web/src/pages/GitPage.tsx
 web/src/pages/ImagesPage.tsx
+web/src/pages/KnowledgePage.tsx
 web/src/pages/MediaPage.tsx
 web/src/pages/MemoryPage.tsx
 web/src/pages/ModelsPage.tsx
 web/src/pages/PerfPage.tsx
 web/src/pages/ProjectsPage.tsx
+web/src/pages/PromptsPage.tsx
 web/src/pages/SettingsPage.tsx
 web/src/pages/SkillsPage.tsx
 web/src/store.ts

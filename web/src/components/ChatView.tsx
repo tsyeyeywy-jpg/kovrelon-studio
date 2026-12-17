@@ -1,7 +1,8 @@
 import { ComputerBanner } from './ComputerBanner';
 import { useRef, useState } from 'react';
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
-import { Activity, Brain, Loader2, SlidersHorizontal } from 'lucide-react';
+import { Activity, Brain, History, Loader2, SlidersHorizontal } from 'lucide-react';
+import { ActivityPanel } from './ActivityPanel';
 import { useApp } from '../store';
 import { useT } from '../lib/i18n';
 import { api, type Mode } from '../lib/api';
@@ -18,6 +19,7 @@ export function ChatView() {
   const [sysOpen, setSysOpen] = useState(false);
   const [sys, setSys] = useState('');
   const [remembering, setRemembering] = useState(false);
+  const [activity, setActivity] = useState(false);
   /** Phase 73: summarise this chat with the local model and keep the summary in local memory. */
   const remember = async () => {
     if (!current) return;
@@ -47,6 +49,9 @@ export function ChatView() {
           <button className="icon-btn" title="Запомнить: локальная модель кратко пересказывает этот чат, пересказ сохраняется в памяти" disabled={remembering || !!stream} onClick={remember}>
             {remembering ? <Loader2 size={16} className="animate-spin" /> : <Brain size={16} />}
           </button>
+        )}
+        {current && (
+          <button className="icon-btn" title="Действия в чате: таймлайн, изменения файлов с откатом, сжатие контекста" aria-label="Действия в чате" onClick={() => setActivity(true)}><History size={16} /></button>
         )}
         {current && (
           <button className={`icon-btn ${current.systemPrompt ? 'text-accent' : ''}`} title={t('chat.system')} onClick={() => (setSys(current.systemPrompt ?? ''), setSysOpen(!sysOpen))}>
@@ -89,6 +94,7 @@ export function ChatView() {
           />
         )}
       </div>
+      {activity && current && <ActivityPanel conv={current} onClose={() => setActivity(false)} />}
       <ComputerBanner />
       <Composer />
     </section>

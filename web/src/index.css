@@ -171,3 +171,7 @@ body {
 
 @keyframes blink { 50% { opacity: 0; } }
 .caret::after { content: '▍'; margin-left: 1px; color: var(--accent); animation: blink 1s steps(1) infinite; }
+
+/* Nav rail scroll without a visible scrollbar (0.8). */
+.nav-scroll { scrollbar-width: none; }
+.nav-scroll::-webkit-scrollbar { display: none; }

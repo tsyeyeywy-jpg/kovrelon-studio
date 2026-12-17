@@ -85,9 +85,20 @@ export async function apiRoutes(app, ctx) {
                 themePreset: SettingsSchema.shape.themePreset.optional(),
                 uiScale: SettingsSchema.shape.uiScale.optional(),
                 computerUse: SettingsSchema.shape.computerUse.optional(),
+                knowledge: SettingsSchema.shape.knowledge.optional(),
+                voice: SettingsSchema.shape.voice.optional(),
+                perfProfile: SettingsSchema.shape.perfProfile.optional(),
+                updateChannel: SettingsSchema.shape.updateChannel.optional(),
+                updateRepo: SettingsSchema.shape.updateRepo.optional(),
             })
                 .strict()
                 .parse(req.body);
+            // zod 4 fills defaults inside .optional(): keep only the keys the client actually sent,
+            // otherwise a partial PATCH (e.g. only computerUse) would reset routing, memory, network…
+            const sent = new Set(Object.keys((req.body ?? {})));
+            for (const k of Object.keys(body))
+                if (!sent.has(k))
+                    delete body[k];
             const s = settings.update(body);
             ctx.resetClient();
             if (body.pauseBackground !== undefined)
@@ -481,6 +492,7 @@ export async function apiRoutes(app, ctx) {
                 delta: (d) => sse.send('delta', d),
                 toolCalls: (d) => sse.send('tool_calls', d),
                 phase: (d) => sse.send('phase', d),
+                stage: (d) => sse.send('stage', d),
                 step: (d) => sse.send('step', d),
                 done: (d) => sse.send('done', d),
                 error: (d) => sse.send('error', d),
