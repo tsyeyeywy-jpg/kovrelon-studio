@@ -47,8 +47,12 @@ import { MediaRepo } from './media/service.js';
 import { JobQueue } from './services/jobs.js';
 import { HardwareMonitor } from './services/monitor.js';
 import { perfRoutes } from './routes/perf.js';
+import { SummaryRepo } from './services/context.js';
+import { KnowledgeBase } from './services/knowledge.js';
+import { WebSearch, type WebProvider } from './services/web.js';
+import { intelligenceRoutes } from './routes/intelligence.js';
 
-export const VERSION = '0.7.0-beta';
+export const VERSION = '0.8.0-beta';
 
 export interface AppContext {
   cfg: AppConfig;
@@ -73,12 +77,15 @@ export interface AppContext {
   indexer: ProjectIndexer;
   backups: BackupService;
   computer: ChatComputer;
+  summaries: SummaryRepo;
+  kb: KnowledgeBase;
+  web: WebSearch;
   client(): OllamaClient;
   resetClient(): void;
   version: string;
 }
 
-export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?: boolean | object; cuHelper?: CuHelper } = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
+export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?: boolean | object; cuHelper?: CuHelper; webBases?: Partial<Record<WebProvider | 'fetch', string>> } = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
   fs.mkdirSync(path.join(cfg.dataDir, 'logs'), { recursive: true });
   const app = Fastify({
     logger:
@@ -117,11 +124,48 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
   const backups = new BackupService(db, cfg.dataDir, { everyHours: () => settings.get().backupEveryHours, keep: () => settings.get().backupKeep, dbFile: opts.dbFile });
   const cuHelper = opts.cuHelper ?? new WindowsHelper();
   const computer = new ChatComputer(cuHelper);
-  const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer });
+  const summaries = new SummaryRepo(db);
+  const kb = new KnowledgeBase(db, getClient);
+  const web = new WebSearch({ enabled: () => settings.get().network.web, bases: opts.webBases });
+  /** Phases 103–104: knowledge-base passages and web results for chats where the user switched them on. */
+  const extraContext = async (conv: { options: { knowledge?: boolean; web?: boolean } }, query: string, budget: number, signal: AbortSignal) => {
+    const notes: string[] = [];
+    const parts: string[] = [];
+    const sources: { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string }[] = [];
+    const st = settings.get();
+    if (conv.options.knowledge) {
+      if (!kb.list().length) notes.push('База знаний пуста: добавьте документы на странице «База знаний».');
+      else {
+        const installed = (await models.list().catch(() => [])).map((m) => m.name);
+        const r = await kb.search(query, st.knowledge.topK, installed, signal);
+        notes.push(...r.notes);
+        const b = KnowledgeBase.block(r.hits, conv.options.web ? Math.floor(budget / 2) : budget);
+        if (b.text) parts.push(b.text);
+        for (const h of b.used) sources.push({ kind: 'kb', title: h.name, ref: h.ref, snippet: h.text.slice(0, 280) });
+        notes.push(b.used.length ? `База знаний: добавлено фрагментов — ${b.used.length} (${[...new Set(b.used.map((h) => h.name))].slice(0, 3).join(', ')}).` : 'База знаний: подходящих фрагментов не найдено.');
+      }
+    }
+    if (conv.options.web) {
+      if (!st.network.web) notes.push('Веб-поиск включён для чата, но выключен в Настройках → Сеть — поиск не выполнялся.');
+      else {
+        try {
+          const r = await web.research(query, st.network.webProvider, conv.options.knowledge ? Math.floor(budget / 2) : budget, signal);
+          if (r.text) parts.push(r.text);
+          for (const x of r.sources) sources.push({ kind: 'web', title: x.title, url: x.url, snippet: x.snippet.slice(0, 280), fetched: x.fetched, error: x.error });
+          notes.push(`Веб-поиск (${st.network.webProvider}): результатов — ${r.sources.length}, прочитано страниц — ${r.sources.filter((x) => x.fetched).length}.`);
+        } catch (e) {
+          if (signal.aborted) throw e;
+          notes.push(`Веб-поиск не удался: ${(e as Error).message}`);
+        }
+      }
+    }
+    return { text: parts.join('\n\n'), notes, sources };
+  };
+  const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer, summaries, extraContext });
   const agent = new AgentManager({ db, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
   const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
   const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });
-  const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, client: getClient, resetClient: () => (client = null), version: VERSION };
+  const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, summaries, kb, web, client: getClient, resetClient: () => (client = null), version: VERSION };
 
   // Recover messages left 'streaming' by a crash or forced shutdown.
   db.prepare("UPDATE messages SET status = CASE WHEN content = '' THEN 'error' ELSE 'interrupted' END, error = COALESCE(error, 'Server stopped during generation') WHERE status = 'streaming'").run();
@@ -151,6 +195,7 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
   await intelRoutes(app, ctx);
   await backupRoutes(app, ctx);
   await storageRoutes(app, ctx);
+  await intelligenceRoutes(app, ctx);
   ctx.backups.start();
 
   const webDir = cfg.webDir ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');

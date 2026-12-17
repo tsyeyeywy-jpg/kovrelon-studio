@@ -139,6 +139,19 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
   }));
   app.post('/api/ws/:kind/:id/history/:vid/restore', h(async (req) => fileHistory.restore(W(req), (req.params as { vid: string }).vid)));
 
+  // ---- Phase 100: checkpoints (one per AI answer that changed files) ----
+  app.get('/api/ws/:kind/:id/checkpoints', h(async (req) => ({ checkpoints: fileHistory.checkpoints(W(req)) })));
+  app.get('/api/ws/:kind/:id/checkpoints/:cid/diff', h(async (req) => {
+    const q = z.object({ path: z.string().min(1).max(1024) }).parse(req.query);
+    return fileHistory.checkpointDiff(W(req), (req.params as { cid: string }).cid, q.path);
+  }));
+  /** Rollback is a user action: the UI asks first and sends confirm:true. */
+  app.post('/api/ws/:kind/:id/checkpoints/:cid/rollback', h(async (req, reply) => {
+    const b = z.object({ confirm: z.literal(true), path: z.string().min(1).max(1024).optional() }).strict().safeParse(req.body ?? {});
+    if (!b.success) return reply.code(400).send({ error: 'Нужно подтверждение пользователя (confirm: true)' });
+    return fileHistory.rollback(W(req), (req.params as { cid: string }).cid, b.data.path);
+  }));
+
   // ---- Create a new project folder ----
   app.post('/api/projects/create', h(async (req, reply) => {
     const b = z.object({ parent: z.string().min(1).max(1024), name: z.string().min(1).max(120).regex(/^[^\\/:*?"<>|]+$/, 'Недопустимое имя папки'), template: z.enum(['empty', 'web', 'cpp', 'python', 'node']).default('empty') }).strict().parse(req.body);

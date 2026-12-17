@@ -1,7 +1,7 @@
 {
   "name": "nexus-ai-studio-desktop",
   "productName": "Nexus AI Studio",
-  "version": "0.7.0-beta",
+  "version": "0.8.0-beta",
   "description": "Nexus AI Studio desktop app for Windows (Electron shell around the local Nexus server)",
   "main": "src/main.mjs",
   "private": true,

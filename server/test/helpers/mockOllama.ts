@@ -33,6 +33,8 @@ export interface MockState {
   dropAfter?: number;
   aborts: number;
   chatError?: string;
+  /** Fail this many upcoming /api/chat requests with HTTP 500, then answer normally. */
+  failNext?: number;
 }
 
 export async function startMockOllama(init: Partial<MockState> = {}) {
@@ -118,7 +120,18 @@ export async function startMockOllama(init: Partial<MockState> = {}) {
       const m = find(body.model);
       if (!m) return notFound(res, body.model);
       if (body.keep_alive === 0) state.loaded = state.loaded.filter((n) => n !== m.name);
-      return json({ model: m.name, embeddings: (Array.isArray(body.input) ? body.input : [body.input]).map(() => [0.1, 0.2, 0.3]) });
+      // MOCK embeddings: a hashed bag of words (64 dims, L2-normalised). Deterministic, not semantic.
+      const vec = (t: string) => {
+        const v = new Array(64).fill(0);
+        for (const w of String(t).toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []) {
+          let h = 0;
+          for (const ch of w) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+          v[h % 64] += 1;
+        }
+        const n = Math.hypot(...v) || 1;
+        return v.map((x) => x / n);
+      };
+      return json({ model: m.name, embeddings: (Array.isArray(body.input) ? body.input : [body.input]).map(vec) });
     }
     if (url === '/api/generate') {
       const m = find(body.model);
@@ -162,6 +175,11 @@ export async function startMockOllama(init: Partial<MockState> = {}) {
     if (url === '/api/chat') {
       const m = find(body.model);
       if (!m) return notFound(res, body.model);
+      if (state.failNext && state.failNext > 0) {
+        state.failNext--;
+        res.writeHead(500, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'mock: model runner crashed' }));
+      }
       if (state.chatError) {
         res.writeHead(500, { 'content-type': 'application/json' });
         return res.end(JSON.stringify({ error: state.chatError }));

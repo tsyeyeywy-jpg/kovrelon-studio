@@ -33,6 +33,10 @@ export const CustomSkillSchema = z
     instructions: z.string().min(1).max(8000),
     /** Tools the user allowed for this skill; checked against the built-in tool list. */
     tools: z.array(z.string().max(40)).max(30).default([]),
+    /** Phase 107: installed from an extension file (reviewed and approved by the user). */
+    version: z.string().max(40).optional(),
+    author: z.string().max(120).optional(),
+    source: z.enum(['user', 'extension']).optional(),
   })
   .strict();
 export type CustomSkill = z.infer<typeof CustomSkillSchema>;
@@ -114,4 +118,90 @@ export function parseSkillFile(text: string, fileName: string): { skill: Omit<Cu
 
 export function hasFile(p?: string | null) {
   return !!p && fs.existsSync(p);
+}
+
+/**
+ * Phase 107 — trusted skill extensions. Documented format (docs/SKILL_EXTENSIONS.md):
+ *   { "format": "nexus-skill", "id": "cpp-review", "name": "...", "version": "1.0.0",
+ *     "minAppVersion": "0.8.0", "maxAppVersion": "0.9.x", "author": "...", "description": "...",
+ *     "permissions": ["read_file", "search_in_files"], "instructions": "..." }
+ * or Markdown with the same keys in front matter. An extension only ASKS for permissions: the user
+ * grants each one on the review screen, and only existing Nexus tools can be granted. Extensions
+ * cannot run code, add tools, change settings or reach the system outside those tools.
+ */
+export interface SkillManifest {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  instructions: string;
+  permissions: string[];
+  unknownPermissions: string[];
+  minAppVersion: string | null;
+  maxAppVersion: string | null;
+  compatible: { ok: boolean; reason: string };
+  format: 'nexus-skill' | 'legacy';
+  warnings: string[];
+}
+
+const verParts = (v: string) => (/^v?(\d+)\.(\d+|x)(?:\.(\d+|x))?/i.exec(v.trim()) ?? []).slice(1).map((x) => (x === undefined || /x/i.test(x) ? null : Number(x)));
+/** -1 / 0 / 1; `x` (or a missing part) in `b` matches anything. */
+function cmpPattern(a: string, b: string): number {
+  const x = verParts(a);
+  const y = verParts(b);
+  for (let i = 0; i < 3; i++) {
+    if (y[i] === null || y[i] === undefined) return 0;
+    const d = (x[i] ?? 0) - y[i]!;
+    if (d) return Math.sign(d);
+  }
+  return 0;
+}
+
+export function parseSkillManifest(text: string, fileName: string, appVersion: string, toolNames: string[]): SkillManifest {
+  const t = text.replace(/^\uFEFF/, '').trim();
+  let meta: Record<string, unknown> = {};
+  let instructions = '';
+  if (t.startsWith('{')) {
+    meta = JSON.parse(t) as Record<string, unknown>;
+    instructions = String(meta.instructions ?? meta.prompt ?? '');
+  } else {
+    const fm = /^---\n([\s\S]*?)\n---\n?/.exec(t);
+    instructions = fm ? t.slice(fm[0].length) : t;
+    for (const line of (fm?.[1] ?? '').split('\n')) {
+      const m = /^([\w-]+):\s*(.*)$/.exec(line.trim());
+      if (m) meta[m[1]!] = m[2]!;
+    }
+  }
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : typeof v === 'string' ? v.replace(/^\[|\]$/g, '').split(/[,\s]+/).filter(Boolean) : []);
+  const asked = [...new Set(list(meta.permissions ?? meta.tools ?? meta['allowed-tools']).map((x) => x.replace(/^["']|["']$/g, '')))];
+  const permissions = asked.filter((p) => toolNames.includes(p));
+  const unknownPermissions = asked.filter((p) => !toolNames.includes(p));
+  const name = String(meta.name ?? /^#\s+(.+)$/m.exec(instructions)?.[1] ?? fileName).slice(0, 80);
+  const id = String(meta.id ?? name).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'extension';
+  const minAppVersion = meta.minAppVersion ? String(meta.minAppVersion) : null;
+  const maxAppVersion = meta.maxAppVersion ? String(meta.maxAppVersion) : null;
+  let compatible = { ok: true, reason: 'Совместимо с этой версией Nexus' };
+  if (minAppVersion && cmpPattern(appVersion, minAppVersion) < 0) compatible = { ok: false, reason: `Нужна Nexus ${minAppVersion} или новее (у вас ${appVersion})` };
+  if (maxAppVersion && cmpPattern(appVersion, maxAppVersion) > 0) compatible = { ok: false, reason: `Расширение рассчитано на Nexus до ${maxAppVersion} (у вас ${appVersion})` };
+  const warnings: string[] = [];
+  if (meta.format !== 'nexus-skill') warnings.push('Файл без "format": "nexus-skill" — версия и совместимость не указаны автором.');
+  if (unknownPermissions.length) warnings.push(`Запрошены несуществующие в Nexus разрешения — они не будут выданы: ${unknownPermissions.join(', ')}`);
+  if (permissions.includes('run_command')) warnings.push('Запрошен запуск команд. Даже если разрешить, каждая команда будет требовать вашего подтверждения.');
+  if (!instructions.trim()) throw new Error('В расширении нет инструкций');
+  return {
+    id,
+    name,
+    version: String(meta.version ?? '0.0.0').slice(0, 40),
+    author: String(meta.author ?? 'не указан').slice(0, 120),
+    description: String(meta.description ?? '').slice(0, 400),
+    instructions: instructions.slice(0, 8000),
+    permissions,
+    unknownPermissions,
+    minAppVersion,
+    maxAppVersion,
+    compatible,
+    format: meta.format === 'nexus-skill' ? 'nexus-skill' : 'legacy',
+    warnings,
+  };
 }

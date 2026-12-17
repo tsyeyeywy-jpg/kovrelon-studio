@@ -53,7 +53,26 @@ export const SettingsSchema = z.object({
   backupEveryHours: z.number().int().min(0).max(24 * 30).default(24),
   backupKeep: z.number().int().min(1).max(60).default(7),
   /** Optional external connections (Phase 85). Ollama on localhost is always allowed. */
-  network: z.object({ github: z.boolean().default(true), modelLibrary: z.boolean().default(true) }).default({ github: true, modelLibrary: true }),
+  network: z
+    .object({
+      github: z.boolean().default(true),
+      modelLibrary: z.boolean().default(true),
+      /** Phase 104: web search / official docs. Off until the user turns it on. */
+      web: z.boolean().default(false),
+      webProvider: z.enum(['duckduckgo', 'wikipedia', 'mdn', 'mslearn']).default('duckduckgo'),
+      /** Phase 110: check GitHub Releases for updates. */
+      updates: z.boolean().default(false),
+    })
+    .default({ github: true, modelLibrary: true, web: false, webProvider: 'duckduckgo', updates: false }),
+  /** Phase 103: local knowledge base. */
+  knowledge: z.object({ model: z.string().max(200).nullable().default(null), topK: z.number().int().min(1).max(20).default(6) }).default({ model: null, topK: 6 }),
+  /** Phase 105: voice mode (speech recognition runs locally through whisper.cpp; speech output uses the OS voices). */
+  voice: z.object({ ttsVoice: z.string().max(200).default(''), rate: z.number().min(0.5).max(2).default(1), autoSpeak: z.boolean().default(false), language: z.string().max(10).default('ru') }).default({ ttsVoice: '', rate: 1, autoSpeak: false, language: 'ru' }),
+  /** Phase 106: resource profile. */
+  perfProfile: z.enum(['balanced', 'performance', 'quiet']).default('balanced'),
+  /** Phase 110: release channel. */
+  updateChannel: z.enum(['stable', 'beta']).default('beta'),
+  updateRepo: z.string().regex(/^[\w.-]+\/[\w.-]+$/).max(140).default('tsyeyeywy-jpg/nexus-ai-studio'),
   /** UI theme customisation (Phase 72). */
   themePreset: z.enum(['nexus', 'graphite', 'midnight', 'aurora', 'paper']).default('nexus'),
   uiScale: z.number().min(0.75).max(2).default(1),

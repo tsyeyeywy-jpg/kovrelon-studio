@@ -18,6 +18,7 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
   const t = useT();
   // Narrow selectors: a streaming token must not re-render every message.
   const regenerate = useApp((s) => s.regenerate);
+  const send = useApp((s) => s.send);
   const [vr, setVr] = useState<{ report: VerifyReport | null; loading: boolean; error: string | null }>({ report: null, loading: false, error: null });
   const bookmarked = useApp((s) => !!s.settings?.bookmarks?.some((b) => b.messageId === m.id));
   const toggleBookmark = useApp((s) => s.toggleBookmark);
@@ -115,7 +116,13 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
 
           {m.error && (
             <div className="mt-2 flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
-              <AlertTriangle size={14} className="mt-px shrink-0" /> {m.error}
+              <AlertTriangle size={14} className="mt-px shrink-0" /> <span className="min-w-0 flex-1">{m.error}</span>
+              {isLast && !streaming && !busy && (
+                <span className="flex shrink-0 gap-1">
+                  {m.status === 'interrupted' && <button className="btn h-6 px-2 text-xs" onClick={() => void send('Ответ оборвался из-за ошибки. Продолжи ровно с того места, где остановился, не повторяя уже написанное.', [])}>Продолжить</button>}
+                  <button className="btn h-6 px-2 text-xs" onClick={() => regenerate()}>Повторить</button>
+                </span>
+              )}
             </div>
           )}
 

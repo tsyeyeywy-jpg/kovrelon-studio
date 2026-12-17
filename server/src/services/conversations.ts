@@ -22,6 +22,12 @@ export const OptionsSchema = z
     preset: z.string().max(64).optional(),
     /** Tool calling in chat: off, ask before every change, or auto-apply routine edits (with history). Reading never asks; deleting and commands always ask. */
     tools: z.enum(['off', 'ask', 'auto']).optional(),
+    /** Phase 101: plan → code → review → verify with the models from Settings → Routing. */
+    pipeline: z.boolean().optional(),
+    /** Phase 103: add matching passages from the local knowledge base. */
+    knowledge: z.boolean().optional(),
+    /** Phase 104: search the web / official docs for this chat (needs Settings → Network → Web search). */
+    web: z.boolean().optional(),
   })
   .strict();
 export type ConvOptions = z.infer<typeof OptionsSchema>;
@@ -100,10 +106,16 @@ export type MessageStep =
       artifacts?: unknown[];
     };
 export interface WorkflowStep {
-  phase: 'draft' | 'review';
+  phase: 'draft' | 'review' | 'stage' | 'sources';
   content: string;
   thinking?: string | null;
   metrics?: Record<string, number> | null;
+  /** Pipeline stages (Phase 101). */
+  stage?: 'plan' | 'code' | 'review' | 'verify';
+  model?: string | null;
+  status?: 'done' | 'skipped' | 'error';
+  /** Where the background came from (Phases 103–104): knowledge-base passages and web pages. */
+  sources?: { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string }[];
 }
 
 const j = <T>(s: unknown, d: T): T => {
