@@ -1,0 +1,31 @@
+{
+  "name": "@nexus/server",
+  "version": "0.7.0-beta",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir test/unit",
+    "test:integration": "vitest run --dir test/integration"
+  },
+  "dependencies": {
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.10",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
+    "pdfkit": "^0.21.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT"
+}

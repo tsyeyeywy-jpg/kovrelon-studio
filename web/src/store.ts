@@ -1,0 +1,415 @@
+import { create } from 'zustand';
+import { api, postSse, ApiError, type Conversation, type Message, type ModelEntry, type OllamaStatus, type Settings, type Preset, type Mode, type ModeInfo, type MessageStep, type ToolTest } from './lib/api';
+import type { PreviewTarget } from './components/PreviewPane';
+import { desktop } from './lib/desktop';
+
+export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'cu' | 'memory';
+
+interface Toast {
+  id: number;
+  kind: 'info' | 'error' | 'ok';
+  text: string;
+  hint?: string;
+}
+
+interface StreamState {
+  streamId: string | null;
+  conversationId: string;
+  messageId: string | null;
+  abort: AbortController;
+  adjustments: string[];
+  /** Current app-level reasoning pass (Ultra/Max), if any. */
+  phase?: { phase: 'draft' | 'review' | 'final'; index: number; total: number; label: string };
+}
+
+interface AppState {
+  view: View;
+  setView(v: View): void;
+  settings: Settings | null;
+  status: OllamaStatus | null;
+  models: ModelEntry[];
+  modelsError: string | null;
+  presets: Preset[];
+  modes: ModeInfo[];
+  conversations: Conversation[];
+  folders: string[];
+  showArchived: boolean;
+  search: string;
+  currentId: string | null;
+  current: Conversation | null;
+  messages: Message[];
+  stream: StreamState | null;
+  toasts: Toast[];
+  panels: { left: boolean; right: boolean };
+  paletteOpen: boolean;
+  /** Real tool-calling checks per model (Models page). */
+  toolTests: Record<string, ToolTest>;
+  preview: PreviewTarget | null;
+  openPreview(p: PreviewTarget): void;
+  closePreview(): void;
+
+  init(): Promise<void>;
+  toast(kind: Toast['kind'], text: string, hint?: string): void;
+  dismissToast(id: number): void;
+  refreshStatus(): Promise<void>;
+  refreshModels(quiet?: boolean): Promise<void>;
+  refreshPresets(): Promise<void>;
+  modelsLoading: boolean;
+  refreshConversations(): Promise<void>;
+  setSearch(q: string): void;
+  setShowArchived(v: boolean): void;
+  openConversation(id: string | null): Promise<void>;
+  newConversation(): Promise<Conversation>;
+  updateConversation(id: string, p: Partial<Conversation>): Promise<void>;
+  deleteConversation(id: string): Promise<void>;
+  send(content: string, attachmentIds: string[]): Promise<void>;
+  editAndResend(messageId: string, content: string, branch?: boolean): Promise<void>;
+  fork(uptoSeq: number): Promise<void>;
+  regenerate(): Promise<void>;
+  stop(): Promise<void>;
+  saveSettings(p: Partial<Settings>): Promise<void>;
+  togglePanel(p: 'left' | 'right'): void;
+  toggleBookmark(m: Message): Promise<void>;
+  /** Navigation request for the Projects page (from global search). */
+  projectTarget: { projectId: string; path?: string; line?: number } | null;
+  openInProject(t: { projectId: string; path?: string; line?: number } | null): void;
+  setPalette(v: boolean): void;
+}
+
+let toastId = 0;
+let updateSeq = 0;
+const shownAdjustments: Record<string, Set<string>> = {};
+
+export const useApp = create<AppState>((set, get) => ({
+  view: 'chat',
+  setView: (view) => set({ view }),
+  settings: null,
+  status: null,
+  models: [],
+  modelsError: null,
+  modelsLoading: false,
+  presets: [],
+  modes: [],
+  conversations: [],
+  folders: [],
+  showArchived: false,
+  search: '',
+  currentId: null,
+  current: null,
+  messages: [],
+  stream: null,
+  toasts: [],
+  panels: { left: true, right: false },
+  paletteOpen: false,
+  toolTests: {},
+  preview: null,
+  openPreview: (preview) => set({ preview }),
+  closePreview: () => set({ preview: null }),
+
+  async init() {
+    try {
+      const [settings, presets, modes] = await Promise.all([api.settings(), api.presets(), api.modes()]);
+      set({ settings, presets: presets.presets, modes: modes.modes });
+      applyTheme(settings);
+    } catch (e) {
+      get().toast('error', `Сервер Nexus недоступен: ${(e as Error).message}`);
+    }
+    await Promise.all([get().refreshStatus(), get().refreshModels(), get().refreshConversations()]);
+    const first = get().conversations[0];
+    if (first) await get().openConversation(first.id);
+    // New models pulled with Ollama (CLI or another app) appear without a restart: re-read the list while the window is visible.
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && get().status?.connected) void get().refreshModels(true);
+    }, 30_000);
+    window.addEventListener('focus', () => void get().refreshModels(true));
+  },
+
+  toast(kind, text, hint) {
+    const id = ++toastId;
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text, hint }] }));
+    setTimeout(() => get().dismissToast(id), kind === 'error' ? 9000 : 3500);
+  },
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+  async refreshStatus() {
+    const prev = get().status;
+    try {
+      const status = await api.status();
+      set({ status });
+      // Ollama came back (e.g. after a restart): reload the model list automatically.
+      if (prev && !prev.connected && status.connected) {
+        get().toast('ok', `Ollama снова доступна (${status.version})`);
+        void get().refreshModels();
+      } else if (prev?.connected && !status.connected) {
+        get().toast('error', 'Соединение с Ollama потеряно', status.error?.hint);
+      }
+    } catch {
+      set({ status: { connected: false, url: '', error: { kind: 'server', message: 'Nexus server unreachable' } } });
+    }
+  },
+
+  async refreshModels(quiet = false) {
+    if (!quiet) set({ modelsLoading: true });
+    try {
+      const prev = new Set(get().models.map((m) => m.name));
+      const { models, toolTests } = await api.models();
+      const added = prev.size ? models.filter((m) => !prev.has(m.name)) : [];
+      set({ models, toolTests: toolTests ?? {}, modelsError: null });
+      for (const m of added) get().toast('ok', `Найдена новая модель: ${m.name}${m.profile ? ` (${m.profile.capabilities.join(', ')})` : ''}`);
+    } catch (e) {
+      set({ modelsError: (e as ApiError).hint ?? (e as Error).message });
+    } finally {
+      set({ modelsLoading: false });
+    }
+  },
+  async refreshPresets() {
+    const r = await api.presets().catch(() => null);
+    if (r) set({ presets: r.presets });
+  },
+
+  async refreshConversations() {
+    const { search, showArchived } = get();
+    try {
+      const r = await api.conversations({ q: search || undefined, archived: showArchived });
+      set({ conversations: r.conversations, folders: r.folders });
+    } catch (e) {
+      get().toast('error', (e as Error).message);
+    }
+  },
+  setSearch(q) {
+    set({ search: q });
+    void get().refreshConversations();
+  },
+  setShowArchived(v) {
+    set({ showArchived: v });
+    void get().refreshConversations();
+  },
+
+  async openConversation(id) {
+    if (!id) return set({ currentId: null, current: null, messages: [] });
+    set({ currentId: id, view: 'chat' });
+    try {
+      const r = await api.conversation(id);
+      if (get().currentId === id) set({ current: r.conversation, messages: r.messages });
+    } catch (e) {
+      get().toast('error', (e as Error).message);
+    }
+  },
+
+  async newConversation() {
+    const cur = get().current;
+    const model = cur?.model ?? get().settings?.defaultModel ?? get().models.find((m) => m.profile?.capabilities.includes('completion'))?.name ?? null;
+    const c = await api.createConversation({ model, mode: 'chat' });
+    set((s) => ({ conversations: [c, ...s.conversations], currentId: c.id, current: c, messages: [], view: 'chat' }));
+    return c;
+  },
+
+  async updateConversation(id, p) {
+    // Optimistic: controls (sliders, menus) update at once; only the latest server answer is applied,
+    // so fast successive edits cannot be overwritten by an older response arriving late.
+    const my = ++updateSeq;
+    set((s) => ({ current: s.currentId === id && s.current ? { ...s.current, ...p } : s.current }));
+    try {
+      const c = await api.updateConversation(id, p);
+      if (my !== updateSeq) return;
+      set((s) => ({ conversations: s.conversations.map((x) => (x.id === id ? c : x)), current: s.currentId === id ? c : s.current }));
+      if (p.archived !== undefined || p.folder !== undefined) void get().refreshConversations();
+    } catch (e) {
+      get().toast('error', (e as Error).message);
+    }
+  },
+
+  async deleteConversation(id) {
+    await api.deleteConversation(id);
+    set((s) => ({ conversations: s.conversations.filter((c) => c.id !== id) }));
+    if (get().currentId === id) {
+      const next = get().conversations[0];
+      await get().openConversation(next?.id ?? null);
+    }
+  },
+
+  async send(content, attachmentIds) {
+    let conv = get().current;
+    if (!conv) conv = await get().newConversation();
+    const msg = await api.addMessage(conv.id, content, attachmentIds);
+    set((s) => ({ messages: [...s.messages, msg] }));
+    await runGenerate(conv.id, false);
+  },
+
+  async fork(uptoSeq) {
+    const conv = get().current;
+    if (!conv) return;
+    const r = await api.fork(conv.id, uptoSeq);
+    set((s) => ({ conversations: [r.conversation, ...s.conversations], currentId: r.conversation.id, current: r.conversation, messages: r.messages }));
+    get().toast('ok', 'Создана ветка диалога');
+  },
+
+  async editAndResend(messageId, content, branch) {
+    const conv = get().current;
+    if (!conv) return;
+    if (branch) {
+      const m = get().messages.find((x) => x.id === messageId);
+      if (!m) return;
+      const r = await api.fork(conv.id, m.seq - 1);
+      set((s) => ({ conversations: [r.conversation, ...s.conversations], currentId: r.conversation.id, current: r.conversation, messages: r.messages }));
+      return get().send(content, []);
+    }
+    const m = await api.editMessage(messageId, content);
+    set((s) => ({ messages: [...s.messages.filter((x) => x.seq < m.seq), m] }));
+    await runGenerate(conv.id, false);
+  },
+
+  async regenerate() {
+    const conv = get().current;
+    if (!conv) return;
+    const lastUser = [...get().messages].reverse().find((m) => m.role === 'user');
+    if (lastUser) set((s) => ({ messages: s.messages.filter((m) => m.seq <= lastUser.seq) }));
+    await runGenerate(conv.id, true);
+  },
+
+  async stop() {
+    const st = get().stream;
+    if (!st) return;
+    if (st.streamId) await api.stopStream(st.streamId).catch(() => st.abort.abort());
+    else st.abort.abort();
+  },
+
+  async saveSettings(p) {
+    const s = await api.updateSettings(p);
+    set({ settings: s });
+    applyTheme(s);
+    if (p.ollamaUrl !== undefined) await Promise.all([get().refreshStatus(), get().refreshModels()]);
+  },
+
+  togglePanel: (p) => set((s) => ({ panels: { ...s.panels, [p]: !s.panels[p] } })),
+  async toggleBookmark(m) {
+    const on = !!get().settings?.bookmarks?.some((b) => b.messageId === m.id);
+    try {
+      const bookmarks = on ? await api.removeBookmark(m.id) : await api.addBookmark(m.id);
+      set((s) => ({ settings: s.settings && { ...s.settings, bookmarks } }));
+      get().toast('ok', on ? 'Закладка удалена' : 'Добавлено в закладки');
+    } catch (e) {
+      get().toast('error', (e as Error).message);
+    }
+  },
+  projectTarget: null,
+  openInProject: (t) => set({ projectTarget: t, ...(t ? { view: 'projects' as View } : {}) }),
+  setPalette: (v) => set({ paletteOpen: v }),
+}));
+
+async function runGenerate(conversationId: string, regenerate: boolean) {
+  const { getState: get, setState: set } = useApp;
+  if (get().stream) return;
+  const abort = new AbortController();
+  set({ stream: { streamId: null, conversationId, messageId: null, abort, adjustments: [] } });
+  // Batch token deltas into one React update per animation frame.
+  let pending = { content: '', thinking: '' };
+  let raf = 0;
+  const flush = () => {
+    raf = 0;
+    const st = get().stream;
+    if (!st?.messageId) return;
+    const { content, thinking } = pending;
+    pending = { content: '', thinking: '' };
+    set((s) => ({
+      messages: s.messages.map((m) => {
+        if (m.id !== st.messageId) return m;
+        // Tool-using answers stream into their last text step.
+        const last = m.steps?.at(-1);
+        if (m.steps && last?.kind === 'text') {
+          const steps = [...m.steps];
+          steps[steps.length - 1] = { ...last, content: last.content + content, thinking: thinking ? (last.thinking ?? '') + thinking : last.thinking };
+          return { ...m, steps };
+        }
+        return { ...m, content: m.content + content, thinking: thinking ? (m.thinking ?? '') + thinking : m.thinking };
+      }),
+    }));
+  };
+  try {
+    await postSse(
+      `/api/conversations/${conversationId}/generate`,
+      { regenerate },
+      (event, data) => {
+        if (get().currentId !== conversationId && event !== 'done' && event !== 'error') return;
+        if (event === 'start') {
+          set((s) => ({ stream: s.stream && { ...s.stream, streamId: data.streamId, messageId: data.message.id, adjustments: data.adjustments }, messages: [...s.messages, data.message] }));
+          // Each distinct adjustment is announced once per chat, not on every message.
+          const seen = (shownAdjustments[conversationId] ??= new Set());
+          for (const a of data.adjustments as string[]) if (!seen.has(a)) (seen.add(a), get().toast('info', a));
+        } else if (event === 'delta') {
+          if (data.content) pending.content += data.content;
+          if (data.thinking) pending.thinking += data.thinking;
+          if (!raf) raf = requestAnimationFrame(flush);
+        } else if (event === 'phase') {
+          if (raf) cancelAnimationFrame(raf), flush();
+          const id = get().stream?.messageId;
+          set((s) => ({
+            stream: s.stream && { ...s.stream, phase: data },
+            // Starting a later pass: the visible answer so far becomes a workflow step (draft/critique) and the answer restarts.
+            messages:
+              data.phase === 'draft'
+                ? s.messages
+                : s.messages.map((m) =>
+                    m.id === id ? { ...m, workflow: [...(m.workflow ?? []), { phase: (m.workflow?.length ? 'review' : 'draft') as 'draft' | 'review', content: m.content, thinking: m.thinking }], content: '', thinking: null } : m,
+                  ),
+          }));
+        } else if (event === 'step') {
+          if (raf) cancelAnimationFrame(raf), flush();
+          const id = get().stream?.messageId;
+          set((s) => ({
+            messages: s.messages.map((m) => {
+              if (m.id !== id) return m;
+              const steps: MessageStep[] = [...(m.steps ?? [])];
+              steps[data.index] = data.step;
+              const artifacts = data.step.kind === 'tool' && data.step.artifacts?.length ? mergeArtifacts(m.artifacts ?? [], data.step.artifacts) : m.artifacts;
+              return { ...m, steps, artifacts };
+            }),
+          }));
+          if (data.step.kind === 'tool' && data.step.status === 'awaiting_approval') (get().toast('info', 'Модель ждёт вашего решения в чате'), void desktop()?.notify('approval', 'Нужно ваше подтверждение', `Модель хочет выполнить: ${data.step.name}`).catch(() => {}));
+        } else if (event === 'tool_calls') {
+          const id = get().stream?.messageId;
+          set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, toolCalls: [...(m.toolCalls ?? []), ...data.toolCalls] } : m)) }));
+        } else if (event === 'done') {
+          if (raf) cancelAnimationFrame(raf), flush();
+          set((s) => ({ messages: s.messages.map((m) => (m.id === data.message.id ? data.message : m)) }));
+          if (!document.hasFocus()) void desktop()?.notify('done', 'Ответ готов', String(data.message.content ?? '').slice(0, 140)).catch(() => {});
+        } else if (event === 'error') {
+          if (raf) cancelAnimationFrame(raf), flush();
+          get().toast('error', data.message, data.hint);
+          if (data.message_id) set((s) => ({ messages: s.messages.map((m) => (m.id === data.message_id ? { ...m, status: m.content ? 'interrupted' : 'error', error: data.message } : m)) }));
+        }
+      },
+      abort.signal,
+    );
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') get().toast('error', (e as Error).message);
+  } finally {
+    set({ stream: null });
+    void get().refreshConversations();
+    void get().refreshStatus();
+    if (get().currentId === conversationId) {
+      const r = await api.conversation(conversationId).catch(() => null);
+      if (r && get().currentId === conversationId) set({ current: r.conversation, messages: r.messages });
+    }
+  }
+}
+
+function mergeArtifacts(a: NonNullable<Message['artifacts']>, b: NonNullable<Message['artifacts']>) {
+  const m = new Map(a.map((x) => [x.path, x]));
+  for (const x of b) x.op === 'delete' ? m.delete(x.path) : m.set(x.path, x);
+  return [...m.values()];
+}
+
+export function applyTheme(s: Pick<Settings, 'theme' | 'accent' | 'lowResourceMode' | 'themePreset' | 'uiScale'>) {
+  const root = document.documentElement;
+  const preset = s.themePreset ?? 'nexus';
+  // 'paper' is a light preset; the others only restyle the dark surfaces.
+  root.dataset.theme = preset === 'paper' ? 'light' : s.theme;
+  root.dataset.preset = preset;
+  root.style.setProperty('--accent', s.accent);
+  root.classList.toggle('low-res', s.lowResourceMode);
+  const scale = s.uiScale && s.uiScale >= 0.75 && s.uiScale <= 2 ? s.uiScale : 1;
+  root.style.zoom = scale === 1 ? '' : String(scale);
+}
+
+export const selectCurrentModel = (s: AppState) => s.models.find((m) => m.name === s.current?.model) ?? null;

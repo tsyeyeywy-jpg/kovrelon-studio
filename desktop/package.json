@@ -1,0 +1,61 @@
+{
+  "name": "nexus-ai-studio-desktop",
+  "productName": "Nexus AI Studio",
+  "version": "0.7.0-beta",
+  "description": "Nexus AI Studio desktop app for Windows (Electron shell around the local Nexus server)",
+  "main": "src/main.mjs",
+  "private": true,
+  "license": "MIT",
+  "author": "Nexus AI Studio",
+  "scripts": {
+    "stage": "node scripts/stage.mjs",
+    "icon": "node scripts/icon.mjs",
+    "start": "electron .",
+    "dist:win": "node scripts/stage.mjs && electron-builder --win --x64 && node scripts/installer.mjs",
+    "dist:dir": "node scripts/stage.mjs && electron-builder --win --x64 --dir",
+    "installer": "node scripts/installer.mjs"
+  },
+  "build": {
+    "appId": "studio.nexus.ai",
+    "productName": "Nexus AI Studio",
+    "asar": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**",
+      "build/icon.png",
+      "bundle/**",
+      "package.json",
+      "!bundle/**/*.map"
+    ],
+    "afterPack": "scripts/afterPack.cjs",
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "NexusAIStudio-Portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "resedit": "^2.0.3"
+  }
+}

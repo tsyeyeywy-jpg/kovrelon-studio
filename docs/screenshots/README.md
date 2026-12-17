@@ -1,0 +1,5 @@
+Скриншоты сделаны в headless Chrome против **mock-Ollama** (`server/test/helpers/mockOllama.ts`). Имена моделей, размеры, ток/с и ответы на них не настоящие. Это демонстрация интерфейса, а не результат работы реальных моделей.
+
+Beta 0.5: `media-mock.jpg` (медиа, тестовое видео), `agent-approval-mock.jpg` (подтверждение правки агента с диффом), `perf-frametime-mock.jpg` и `perf-compare-mock.jpg` (Performance Lab на **синтетических** логах кадров, сгенерированных скриптом, это не замер игры).
+
+Beta 0.6 (всё против **mock-Ollama**; ответы модели заскриптованы тестом, а файлы создаются по-настоящему): `chat-tools-mock.jpg` (модель создала игру и ZIP, карточки файлов), `preview-game-mock.jpg` (игра запущена в песочнице, консоль), `skills-mock.jpg`, `project-terminal-mock.jpg` (проект из шаблона, терминал), `computer-use-approval-mock.jpg` и `computer-use-2560-mock.jpg` (Computer Use с **имитацией** помощника Windows и отрисованным окном «Блокнота» — это не снимок настоящего Windows), `github-signin.jpg`, `desktop-window-linux-mock.jpg` (окно Electron на Linux под Xvfb), `chat-tools-1920-mock.jpg`, `chat-tools-2560-mock.jpg`.

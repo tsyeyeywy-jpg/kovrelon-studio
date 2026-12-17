@@ -1,0 +1,173 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+/* Nexus design tokens — graphite surfaces, violet + electric cyan accents. */
+:root {
+  --accent: #8b5cf6;
+  --cyan: #22d3ee;
+  --bg: #0a0b0e;
+  --panel: #101217;
+  --raised: #161920;
+  --hover: #1c2029;
+  --line: #232733;
+  --line-soft: #1a1e27;
+  --text: #e6e8ee;
+  --muted: #9aa0b2;
+  --faint: #6f7588;
+  --danger: #f05252;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --code-bg: #0d0f14;
+  /* chart series (validated: dark surface #101217, CVD-safe adjacent order) */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: #f4f5f8;
+  --panel: #ffffff;
+  --raised: #f7f8fb;
+  --hover: #eef0f5;
+  --line: #dfe2ea;
+  --line-soft: #eceef3;
+  --text: #171923;
+  --muted: #5d6475;
+  --faint: #9298a8;
+  --code-bg: #f6f7fa;
+  --cyan: #0891b2;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  color-scheme: light;
+}
+
+/* Theme presets (Phase 80/96). Only surface tokens change; text contrast stays within the validated ranges. */
+:root[data-theme='dark'][data-preset='graphite'] {
+  --bg: #0e0e10; --panel: #151518; --raised: #1b1b1f; --hover: #232328; --line: #2b2b31; --line-soft: #1f1f24; --code-bg: #111114;
+}
+:root[data-theme='dark'][data-preset='midnight'] {
+  --bg: #070b14; --panel: #0c1220; --raised: #111a2b; --hover: #172238; --line: #1d2a42; --line-soft: #142034; --code-bg: #0a1019; --muted: #9aa6bf;
+}
+:root[data-theme='dark'][data-preset='aurora'] {
+  --bg: #071012; --panel: #0c171a; --raised: #112024; --hover: #16292e; --line: #1d3338; --line-soft: #14262a; --code-bg: #0a1416; --cyan: #2dd4bf;
+}
+:root[data-theme='light'][data-preset='paper'] {
+  --bg: #f6f3ec; --panel: #fffdf8; --raised: #faf7f0; --hover: #f0ebe0; --line: #e2dccf; --line-soft: #ece6da; --code-bg: #f7f3ea; --text: #1f1c17; --muted: #5f594d; --faint: #8f887a;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-cyan: var(--cyan);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-code: var(--code-bg);
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", ui-monospace, monospace;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+@layer base { :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } }
+.low-res *, .low-res *::before, .low-res *::after { transition: none !important; animation: none !important; }
+
+/* Component classes live in the components layer so Tailwind utilities (w-64, px-2…) can override them. */
+@layer components {
+.btn { display: inline-flex; align-items: center; gap: .4rem; padding: .375rem .7rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--raised); color: var(--text); font-size: 13px; line-height: 1.2; cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--accent); border-color: transparent; color: white; }
+.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, white); }
+.btn-danger { color: var(--danger); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn-ghost:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--muted); background: transparent; border: 0; cursor: pointer; }
+.icon-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.input { width: 100%; padding: .45rem .65rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 13px; }
+.input:focus { outline: none; border-color: var(--accent); }
+.label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: .25rem; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: .75rem; }
+.cmp-chip { display: inline-flex; align-items: center; gap: .35rem; height: 30px; padding: 0 .55rem; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; max-width: 100%; transition: background-color .15s, color .15s, border-color .15s; }
+.cmp-chip:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.cmp-chip[aria-expanded="true"] { background: var(--hover); color: var(--text); border-color: var(--line); }
+.cmp-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cmp-chip:disabled { opacity: .45; cursor: not-allowed; }
+.pop-panel { background: color-mix(in srgb, var(--panel) 96%, var(--accent)); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 18px 50px -12px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .02) inset; animation: pop-in .14s cubic-bezier(.2,.9,.3,1.2); transform-origin: bottom left; }
+.pop-head { padding: 6px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
+.perm { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 6px; font-size: 10.5px; line-height: 18px; background: var(--raised); color: var(--muted); border: 1px solid var(--line-soft); }
+.perm-ask { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.perm-off { opacity: .45; text-decoration: line-through; }
+.slider { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 4px; background: var(--line); outline: none; }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); cursor: pointer; }
+.slider::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); cursor: pointer; }
+.slider:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
+.slider:disabled { opacity: .5; }
+.grad-text { background: linear-gradient(90deg, var(--accent), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+}
+
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes drawer-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pop-panel, .drawer { animation: none !important; } }
+
+/* Markdown */
+.md { line-height: 1.65; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md blockquote, .md table { margin: .6em 0; }
+.md ul { list-style: disc; padding-left: 1.4em; }
+.md ol { list-style: decimal; padding-left: 1.4em; }
+.md li { margin: .2em 0; }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 650; margin: 1.1em 0 .5em; line-height: 1.3; }
+.md h1 { font-size: 1.35em; } .md h2 { font-size: 1.2em; } .md h3 { font-size: 1.07em; }
+.md a { color: var(--cyan); text-decoration: underline; text-underline-offset: 2px; }
+.md blockquote { border-left: 3px solid var(--line); padding-left: .9em; color: var(--muted); }
+.md code:not(pre code) { font-family: var(--font-mono); font-size: .88em; background: var(--raised); border: 1px solid var(--line-soft); padding: .05em .35em; border-radius: 4px; }
+.md pre { margin: 0; overflow-x: auto; padding: .85em 1em; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; background: var(--code-bg); }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--line); padding: .35em .7em; }
+.md th { background: var(--raised); }
+.md hr { border-color: var(--line); margin: 1.2em 0; }
+.md .katex-display { overflow-x: auto; overflow-y: hidden; padding: .2em 0; }
+
+/* highlight.js — Nexus palette */
+.hljs-comment, .hljs-quote { color: #6b7385; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type { color: #b794f6; }
+.hljs-string, .hljs-attr-value, .hljs-regexp, .hljs-addition { color: #5eead4; }
+.hljs-number, .hljs-symbol, .hljs-bullet { color: #fbbf77; }
+.hljs-title, .hljs-section, .hljs-function .hljs-title { color: #67e8f9; }
+.hljs-built_in, .hljs-name, .hljs-attr { color: #93c5fd; }
+.hljs-variable, .hljs-template-variable, .hljs-params { color: #e6e8ee; }
+.hljs-meta { color: #f0abfc; }
+.hljs-deletion { color: #fda4af; }
+[data-theme='light'] .hljs-keyword, [data-theme='light'] .hljs-type { color: #7c3aed; }
+[data-theme='light'] .hljs-string { color: #0f766e; }
+[data-theme='light'] .hljs-title { color: #0e7490; }
+[data-theme='light'] .hljs-number { color: #b45309; }
+[data-theme='light'] .hljs-built_in, [data-theme='light'] .hljs-attr { color: #1d4ed8; }
+[data-theme='light'] .hljs-variable, [data-theme='light'] .hljs-params { color: #171923; }
+
+@keyframes blink { 50% { opacity: 0; } }
+.caret::after { content: '▍'; margin-left: 1px; color: var(--accent); animation: blink 1s steps(1) infinite; }
