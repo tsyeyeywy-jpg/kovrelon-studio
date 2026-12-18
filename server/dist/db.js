@@ -291,6 +291,20 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   );
   `,
+    // 0.9 (Phases 132–143): web research history (queries only; deletable from Settings → Web search)
+    `
+  CREATE TABLE research_history (
+    id TEXT PRIMARY KEY,
+    at INTEGER NOT NULL,
+    query TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    level TEXT NOT NULL,
+    sources INTEGER NOT NULL DEFAULT 0,
+    conversation_id TEXT
+  );
+  CREATE INDEX research_history_at ON research_history(at);
+  `,
 ];
 export function openDb(dataDir, file = 'nexus.db') {
     fs.mkdirSync(dataDir, { recursive: true });

@@ -257,11 +257,11 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 640,
     show: false,
-    backgroundColor: '#0B0D12',
+    backgroundColor: '#0B0A10',
     title: 'Nexus AI Studio',
     icon: path.join(here, '..', 'build', 'icon.png'),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0B0D12', symbolColor: '#94A3B8', height: 32 },
+    titleBarOverlay: { color: '#0B0A10', symbolColor: '#A3A0B6', height: 56 },
     webPreferences: {
       preload: path.join(here, 'preload.cjs'),
       contextIsolation: true,

@@ -6,3 +6,4 @@ web/src/pages/ComingSoon.tsx
 web/src/components/RightPanel.tsx
 web/src/components/ModelPicker.tsx
 web/src/pages/ComputerUsePage.tsx
+web/src/components/ComputerBanner.tsx

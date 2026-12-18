@@ -25,7 +25,7 @@ export class WindowsHelper {
         const src = HELPER_SOURCE.replace(/'/g, "''");
         const ps = [
             "$ErrorActionPreference='Stop'",
-            "$refs = 'UIAutomationClient','UIAutomationTypes','System.Drawing','System.Web.Extensions','WindowsBase' | ForEach-Object { [System.Reflection.Assembly]::LoadWithPartialName($_).Location }",
+            "$refs = 'UIAutomationClient','UIAutomationTypes','System.Drawing','System.Web.Extensions','WindowsBase','System.Windows.Forms' | ForEach-Object { [System.Reflection.Assembly]::LoadWithPartialName($_).Location }",
             `Add-Type -Path '${src}' -ReferencedAssemblies $refs`,
             '[NexusCu.Host]::Run()',
         ].join('; ');
@@ -95,8 +95,26 @@ export class WindowsHelper {
         return this.call({ cmd: 'windows' });
     }
     async snapshot(hwnd, opts) {
-        const s = await this.call({ cmd: 'snapshot', hwnd, maxSide: opts.maxSide, image: opts.image }, 30_000);
+        const t0 = Date.now();
+        const s = await this.call({ cmd: 'snapshot', hwnd, maxSide: opts.maxSide, image: opts.image, format: opts.format ?? 'png', quality: opts.quality ?? 70 }, 30_000);
+        // captureMs from the helper covers UI Automation + PrintWindow; round trip adds JSON over stdio.
+        return { ...s, captureMs: s.captureMs ?? Date.now() - t0, at: Date.now() };
+    }
+    apps() {
+        return this.call({ cmd: 'apps' }, 30_000);
+    }
+    launch(kind, target) {
+        return this.call({ cmd: 'launch', kind, target }, 15_000);
+    }
+    screens() {
+        return this.call({ cmd: 'screens' });
+    }
+    async screen(index, opts) {
+        const s = await this.call({ cmd: 'screen', index, maxSide: opts.maxSide, format: opts.format ?? 'png', quality: opts.quality ?? 70 }, 30_000);
         return { ...s, at: Date.now() };
+    }
+    async alive(hwnd) {
+        return this.call({ cmd: 'alive', hwnd }, 5_000);
     }
     act(hwnd, action) {
         return this.call({ cmd: 'act', hwnd, action });

@@ -19,10 +19,12 @@ import { intelRoutes } from './routes/intel.js';
 import { MemoryRepo } from './services/memory.js';
 import { ProjectIndexer } from './projects/indexer.js';
 import { ChatComputer } from './cu/chatComputer.js';
+import { ResearchService } from './research/service.js';
 import { BackupService, applyPendingRestore } from './services/backup.js';
 import { backupRoutes } from './routes/backup.js';
 import { storageRoutes } from './routes/storage.js';
 import { cuRoutes } from './routes/cu.js';
+import { researchRoutes } from './routes/research.js';
 import { CuManager } from './cu/manager.js';
 import { WindowsHelper } from './cu/helper.js';
 import { registerSecurity } from './security.js';
@@ -92,7 +94,8 @@ export async function buildApp(cfg, opts = {}) {
     const kb = new KnowledgeBase(db, getClient);
     const web = new WebSearch({ enabled: () => settings.get().network.web, bases: opts.webBases });
     /** Phases 103–104: knowledge-base passages and web results for chats where the user switched them on. */
-    const extraContext = async (conv, query, budget, signal) => {
+    const research = new ResearchService({ db, settings: () => settings.get(), secrets: new TokenStore(cfg.dataDir), exportsDir: path.join(cfg.dataDir, 'exports'), bases: opts.researchBases, allowLocal: !!opts.researchBases });
+    const extraContext = async (conv, query, budget, signal, hooks) => {
         const notes = [];
         const parts = [];
         const sources = [];
@@ -112,32 +115,36 @@ export async function buildApp(cfg, opts = {}) {
                 notes.push(b.used.length ? `База знаний: добавлено фрагментов — ${b.used.length} (${[...new Set(b.used.map((h) => h.name))].slice(0, 3).join(', ')}).` : 'База знаний: подходящих фрагментов не найдено.');
             }
         }
-        if (conv.options.web) {
-            if (!st.network.web)
-                notes.push('Веб-поиск включён для чата, но выключен в Настройках → Сеть — поиск не выполнялся.');
-            else {
-                try {
-                    const r = await web.research(query, st.network.webProvider, conv.options.knowledge ? Math.floor(budget / 2) : budget, signal);
-                    if (r.text)
-                        parts.push(r.text);
-                    for (const x of r.sources)
-                        sources.push({ kind: 'web', title: x.title, url: x.url, snippet: x.snippet.slice(0, 280), fetched: x.fetched, error: x.error });
-                    notes.push(`Веб-поиск (${st.network.webProvider}): результатов — ${r.sources.length}, прочитано страниц — ${r.sources.filter((x) => x.fetched).length}.`);
-                }
-                catch (e) {
-                    if (signal.aborted)
-                        throw e;
-                    notes.push(`Веб-поиск не удался: ${e.message}`);
-                }
+        // 0.9: verified research (Phases 132–143) replaces the 0.8 single-provider lookup.
+        let researchInfo;
+        const plan = research.plan(conv, query);
+        if (plan && 'skip' in plan)
+            notes.push(plan.skip);
+        else if (plan) {
+            try {
+                const r = await research.run(query, plan.mode, plan.level, signal, hooks?.progress ?? (() => { }), hooks?.llm, conv.id);
+                const text = r.text.length > budget ? `${r.text.slice(0, budget)}\n… [фрагменты обрезаны под контекст модели]\n</research_sources>` : r.text;
+                if (text)
+                    parts.push(text);
+                for (const x of r.sources)
+                    sources.push({ kind: 'web', n: x.n, title: x.title, url: x.url, site: x.site, published: x.published, modified: x.modified, author: x.author, quality: x.quality, outdated: x.outdated, passages: x.passages, snippet: (x.passages[0] ?? x.snippet).slice(0, 400), fetched: x.fetched, error: x.error });
+                researchInfo = { provider: r.provider, engine: r.engine, mode: r.mode, level: r.level, queries: r.queries, requests: r.requests, ms: r.ms, domains: r.domains, notes: r.notes };
+                notes.push(`Поиск (${r.engine}): запросов ${r.queries.length}, прочитано страниц ${r.sources.filter((x) => x.fetched).length} с ${r.domains} сайтов, ${(r.ms / 1000).toFixed(1)} с.`);
+                hooks?.progress({ stage: 'answer', label: 'Готовлю ответ' });
+            }
+            catch (e) {
+                if (signal.aborted)
+                    throw e;
+                notes.push(`Веб-поиск не удался: ${e.message}`);
             }
         }
-        return { text: parts.join('\n\n'), notes, sources };
+        return { text: parts.join('\n\n'), notes, sources, research: researchInfo };
     };
     const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer, summaries, extraContext });
     const agent = new AgentManager({ db, client: getClient, models, projects, history: fileHistory, memory: (id) => projects.get(id)?.settings.memory ?? null });
     const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
     const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });
-    const ctx = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, summaries, kb, web, client: getClient, resetClient: () => (client = null), version: VERSION };
+    const ctx = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, research, summaries, kb, web, client: getClient, resetClient: () => (client = null), version: VERSION };
     // Recover messages left 'streaming' by a crash or forced shutdown.
     db.prepare("UPDATE messages SET status = CASE WHEN content = '' THEN 'error' ELSE 'interrupted' END, error = COALESCE(error, 'Server stopped during generation') WHERE status = 'streaming'").run();
     registerSecurity(app, cfg);
@@ -163,6 +170,7 @@ export async function buildApp(cfg, opts = {}) {
     await terminalRoutes(app, ctx);
     await skillRoutes(app, ctx);
     await cuRoutes(app, ctx);
+    await researchRoutes(app, ctx);
     await verifyRoutes(app, ctx);
     await intelRoutes(app, ctx);
     await backupRoutes(app, ctx);

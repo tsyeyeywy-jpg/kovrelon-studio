@@ -25,7 +25,7 @@ export function useGpuLive(active: boolean, everyMs = 3000) {
  * Optional diagnostics drawer (Ctrl+]): detailed telemetry that used to live in
  * the permanent right panel. Only measured values are shown.
  */
-export function DiagnosticsDrawer({ onClose }: { onClose: () => void }) {
+export function DiagnosticsDrawer({ onClose, embedded }: { onClose: () => void; embedded?: boolean }) {
   const t = useT();
   const { messages, status, current, refreshStatus, refreshModels, toast, setView } = useApp();
   const model = useApp(selectCurrentModel);
@@ -38,8 +38,8 @@ export function DiagnosticsDrawer({ onClose }: { onClose: () => void }) {
   const lastA = [...messages].reverse().find((m) => m.role === 'assistant' && m.metrics);
   const m = lastA?.metrics;
   return (
-    <aside className="drawer absolute bottom-0 right-0 top-0 z-30 flex w-[min(340px,92vw)] flex-col gap-3 overflow-y-auto border-l border-line bg-panel/95 p-3 text-[13px] shadow-2xl backdrop-blur" style={{ animation: 'drawer-in .16s ease-out' }} aria-label="Диагностика чата">
-      <div className="flex items-center gap-2">
+    <aside className={embedded ? 'flex flex-col gap-3 text-[13px]' : 'drawer absolute bottom-0 right-0 top-0 z-30 flex w-[min(340px,92vw)] flex-col gap-3 overflow-y-auto border-l border-line bg-panel/95 p-3 text-[13px] shadow-2xl backdrop-blur'} style={embedded ? undefined : { animation: 'drawer-in .16s ease-out' }} aria-label="Диагностика чата">
+      <div className={embedded ? 'hidden' : 'flex items-center gap-2'}>
         <Activity size={15} className="text-accent" />
         <span className="flex-1 font-semibold">Диагностика</span>
         <button className="icon-btn" onClick={onClose} title="Закрыть (Esc)"><X size={15} /></button>

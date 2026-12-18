@@ -24,6 +24,9 @@ export const OptionsSchema = z
     knowledge: z.boolean().optional(),
     /** Phase 104: search the web / official docs for this chat (needs Settings → Network → Web search). */
     web: z.boolean().optional(),
+    /** 0.9: research mode for this chat (globe menu). `web: true` without a mode means automatic. */
+    webMode: z.enum(['off', 'auto', 'google', 'deep', 'docs']).optional(),
+    researchLevel: z.enum(['quick', 'standard', 'deep', 'maximum']).optional(),
 })
     .strict();
 const j = (s, d) => {

@@ -1,16 +1,14 @@
-import { Logo } from './components/Logo';
-import { desktop, isDesktop } from './lib/desktop';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { X, Search } from 'lucide-react';
 import { useApp, type View } from './store';
 import { useT } from './lib/i18n';
-import { NavRail, ConversationList } from './components/Sidebar';
+import { Sidebar } from './components/Sidebar';
+import { TopBar } from './components/shell/TopBar';
+import { Inspector } from './components/shell/Inspector';
 import { ChatView } from './components/ChatView';
-import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
 import { bytes } from './lib/format';
 import { api, type SearchResult } from './lib/api';
 import { DialogHost } from './components/Dialogs';
-import { Resizer, usePanelWidth } from './components/Resizer';
 import { PreviewPane } from './components/PreviewPane';
 
 const ModelsPage = lazy(() => import('./pages/ModelsPage'));
@@ -26,6 +24,7 @@ const MemoryPage = lazy(() => import('./pages/MemoryPage'));
 const KnowledgePage = lazy(() => import('./pages/KnowledgePage'));
 const ArenaPage = lazy(() => import('./pages/ArenaPage'));
 const PromptsPage = lazy(() => import('./pages/PromptsPage'));
+const ComputerPage = lazy(() => import('./pages/ComputerPage'));
 
 export function App() {
   const { init, view, panels, togglePanel, newConversation, stop, stream, refreshStatus, settings, paletteOpen, setPalette } = useApp();
@@ -52,52 +51,43 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [newConversation, togglePanel, stop, stream, setPalette]);
 
-  const mock = useApp((s) => s.status?.mock);
-  const [leftW, setLeftW] = usePanelWidth('left', 256, 200, 440);
-  // Responsive: collapse the chat list on narrow windows (once, on first render).
+  // Responsive: collapse the sidebar to the icon rail on narrow windows (once, on first render).
   useEffect(() => {
-    if (window.innerWidth < 860 && useApp.getState().panels.left) togglePanel('left');
+    if (window.innerWidth < 1100 && useApp.getState().panels.left) togglePanel('left');
+    if (window.innerWidth < 1280 && useApp.getState().panels.right) togglePanel('right');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div className="flex h-full flex-col">
-      <DesktopTitleBar />
-      {mock && (
-        <div className="shrink-0 bg-warn/15 px-4 py-1.5 text-center text-xs text-warn" role="alert">
-          ⚠ MOCK-режим: по адресу Ollama отвечает тестовый сервер-имитация. Ответы, ток/с и размеры моделей <b>не настоящие</b>. Укажите реальный адрес в Настройках.
+    <div className="app-bg flex h-full">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar />
+        <div className="flex min-h-0 flex-1">
+          <Suspense fallback={<div className="flex-1" />}>
+            {view === 'chat' && (
+              <>
+                <ChatView />
+                {panels.right && <Inspector onClose={() => togglePanel('right')} />}
+              </>
+            )}
+            {view === 'models' && <ModelsPage />}
+            {view === 'settings' && <SettingsPage />}
+            {view === 'diagnostics' && <DiagnosticsPage />}
+            {view === 'images' && <ImagesPage />}
+            {view === 'media' && <MediaPage />}
+            {view === 'projects' && <ProjectsPage />}
+            {view === 'github' && <GitPage />}
+            {view === 'perf' && <PerfPage />}
+            {view === 'skills' && <SkillsPage />}
+            {view === 'memory' && <MemoryPage />}
+            {view === 'knowledge' && <KnowledgePage />}
+            {view === 'arena' && <ArenaPage />}
+            {view === 'prompts' && <PromptsPage />}
+            {view === 'computer' && <ComputerPage />}
+          </Suspense>
         </div>
-      )}
-      <div className="flex min-h-0 flex-1">
-        <NavRail />
-        {view === 'chat' && panels.left && (
-          <>
-            <ConversationList width={leftW} />
-            <Resizer side="left" width={leftW} setWidth={setLeftW} label="Ширина списка чатов" />
-          </>
-        )}
-        <Suspense fallback={<div className="flex-1" />}>
-          {view === 'chat' && (
-            <div className="relative flex min-w-0 flex-1">
-              <ChatView />
-              {panels.right && <DiagnosticsDrawer onClose={() => togglePanel('right')} />}
-            </div>
-          )}
-          {view === 'models' && <ModelsPage />}
-          {view === 'settings' && <SettingsPage />}
-          {view === 'diagnostics' && <DiagnosticsPage />}
-          {view === 'images' && <ImagesPage />}
-          {view === 'media' && <MediaPage />}
-          {view === 'projects' && <ProjectsPage />}
-          {view === 'github' && <GitPage />}
-          {view === 'perf' && <PerfPage />}
-          {view === 'skills' && <SkillsPage />}
-          {view === 'memory' && <MemoryPage />}
-          {view === 'knowledge' && <KnowledgePage />}
-          {view === 'arena' && <ArenaPage />}
-          {view === 'prompts' && <PromptsPage />}
-        </Suspense>
+        <StatusBar />
       </div>
-      <StatusBar />
       <Toasts />
       <DialogHost />
       {paletteOpen && <CommandPalette onClose={() => setPalette(false)} />}
@@ -114,18 +104,21 @@ function PreviewHost() {
 
 function StatusBar() {
   const t = useT();
-  const { status, current, stream, setView } = useApp();
+  const { status, current, stream, setView, messages } = useApp();
   const loaded = status?.loaded ?? [];
+  const lm = loaded.find((l) => l.name === current?.model) ?? loaded[0];
+  const lastCtx = [...messages].reverse().find((m) => m.metrics?.num_ctx)?.metrics?.num_ctx;
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-4 border-t border-line bg-panel px-3 text-[11.5px] text-muted">
-      <button className="flex items-center gap-1.5" onClick={() => setView('diagnostics')} title={status?.error?.hint ?? status?.url}>
+    <footer className="flex h-8 shrink-0 items-center gap-5 border-t border-line-soft px-4 text-[12px] text-muted">
+      <button className="flex items-center gap-1.5 hover:text-text" onClick={() => setView('diagnostics')} title={status?.error?.hint ?? status?.url}>
         <span className={`h-2 w-2 rounded-full ${status?.connected ? 'bg-ok' : 'bg-danger'}`} />
-        {status?.connected ? `${t('conn.ok')} ${status.version}${status.mock ? ' · MOCK' : ' · реальный инференс'}` : t('conn.bad')}
+        {status?.connected ? `Ollama: ${status.mock ? 'MOCK' : 'готова'} ${status.version ?? ''}` : t('conn.bad')}
       </button>
       {current?.model && <span>Модель: {current.model}</span>}
-      {loaded.length > 0 && <span>В памяти: {loaded.map((l) => `${l.name} (${bytes(l.size)}, GPU ${l.size ? Math.round(((l.size_vram ?? 0) / l.size) * 100) : 0}%)`).join(', ')}</span>}
-      {stream && <span className="text-accent">● генерация…</span>}
-      <span className="ml-auto text-faint">Ctrl+K — команды · 127.0.0.1 · данные локально</span>
+      {lastCtx ? <span>Контекст: {Number(lastCtx).toLocaleString('ru-RU')}</span> : null}
+      {lm && <span title={`${lm.name}: ${bytes(lm.size)}`}>VRAM: {bytes(lm.size_vram ?? 0)} · GPU {lm.size ? Math.round(((lm.size_vram ?? 0) / lm.size) * 100) : 0}%</span>}
+      {stream && <span className="text-accent-soft" style={{ color: 'var(--accent-soft)' }}>● генерация…</span>}
+      <span className="ml-auto text-faint">Ctrl+K — команды · данные локально</span>
     </footer>
   );
 }
@@ -171,7 +164,8 @@ function CommandPalette({ onClose }: { onClose(): void }) {
       { label: 'Режим низкого потребления', run: () => saveSettings({ lowResourceMode: !settings?.lowResourceMode }) },
       { label: 'Остановить генерацию', hint: 'Esc', run: () => stop() },
       { label: 'Скрыть/показать список чатов', hint: 'Ctrl+[', run: () => togglePanel('left') },
-      { label: 'Панель диагностики чата', hint: 'Ctrl+]', run: () => togglePanel('right') },
+      { label: 'Инспектор (модель, параметры, оборудование)', hint: 'Ctrl+]', run: () => togglePanel('right') },
+      { label: 'Computer Use', run: () => setView('computer') },
       ...conversations.slice(0, 50).map((c) => ({ label: `💬 ${c.title}`, hint: c.model ?? '', run: () => openConversation(c.id) })),
     ];
     const local = base.filter((c) => c.label.toLowerCase().includes(q.toLowerCase()));
@@ -222,18 +216,3 @@ function CommandPalette({ onClose }: { onClose(): void }) {
   );
 }
 
-/** Title strip for the desktop window (the OS window buttons are drawn over its right end). */
-function DesktopTitleBar() {
-  const view = useApp((s) => s.view);
-  const title = useApp((s) => (s.view === 'chat' ? s.current?.title : null));
-  if (!isDesktop()) return null;
-  return (
-    <div className="flex h-8 shrink-0 select-none items-center gap-2 border-b border-line-soft bg-bg pl-3 pr-[150px] text-[12px] text-muted" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} onDoubleClick={() => void desktop()?.toggleFullscreen()}>
-      <Logo size={16} />
-      <span className="font-medium text-text">Nexus <span className="grad-text">AI Studio</span></span>
-      <span className="text-faint">·</span>
-      <span className="truncate">{title || VIEW_TITLES[view] || view}</span>
-    </div>
-  );
-}
-const VIEW_TITLES: Record<string, string> = { chat: 'Чат', models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', memory: 'Память', knowledge: 'База знаний', arena: 'Арена моделей', prompts: 'Библиотека промптов' };

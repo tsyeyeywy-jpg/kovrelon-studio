@@ -62,6 +62,7 @@ export function ModeMenu({ policy }: { policy: 'off' | 'ask' | 'auto' }) {
       title={mode ? `Режим: ${mode.label} — ${mode.description}` : 'Режим'}
       label="Режим работы"
       width={600}
+      align="right"
       trigger={<><Icon size={14} className="text-accent" /><span className="hidden sm:inline">{mode?.label ?? 'Чат'}</span><ChevronDown size={12} className="text-faint" /></>}
     >
       {(close) => (
@@ -82,14 +83,6 @@ export function ModeMenu({ policy }: { policy: 'off' | 'ask' | 'auto' }) {
             );
           })}
           </div>
-          <div className="my-1 border-t border-line-soft" />
-          <MenuItem onClick={() => void saveSettings({ computerUse: { confirm: cuSet?.confirm ?? 'task', enabled: !cuSet?.enabled } })} title="То же, что галочка в Настройках → Computer Use в чате">
-            <MousePointerClick size={15} className={`mt-0.5 shrink-0 ${cuSet?.enabled ? 'text-cyan' : 'text-faint'}`} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-medium text-text">Управление компьютером: {cuSet?.enabled ? 'включено' : 'выключено'}</span>
-              <span className="block text-[11.5px] text-muted">{cuSet?.enabled ? 'ИИ в этом чате может попросить доступ к окну и управлять им. Нажмите, чтобы выключить.' : 'Нажмите, чтобы разрешить ИИ проверять подключение и управлять выбранными окнами.'}</span>
-            </span>
-          </MenuItem>
           <div className="px-2.5 pb-1 pt-2 text-[11px] text-faint">«?» — действие выполняется только после вашего подтверждения. Команды подтверждаются всегда. Права задаёт приложение, а не модель.</div>
         </div>
       )}

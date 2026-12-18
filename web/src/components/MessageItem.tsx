@@ -8,7 +8,7 @@ import { api, uploadUrl, wsOfConversation } from '../lib/api';
 import { useApp } from '../store';
 import { useT } from '../lib/i18n';
 import { bytes, tokPerSec, sec } from '../lib/format';
-import { Markdown, CopyButton, CodeActions } from './Markdown';
+import { Markdown, CopyButton, CodeActions, Citations, type CiteSource } from './Markdown';
 import { StepsView } from './ToolSteps';
 import { SaveCodeDialog } from './SaveCodeDialog';
 import { ImageViewer } from './ImageViewer';
@@ -38,17 +38,31 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
   const [saveCode, setSaveCode] = useState<{ code: string; lang: string } | null>(null);
   const codeActions = useMemo(() => (ws && !isUser ? { save: (code: string, lang: string) => setSaveCode({ code, lang }) } : null), [ws, isUser]);
   const hasSteps = !isUser && !!m.steps?.length;
+  // Phase 138: [n] in the answer link to the web sources that were really read.
+  const cites = useMemo(() => {
+    const src = (m.workflow ?? []).filter((w) => w.phase === 'sources').flatMap((w) => w.sources ?? []).filter((x) => x.kind === 'web' && x.fetched && x.n);
+    return src.length ? new Map<number, CiteSource>(src.map((x) => [x.n!, { n: x.n!, title: x.title, url: x.url, site: x.site, published: x.published, fetched: x.fetched }])) : null;
+  }, [m.workflow]);
+  const time = new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   return (
-    <div className="group mx-auto w-full max-w-4xl px-4 py-3">
-      <div className="flex gap-3">
-        <div className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full ${isUser ? 'bg-raised text-muted' : 'bg-gradient-to-br from-accent to-cyan text-white'}`}>
-          {isUser ? <User size={14} /> : <Sparkles size={14} />}
+    <div className="group mx-auto w-full max-w-[920px] px-3 py-1.5 sm:px-4">
+      <div className={`msg-card flex gap-3.5 px-4 py-3.5 ${isUser ? 'msg-card-user' : ''}`}>
+        <div className="avatar" style={isUser ? { background: 'var(--hover)', color: 'var(--muted)' } : { background: 'linear-gradient(145deg, var(--accent-strong), var(--accent-soft))', color: 'white', boxShadow: '0 6px 18px -8px var(--accent)' }}>
+          {isUser ? <User size={17} /> : <Sparkles size={17} />}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="mb-1 flex items-center gap-2 text-xs text-faint">
-            <span className="font-medium text-muted">{isUser ? 'Вы' : m.model ?? 'Ассистент'}</span>
-            <span>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          <div className="mb-1.5 flex flex-wrap items-center gap-x-2 text-[13px]">
+            <span className="font-semibold text-text">{isUser ? 'Вы' : 'Ассистент'}</span>
+            {!isUser && m.model && <span className="text-muted">(Ollama · {m.model})</span>}
+            <span className="text-[12px] text-faint">{time}</span>
+            {isUser && !editing && (
+              <span className="ml-auto flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                <CopyButton text={m.content} />
+                <button className="icon-btn" title={t('chat.edit')} onClick={() => setEditing(true)} disabled={busy}><Pencil size={14} /></button>
+                <button className="icon-btn" title="Ветвить диалог отсюда (новый чат до этого сообщения)" onClick={() => fork(m.seq)} disabled={busy}><GitFork size={14} /></button>
+              </span>
+            )}
             {m.status === 'stopped' && <span className="chip">{t('status.stopped')}</span>}
             {m.status === 'interrupted' && <span className="chip text-warn">{t('status.interrupted')}</span>}
             {m.status === 'error' && <span className="chip text-danger">{t('status.error')}</span>}
@@ -82,14 +96,14 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
               <div className="mt-1 text-[11px] text-faint">«Сохранить» удалит сообщения ниже в этом чате. «В новой ветке» создаст копию диалога, а этот останется как был.</div>
             </div>
           ) : isUser ? (
-            <div className="whitespace-pre-wrap break-words">{m.content}</div>
+            <div className="whitespace-pre-wrap break-words text-[14.5px] leading-relaxed">{m.content}</div>
           ) : hasSteps ? (
             <CodeActions.Provider value={codeActions}>
-              <StepsView m={m} streaming={streaming} ws={ws} />
+              <Citations.Provider value={cites}><StepsView m={m} streaming={streaming} ws={ws} /></Citations.Provider>
             </CodeActions.Provider>
           ) : m.content ? (
             <CodeActions.Provider value={codeActions}>
-              <Markdown text={m.content} streaming={streaming} />
+              <Citations.Provider value={cites}><Markdown text={m.content} streaming={streaming} /></Citations.Provider>
             </CodeActions.Provider>
           ) : streaming ? (
             <div className="caret text-faint">{m.thinking ? '' : 'Модель загружается / думает…'}</div>
@@ -128,7 +142,7 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
           )}
 
           <VerifyPanel {...vr} />
-          {!streaming && !editing && (
+          {!streaming && !editing && !isUser && (
             <div className="mt-1.5 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
               <CopyButton text={m.content} />
               {!isUser && m.content && typeof window !== 'undefined' && 'speechSynthesis' in window && (

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Paperclip, ArrowUp, Square, X, AlertTriangle } from 'lucide-react';
+import { Paperclip, Square, X, AlertTriangle, ImagePlus, Code2, SendHorizontal } from 'lucide-react';
 import { useApp, selectCurrentModel } from '../store';
 import { api, uploadUrl, type Attachment } from '../lib/api';
 import { ACCEPTED, normalizeImage } from '../lib/image';
@@ -16,6 +16,9 @@ import { ModelSettings } from './composer/ModelSettings';
 import { ContextRing } from './composer/ContextRing';
 import { WorkspaceMenu } from './composer/WorkspaceMenu';
 import { BoostMenu, PromptMenu, VoiceButton } from './composer/BoostMenu';
+import { WebMenu } from './composer/WebMenu';
+import { ComputerMenu } from './composer/ComputerMenu';
+import { ModeChips } from './composer/ModeChips';
 
 const DOC_ACCEPT = '.pdf,.docx,.txt,.md,.csv,.tsv,.json,.yaml,.yml,.log,.ini,.toml,.xml,.c,.h,.cpp,.cc,.hpp,.cs,.py,.js,.ts,.tsx,.jsx,.html,.css,.rs,.go,.java,.lua,.hlsl,.hlsli,.fx,.glsl,.vert,.frag,.comp,.shader,.sh,.ps1,.bat,.cmd,.cmake,.sql';
 const MAX_DOCS = 8;
@@ -44,6 +47,7 @@ export function Composer() {
   const [docView, setDocView] = useState<Attachment | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const imgRef = useRef<HTMLInputElement>(null);
   const hasVision = !!model?.profile?.capabilities.includes('vision');
   const current = useApp((s) => s.current);
   const updateConversation = useApp((s) => s.updateConversation);
@@ -122,7 +126,7 @@ export function Composer() {
 
   return (
     <div
-      className="relative mx-auto w-full max-w-4xl px-3 pb-3 sm:px-4 2xl:max-w-5xl"
+      className="relative mx-auto w-full max-w-[920px] px-3 pb-3 sm:px-4"
       onDragOver={(e) => (e.preventDefault(), setDrag(true))}
       onDragLeave={() => setDrag(false)}
       onDrop={(e) => {
@@ -132,7 +136,7 @@ export function Composer() {
       }}
     >
       {drag && <div className="absolute inset-x-4 inset-y-0 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-accent/10 text-sm">{t('chat.dropHere')}</div>}
-      <div className="composer-box rounded-2xl border border-line bg-panel shadow-[0_8px_30px_-12px_rgb(0_0_0/0.5)] transition-colors focus-within:border-accent/60">
+      <div className="composer-box rounded-2xl border bg-panel/85 shadow-[0_14px_40px_-18px_rgb(0_0_0/0.7)] backdrop-blur transition-colors" style={{ borderColor: 'color-mix(in srgb, var(--accent) 30%, var(--line))' }}>
         {(atts.length > 0 || uploading > 0) && (
           <div className="flex flex-wrap gap-2 border-b border-line-soft p-2">
             {atts.map((a) =>
@@ -153,33 +157,49 @@ export function Composer() {
             )}
           </div>
         )}
-        <textarea
-          ref={ta}
-          rows={1}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onPaste={(e) => {
-            const files = [...e.clipboardData.items].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean) as File[];
-            if (files.length) (e.preventDefault(), addFiles(files));
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), submit());
-          }}
-          placeholder={t('chat.placeholder')}
-          aria-label={t('chat.placeholder')}
-          className="block w-full resize-none bg-transparent px-4 pb-1 pt-3 text-[14.5px] leading-relaxed outline-none placeholder:text-faint"
-        />
-        <div className="flex flex-wrap items-center gap-0.5 px-1.5 pb-1.5">
-          <input ref={fileRef} type="file" accept={[...ACCEPTED, DOC_ACCEPT].join(',')} multiple hidden onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ''))} />
-          <button type="button" className="cmp-chip" title={`Приложить файлы: изображения${hasVision ? '' : ' (нужна vision-модель)'}, PDF, DOCX, код, логи, CSV. Можно перетащить или вставить из буфера.`} onClick={() => fileRef.current?.click()} aria-label={t('chat.attach')}>
-            <Paperclip size={15} />
-          </button>
+        <div className="flex items-center gap-2 border-b border-line-soft px-2.5 py-1.5">
+          <ModeChips />
+          <div className="flex-1" />
           <ModeMenu policy={policy.effective} />
+        </div>
+        <div className="flex items-end gap-1.5 px-2.5 pt-2">
+          <textarea
+            ref={ta}
+            rows={1}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              const files = [...e.clipboardData.items].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean) as File[];
+              if (files.length) (e.preventDefault(), addFiles(files));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), submit());
+            }}
+            placeholder={t('chat.placeholder')}
+            aria-label={t('chat.placeholder')}
+            className="block min-w-0 flex-1 resize-none self-center bg-transparent px-2 py-2 text-[14.5px] leading-relaxed outline-none placeholder:text-faint"
+          />
+          <div className="flex shrink-0 items-center gap-1 pb-1">
+            <input ref={fileRef} type="file" accept={[...ACCEPTED, DOC_ACCEPT].join(',')} multiple hidden onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ''))} />
+            <input ref={imgRef} type="file" accept={ACCEPTED.join(',')} multiple hidden onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ''))} />
+            <button type="button" className="cmp-chip h-9 w-9 justify-center" style={{ borderColor: 'var(--line)' }} title={`Приложить файлы: изображения${hasVision ? '' : ' (нужна vision-модель)'}, PDF, DOCX, код, логи, CSV. Можно перетащить или вставить из буфера.`} onClick={() => fileRef.current?.click()} aria-label={t('chat.attach')}><Paperclip size={16} /></button>
+            <button type="button" className="cmp-chip h-9 w-9 justify-center" style={{ borderColor: 'var(--line)' }} title={hasVision ? 'Приложить изображение' : 'Приложить изображение (у текущей модели нет vision)'} onClick={() => imgRef.current?.click()} aria-label="Приложить изображение"><ImagePlus size={16} /></button>
+            <button type="button" className="cmp-chip h-9 w-9 justify-center" style={{ borderColor: 'var(--line)' }} title="Вставить блок кода" aria-label="Вставить блок кода" onClick={() => { setText((t) => `${t}${t && !t.endsWith('\n') ? '\n' : ''}\`\`\`\n\n\`\`\``); setTimeout(() => { const el = ta.current; if (el) { el.focus(); const p = el.value.length - 4; el.setSelectionRange(p, p); } }, 0); }}><Code2 size={16} /></button>
+            {busy ? (
+              <button className="grid h-9 w-9 place-items-center rounded-xl bg-text text-bg transition-transform hover:scale-105" onClick={stop} title={`${t('chat.stop')} (Esc)`} aria-label={t('chat.stop')}><Square size={13} className="fill-current" /></button>
+            ) : (
+              <button className="grid h-9 w-9 place-items-center rounded-xl text-white shadow-[0_6px_20px_-6px] shadow-accent transition-transform enabled:hover:scale-105 disabled:opacity-40 disabled:shadow-none" style={{ background: 'linear-gradient(145deg, var(--accent-strong), var(--accent))' }} onClick={submit} disabled={(!text.trim() && !atts.length) || uploading > 0 || !model} title={model ? `${t('chat.send')} (Enter, Shift+Enter — новая строка)` : t('chat.noModel')} aria-label={t('chat.send')}><SendHorizontal size={16} strokeWidth={2.2} /></button>
+            )}
+          </div>
+        </div>
+        <div className="mx-2.5 mt-1 flex flex-wrap items-center gap-0.5 border-t border-line-soft py-1.5">
           <ModelMenu />
           {current && model && (
             <ReasoningMenu value={current.options.reasoning} plan={plan} onChange={(v) => updateConversation(current.id, { options: { ...current.options, reasoning: v, think: undefined } })} />
           )}
           <ToolsChip />
+          <WebMenu draft={text} />
+          <ComputerMenu />
           <WorkspaceMenu />
           <BoostMenu />
           <div className="min-w-2 flex-1" />
@@ -187,11 +207,6 @@ export function Composer() {
           <VoiceButton onText={(v) => (setText((t) => (t.trim() ? `${t} ${v}` : v)), ta.current?.focus())} />
           {current && <ModelSettings plan={plan} />}
           <ContextRing />
-          {busy ? (
-            <button className="ml-1 grid h-8 w-8 place-items-center rounded-full bg-text text-bg transition-transform hover:scale-105" onClick={stop} title={`${t('chat.stop')} (Esc)`} aria-label={t('chat.stop')}><Square size={12} className="fill-current" /></button>
-          ) : (
-            <button className="ml-1 grid h-8 w-8 place-items-center rounded-full bg-accent text-white shadow-[0_0_18px_-4px] shadow-accent transition-transform enabled:hover:scale-105 disabled:bg-line disabled:text-faint disabled:shadow-none" onClick={submit} disabled={(!text.trim() && !atts.length) || uploading > 0 || !model} title={model ? `${t('chat.send')} (Enter, Shift+Enter — новая строка)` : t('chat.noModel')} aria-label={t('chat.send')}><ArrowUp size={16} strokeWidth={2.5} /></button>
-          )}
         </div>
       </div>
       {docView && <DocViewer att={docView} onClose={() => setDocView(null)} />}

@@ -44,6 +44,9 @@ export interface ConvOptions {
   pipeline?: boolean;
   knowledge?: boolean;
   web?: boolean;
+  /** 0.9 globe menu: research mode and level for this chat. */
+  webMode?: 'off' | 'auto' | 'google' | 'deep' | 'docs';
+  researchLevel?: 'quick' | 'standard' | 'deep' | 'maximum';
 }
 export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high' | 'ultra' | 'max';
 export interface ReasoningPlan {
@@ -282,7 +285,7 @@ export interface Message {
   status: 'complete' | 'streaming' | 'stopped' | 'error' | 'interrupted';
   error: string | null;
   metrics: Record<string, number> | null;
-  workflow?: { phase: 'draft' | 'review' | 'stage' | 'sources'; content: string; thinking?: string | null; metrics?: Record<string, number> | null; stage?: 'plan' | 'code' | 'review' | 'verify'; model?: string | null; status?: 'done' | 'skipped' | 'error'; sources?: WorkflowSource[] }[] | null;
+  workflow?: { phase: 'draft' | 'review' | 'stage' | 'sources'; content: string; thinking?: string | null; metrics?: Record<string, number> | null; stage?: 'plan' | 'code' | 'review' | 'verify'; model?: string | null; status?: 'done' | 'skipped' | 'error'; sources?: WorkflowSource[]; research?: ResearchSummary }[] | null;
   steps?: MessageStep[] | null;
   artifacts?: Artifact[] | null;
   createdAt: number;
@@ -391,7 +394,8 @@ export interface Settings {
   network?: { github: boolean; modelLibrary: boolean; web?: boolean; webProvider?: 'duckduckgo' | 'wikipedia' | 'mdn' | 'mslearn'; updates?: boolean };
   themePreset?: ThemePreset;
   uiScale?: number;
-  computerUse?: { enabled: boolean; confirm: 'task' | 'assist' };
+  computerUse?: CuSettings;
+  research?: { provider: SearchProviderId; googleCx: string; searxngUrl: string; level: 'quick' | 'standard' | 'deep' | 'maximum'; deepLevel: 'deep' | 'maximum'; modelQueries: boolean; history: boolean };
   knowledge?: { model: string | null; topK: number };
   voice?: { ttsVoice: string; rate: number; autoSpeak: boolean; language: string };
   perfProfile?: 'balanced' | 'performance' | 'quiet';
@@ -478,7 +482,13 @@ export interface CuWindow { hwnd: string; title: string; pid: number; process: s
 export interface CuLog { seq: number; t: number; kind: 'info' | 'snapshot' | 'model' | 'action' | 'result' | 'blocked' | 'approval' | 'decision' | 'error' | 'done'; text: string; risk?: 'routine' | 'sensitive' | 'blocked' }
 export interface CuSession { id: string; mode: CuMode; model: string; task: string; windows: CuWindow[]; status: 'idle' | 'running' | 'paused' | 'awaiting_approval' | 'done' | 'stopped' | 'error'; startedAt: number; endedAt: number | null; steps: number; maxSteps: number; maxMinutes: number; pending: { id: string; action: Record<string, unknown>; window: string; reason: string } | null; error?: string; summary?: string }
 export interface CuStatus { platform: string; available: { ok: boolean; reason?: string }; session: CuSession | null; log: CuLog[]; lastImage: { at: number; title: string } | null; chat?: CuChatStatus; enabled?: boolean }
-export interface CuChatStatus { available: { ok: boolean; reason?: string }; active: boolean; chats: { conversationId: string; windows: string[]; current: string | null }[] }
+export interface CuSettings { enabled: boolean; confirm: 'observe' | 'assist' | 'task'; apps: string[]; maxActions: number; maxMinutes: number; retries: number; maxSide: number; imageFormat: 'png' | 'jpeg'; jpegQuality: number; lowMemory: boolean; visionModel: string | null }
+export const CU_DEFAULTS: CuSettings = { enabled: false, confirm: 'task', apps: [], maxActions: 25, maxMinutes: 10, retries: 2, maxSide: 1280, imageFormat: 'jpeg', jpegQuality: 70, lowMemory: false, visionModel: null };
+export interface CuChatAction { t: number; tool: string; label: string; window: string | null; risk: string; verdict: 'changed' | 'unchanged' | 'closed' | 'failed' | 'blocked' | 'rejected' | 'info'; detail: string; ms: number }
+export interface CuChatEntry { conversationId: string; windows: string[]; apps: string[]; screens: number[]; current: string | null; running: boolean; paused: false | 'pause' | 'user'; op: string | null; pending: { text: string; risk: string; reason: string } | null; startedAt: number | null; actions: number; history: CuChatAction[]; hasPreview: boolean; metrics: { snapshots: number; captureMsTotal: number; lastCaptureMs: number; bytesSent: number; lastBytes: number; imagesSent: number; imagesSkipped: number; visionDescriptions: number } }
+export interface CuChatStatus { available: { ok: boolean; reason?: string }; active: boolean; chats: CuChatEntry[] }
+export type SearchProviderId = 'google' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
+export interface ResearchInfo { enabled: boolean; provider: SearchProviderId; protection: string; providers: { id: SearchProviderId; name: string; engine: string; needs: string[]; pricing: string; limits: string; docs: string; warning?: string; hasKey: boolean | null; configured: boolean }[]; levels: Record<string, { label: string; seconds: number; requests: number; pages: number; rounds: number }> }
 
 export interface GitHubAccount { login: string; name: string | null; avatar: string | null; scopes: string[]; method: 'device' | 'pat'; expiresAt: number | null; needsReauth: boolean; active: boolean }
 export interface GitHubStatus { configured: boolean; clientIdSource: 'settings' | 'env' | null; connected: boolean; login?: string; scopes?: string[]; account: GitHubAccount | null; accounts: GitHubAccount[]; protection: 'dpapi' | 'file-key'; scopeInfo: Record<string, string> }
@@ -486,7 +496,8 @@ export interface DeviceFlow { id: string; userCode: string; verificationUri: str
 
 
 // ---- 0.8 (Phases 98–110)
-export interface WorkflowSource { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string }
+export interface WorkflowSource { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string; n?: number; site?: string; published?: string; modified?: string; author?: string; quality?: { tier: number; kind: string; label: string }; outdated?: boolean; passages?: string[] }
+export interface ResearchSummary { provider: string; engine: string; mode: string; level: string; queries: string[]; requests: number; ms: number; domains: number; notes: string[]; check?: { cited: number[]; invalid: number[]; weak: { sentence: string; n: number }[]; unverifiedApis: string[]; uncited: number[] } }
 export interface Checkpoint { id: string; label: string; conversationId: string | null; messageId: string | null; createdAt: number; rolledBackAt: number | null; files: { path: string; versionId: string; existedBefore: boolean }[] }
 export interface TimelineEvent { at: number; messageId: string; kind: string; title: string; status: string; detail?: string; ms?: number; files?: string[]; model?: string | null }
 export interface KbDoc { id: string; name: string; kind: string; source: string; bytes: number; chunks: number; embedModel: string; dims: number; createdAt: number }
@@ -569,9 +580,20 @@ export const api = {
   installSkill: (text: string, fileName: string, grant: string[]) => req('POST', '/api/skills/install', { approve: true, text, fileName, grant }),
   updatesCheck: () => req<{ current: string; channel: string; repo: string; latest: ReleaseInfo | null; newer: boolean; checkedAt: number }>('GET', '/api/updates/check'),
   updatesDownload: (tag: string, asset: string) => req<{ path: string; bytes: number; sha256: string; verified: boolean; backup: string; notes: string }>('POST', '/api/updates/download', { confirm: true, tag, asset }),
-  cuCheck: () => req<{ ok: boolean; ms: number; windows: number; reason?: string }>('POST', '/api/cu/check', {}),
+  cuCheck: () => req<{ ok: boolean; ms: number; windows: number; screens?: number; reason?: string }>('POST', '/api/cu/check', {}),
   cuRevoke: (conversationId?: string) => req<CuChatStatus>('POST', '/api/cu/revoke', conversationId ? { conversationId } : {}),
   cuStop: () => req<{ stopped: boolean }>('POST', '/api/cu/stop', {}),
+  cuChatPause: (conversationId: string, who: 'pause' | 'user' = 'pause') => req<CuChatStatus>('POST', '/api/cu/chat/pause', { conversationId, who }),
+  cuChatResume: (conversationId: string) => req<CuChatStatus>('POST', '/api/cu/chat/resume', { conversationId }),
+  cuChatHistoryClear: (conversationId?: string) => req<CuChatStatus>('POST', '/api/cu/chat/history/clear', conversationId ? { conversationId } : {}),
+  cuChatWindows: () => req<{ windows: { title: string; process: string; protected: boolean }[] }>('GET', '/api/cu/chat/windows'),
+  researchInfo: () => req<ResearchInfo>('GET', '/api/research/info'),
+  researchKey: (provider: SearchProviderId, key: string) => req<ResearchInfo>('POST', '/api/research/key', { provider, key }),
+  researchTest: (q?: string) => req<{ provider: string; engine: string; ms: number; results: { title: string; url: string; snippet: string; date?: string }[] }>('POST', '/api/research/test', q ? { q } : {}),
+  researchGoogleUrl: (q: string) => req<{ url: string }>('POST', '/api/research/google-url', { q }),
+  researchHistory: () => req<{ items: { id: string; at: number; query: string; provider: string; mode: string; level: string; sources: number }[] }>('GET', '/api/research/history'),
+  researchHistoryClear: () => req<{ deleted: number }>('POST', '/api/research/history/clear', {}),
+  researchExport: (messageId: string, format: 'md' | 'html' | 'txt' | 'docx' | 'pdf') => req<{ name: string; file: string; bytes: number; url: string }>('POST', '/api/research/export', { messageId, format }),
   cuPause: () => req('POST', '/api/cu/pause', {}),
   cuResume: () => req('POST', '/api/cu/resume', {}),
   modelStorage: () => req<{ platform: string; dir: string; source: 'env' | 'default'; defaultDir: string; userValue: string | null; exists: boolean; usage: { bytes: number; files: number; truncated: boolean } | null; freeBytes: number | null; canChange: boolean; note: string }>('GET', '/api/models/storage'),

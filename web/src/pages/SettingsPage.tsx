@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { ComputerSettings } from '../components/computer/ComputerSettings';
+import { WebSettings } from '../components/research/WebSettings';
+import { Search } from 'lucide-react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useApp } from '../store';
 import { useT } from '../lib/i18n';
 import { api, type BackupInfo, type ReleaseInfo, type RouteTask, type Settings, type ThemePreset, type TuningInfo } from '../lib/api';
@@ -25,16 +28,15 @@ export default function SettingsPage() {
   if (!s) return null;
   const save = async () => {
     try {
-      await saveSettings({ ollamaUrl: s.ollamaUrl || undefined, language: s.language, theme: s.theme, accent: s.accent, keepAlive: s.keepAlive, lowResourceMode: s.lowResourceMode, statusPollSeconds: s.statusPollSeconds, defaultModel: s.defaultModel, ffmpegPath: s.ffmpegPath ?? '', ffprobePath: s.ffprobePath ?? '', whisperPath: s.whisperPath ?? '', whisperModel: s.whisperModel ?? '', tesseractPath: s.tesseractPath ?? '', nvidiaSmiPath: s.nvidiaSmiPath ?? '', pauseBackground: !!s.pauseBackground, hardwarePreset: s.hardwarePreset, customVramGb: s.customVramGb, themePreset: s.themePreset, uiScale: s.uiScale, routing: s.routing, network: s.network, verifyIncludeDirs: s.verifyIncludeDirs, backupEveryHours: s.backupEveryHours, backupKeep: s.backupKeep, computerUse: s.computerUse, voice: s.voice, updateChannel: s.updateChannel, updateRepo: s.updateRepo });
+      await saveSettings({ ollamaUrl: s.ollamaUrl || undefined, language: s.language, theme: s.theme, accent: s.accent, keepAlive: s.keepAlive, lowResourceMode: s.lowResourceMode, statusPollSeconds: s.statusPollSeconds, defaultModel: s.defaultModel, ffmpegPath: s.ffmpegPath ?? '', ffprobePath: s.ffprobePath ?? '', whisperPath: s.whisperPath ?? '', whisperModel: s.whisperModel ?? '', tesseractPath: s.tesseractPath ?? '', nvidiaSmiPath: s.nvidiaSmiPath ?? '', pauseBackground: !!s.pauseBackground, hardwarePreset: s.hardwarePreset, customVramGb: s.customVramGb, themePreset: s.themePreset, uiScale: s.uiScale, routing: s.routing, network: s.network, verifyIncludeDirs: s.verifyIncludeDirs, backupEveryHours: s.backupEveryHours, backupKeep: s.backupKeep, voice: s.voice, updateChannel: s.updateChannel, updateRepo: s.updateRepo });
       toast('ok', t('settings.saved'));
     } catch (e) {
       toast('error', (e as Error).message);
     }
   };
   return (
-    <div className="flex-1 overflow-y-auto bg-bg p-6">
-      <div className="mx-auto max-w-2xl space-y-4">
-        <h1 className="text-xl font-semibold">{t('settings.title')}</h1>
+    <SettingsLayout>
+        <Sec id="general">
         <div className="card space-y-4 p-5">
           <Field label={t('settings.ollama')} hint={`Сейчас используется: ${settings?.effectiveOllamaUrl}. Nexus не меняет настройки самой Ollama.`}>
             <input className="input" value={s.ollamaUrl ?? ''} placeholder="http://127.0.0.1:11434" onChange={(e) => setS({ ...s, ollamaUrl: e.target.value })} />
@@ -123,15 +125,17 @@ export default function SettingsPage() {
             <span><span className="text-sm">Приостановить фоновые задачи</span><br /><span className="text-xs text-faint">Перекодирование, анализ и транскрипция ждут в очереди — например, пока идёт игра или бенчмарк.</span></span>
           </label>
         </div>
-        <AppearanceCard s={s} setS={setS} />
-        <RoutingCard s={s} setS={setS} />
-        <VerifyCard s={s} setS={setS} />
-        <ComputerUseCard s={s} setS={setS} />
-        <TuningCard />
-        <VoiceCard s={s} setS={setS} />
-        <NetworkCard s={s} setS={setS} />
-        <BackupsCard s={s} setS={setS} />
-        <UpdatesCard s={s} setS={setS} />
+        </Sec>
+        <Sec id="appearance"><AppearanceCard s={s} setS={setS} /></Sec>
+        <Sec id="models"><RoutingCard s={s} setS={setS} /><TuningCard /></Sec>
+        <Sec id="verify"><VerifyCard s={s} setS={setS} /></Sec>
+        <Sec id="computer"><ComputerUseCard s={s} setS={setS} /></Sec>
+        <Sec id="web"><WebSearchCard /></Sec>
+        <Sec id="voice"><VoiceCard s={s} setS={setS} /></Sec>
+        <Sec id="network"><NetworkCard s={s} setS={setS} /></Sec>
+        <Sec id="backup"><BackupsCard s={s} setS={setS} /></Sec>
+        <Sec id="updates"><UpdatesCard s={s} setS={setS} /></Sec>
+        <Sec id="data">
         <div className="card space-y-3 p-5">
           <div className="text-sm font-medium">Резервная копия настроек</div>
           <p className="text-xs text-faint">Экспорт содержит настройки приложения, свои пресеты и настройки моделей. Чаты, файлы и токены в него не входят.</p>
@@ -166,7 +170,51 @@ export default function SettingsPage() {
             }}>Сбросить пресеты моделей</button>
           </div>
         </div>
-        <button className="btn btn-primary" onClick={save}>{t('settings.save')}</button>
+        </Sec>
+        <div className="sticky bottom-0 -mx-1 flex justify-end bg-gradient-to-t from-bg via-bg/90 to-transparent px-1 pb-1 pt-4"><button className="btn btn-primary" onClick={save}>{t('settings.save')}</button></div>
+    </SettingsLayout>
+  );
+}
+
+/** Phase 127: categories on the left, search across all sections. */
+const CATS: { id: string; title: string; words: string }[] = [
+  { id: 'general', title: 'Основное', words: 'ollama адрес модель по умолчанию keep alive язык тема пути ffmpeg whisper tesseract nvidia-smi производительность опрос' },
+  { id: 'appearance', title: 'Внешний вид', words: 'тема цвет масштаб пресет оформление' },
+  { id: 'models', title: 'Модели и маршрутизация', words: 'маршрутизация модель задачи автонастройка vram профиль' },
+  { id: 'verify', title: 'Проверка кода', words: 'компилятор заголовки sdk directx msvc' },
+  { id: 'computer', title: 'Computer Use', words: 'компьютер окна экран монитор приложения управление снимки esc' },
+  { id: 'web', title: 'Веб-поиск', words: 'google brave serpapi searxng duckduckgo ключ исследование источники история' },
+  { id: 'voice', title: 'Голос', words: 'голос whisper озвучивание' },
+  { id: 'network', title: 'Сеть и приватность', words: 'сеть github загрузка моделей интернет приватность' },
+  { id: 'backup', title: 'Резервные копии', words: 'резервные копии восстановление sqlite' },
+  { id: 'updates', title: 'Обновления', words: 'обновления релизы установщик' },
+  { id: 'data', title: 'Импорт и сброс', words: 'импорт экспорт сброс умолчания' },
+];
+const SettingsCtx = createContext<{ cat: string; q: string }>({ cat: 'general', q: '' });
+function Sec({ id, children }: { id: string; children: React.ReactNode }) {
+  const { cat, q } = useContext(SettingsCtx);
+  const c = CATS.find((x) => x.id === id)!;
+  const hit = q ? `${c.title} ${c.words}`.toLowerCase().includes(q.toLowerCase()) : cat === id;
+  if (!hit) return null;
+  return <section className="space-y-4" aria-label={c.title}>{q && <div className="label pt-2">{c.title}</div>}{children}</section>;
+}
+function SettingsLayout({ children }: { children: React.ReactNode }) {
+  const [cat, setCat] = useState(() => (location.hash.startsWith('#settings-') ? location.hash.slice(10) : 'general'));
+  const [q, setQ] = useState('');
+  return (
+    <div className="flex min-h-0 flex-1">
+      <nav className="side-scroll w-[230px] shrink-0 space-y-0.5 overflow-y-auto border-r border-line-soft p-3" aria-label="Категории настроек">
+        <div className="relative mb-3">
+          <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
+          <input className="input h-9 pl-8" placeholder="Поиск настроек" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск настроек" />
+        </div>
+        {CATS.map((c) => <button key={c.id} className="nav-item h-9 text-[13px]" aria-current={!q && cat === c.id ? 'page' : undefined} onClick={() => (setQ(''), setCat(c.id))}>{c.title}</button>)}
+      </nav>
+      <div className="min-w-0 flex-1 overflow-y-auto p-6">
+        <div className="mx-auto max-w-3xl space-y-4">
+          <h1 className="text-xl font-semibold">{q ? `Поиск: «${q}»` : CATS.find((c) => c.id === cat)?.title}</h1>
+          <SettingsCtx.Provider value={{ cat, q }}>{children}</SettingsCtx.Provider>
+        </div>
       </div>
     </div>
   );
@@ -285,81 +333,24 @@ function VerifyCard({ s, setS }: CardProps) {
   );
 }
 
-function ComputerUseCard({ s, setS }: CardProps) {
-  const { toast, saveSettings } = useApp();
-  const cu = s.computerUse ?? { enabled: false, confirm: 'task' as const };
-  const [st, setSt] = useState<Awaited<ReturnType<typeof api.cuStatus>> | null>(null);
-  const [check, setCheck] = useState<Awaited<ReturnType<typeof api.cuCheck>> | null>(null);
-  const [busy, setBusy] = useState(false);
-  const load = () => api.cuStatus().then(setSt).catch(() => setSt(null));
-  useEffect(() => void load(), []);
-  const avail = st?.chat?.available ?? st?.available;
-  // The switch is applied at once (not only on «Сохранить»): it decides whether the next answer may offer computer tools.
-  const apply = async (next: typeof cu) => {
-    setS({ ...s, computerUse: next });
-    try {
-      await saveSettings({ computerUse: next });
-      toast('ok', next.enabled ? 'Computer Use в чате включён' : 'Computer Use выключен');
-    } catch (e) {
-      toast('error', (e as Error).message);
-    }
-  };
-  const test = async () => {
-    setBusy(true);
-    try {
-      setCheck(await api.cuCheck());
-    } catch (e) {
-      setCheck({ ok: false, ms: 0, windows: 0, reason: (e as Error).message });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const forget = async (conversationId?: string) => {
-    await api.cuRevoke(conversationId).catch((e) => toast('error', (e as Error).message));
-    void load();
-  };
-  const chats = st?.chat?.chats ?? [];
+function ComputerUseCard(_: CardProps) {
   return (
     <div className="card space-y-3 p-5" id="settings-computer-use">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-sm font-medium">Computer Use в чате</div>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] ${avail?.ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>{avail ? (avail.ok ? 'доступен в этой системе' : 'недоступен') : '…'}</span>
-      </div>
-      <p className="text-xs text-faint">Когда включено, ИИ в обычном чате может проверить подключение к компьютеру, попросить доступ к конкретному окну и управлять им: клики, ввод текста, клавиши, прокрутка. Каждое окно вы разрешаете отдельно, поля паролей и системные сочетания клавиш заблокированы. Экстренная остановка: Ctrl+Shift+F12 (в приложении) или кнопка «Стоп» в чате.</p>
-      {avail && !avail.ok && <p className="text-xs text-amber-400">{avail.reason}</p>}
-      <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-1" checked={cu.enabled} onChange={(e) => void apply({ ...cu, enabled: e.target.checked })} />
-        <span><span className="text-sm">Разрешить ИИ управлять компьютером из чата</span><br /><span className="text-xs text-faint">Нужна модель с инструментами (tools). Если у модели их нет, Nexus переводит её на текстовые вызовы — маленькие модели справляются с этим хуже.</span></span>
-      </label>
-      <Field label="Подтверждения">
-        <select className="input" value={cu.confirm} disabled={!cu.enabled} onChange={(e) => void apply({ ...cu, confirm: e.target.value as 'task' | 'assist' })}>
-          <option value="task">Спрашивать только опасные действия (удалить, отправить, оплатить, запуск командной строки)</option>
-          <option value="assist">Спрашивать перед каждым действием</option>
-        </select>
-      </Field>
-      <div className="flex flex-wrap items-center gap-2">
-        <button className="btn" disabled={busy} onClick={() => void test()}>{busy ? 'Проверяю…' : 'Проверить подключение'}</button>
-        {check && (check.ok
-          ? <span className="text-xs text-emerald-400">Подключение работает: помощник запустился за {check.ms} мс, видно окон: {check.windows}. Снимки не делались.</span>
-          : <span className="text-xs text-red-400">Не работает: {check.reason}</span>)}
-      </div>
-      {chats.length > 0 && (
-        <div className="space-y-1">
-          <div className="text-xs text-faint">Разрешённые окна (до перезапуска Nexus):</div>
-          {chats.map((c) => (
-            <div key={c.conversationId} className="flex items-center justify-between gap-2 rounded-md bg-panel px-2 py-1 text-xs">
-              <span className="truncate">{c.windows.join(', ')}</span>
-              <button className="btn btn-ghost h-6 px-2 text-xs" onClick={() => void forget(c.conversationId)}>Забыть</button>
-            </div>
-          ))}
-          <button className="btn btn-ghost h-7 text-xs" onClick={() => void forget()}>Забыть все</button>
-        </div>
-      )}
+      <div className="text-sm font-medium">Computer Use</div>
+      <ComputerSettings />
     </div>
   );
 }
 
-/** Phase 106: hardware auto-tuning. Numbers come from nvidia-smi / Ollama / the OS; recommendations are estimates. */
+function WebSearchCard() {
+  return (
+    <div className="card space-y-3 p-5" id="settings-web">
+      <div className="text-sm font-medium">Веб-поиск и исследования</div>
+      <WebSettings />
+    </div>
+  );
+}
+
 function TuningCard() {
   const { toast, refreshModels } = useApp();
   const [t, setT] = useState<TuningInfo | null>(null);
@@ -553,16 +544,8 @@ function NetworkCard({ s, setS }: CardProps) {
       </label>
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={!!n.web} onChange={(e) => setS({ ...s, network: { ...n, web: e.target.checked } })} />
-        <span><span className="text-sm">Веб-поиск и документация</span><br /><span className="text-xs text-faint">Только в чатах, где вы включили «Возможности → Веб-поиск». Уходит текст вашего вопроса (до 300 символов) выбранному поисковику; найденные страницы читаются как непроверенные данные и показываются со ссылками.</span></span>
+        <span><span className="text-sm">Веб-поиск и исследования</span><br /><span className="text-xs text-faint">Провайдер, ключи и уровни — в разделе «Веб-поиск». Поисковые запросы уходят выбранному провайдеру.</span></span>
       </label>
-      {n.web && (
-        <select className="input ml-6 w-auto" value={n.webProvider ?? 'duckduckgo'} onChange={(e) => setS({ ...s, network: { ...n, webProvider: e.target.value as 'duckduckgo' } })} aria-label="Поисковик">
-          <option value="duckduckgo">DuckDuckGo — общий поиск</option>
-          <option value="mslearn">Microsoft Learn — Windows, C++, DirectX, .NET</option>
-          <option value="mdn">MDN — HTML, CSS, JavaScript</option>
-          <option value="wikipedia">Википедия</option>
-        </select>
-      )}
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={!!n.updates} onChange={(e) => setS({ ...s, network: { ...n, updates: e.target.checked } })} />
         <span><span className="text-sm">Проверка обновлений</span><br /><span className="text-xs text-faint">Запрос списка релизов на GitHub (раздел «Обновления» ниже). Для приватного репозитория используется ваш вход в GitHub — токен не покидает сервер Nexus.</span></span>

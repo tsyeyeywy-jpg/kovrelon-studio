@@ -3,7 +3,28 @@ import { api, postSse, ApiError, type Conversation, type Message, type ModelEntr
 import type { PreviewTarget } from './components/PreviewPane';
 import { desktop } from './lib/desktop';
 
-export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory' | 'knowledge' | 'arena' | 'prompts';
+export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory' | 'knowledge' | 'arena' | 'prompts' | 'computer';
+
+/** Research progress streamed before the answer (0.9, Phase 137). */
+export interface ResearchProgress { stage: 'plan' | 'search' | 'open' | 'extract' | 'compare' | 'answer'; label: string; detail?: string; done?: number; total?: number }
+
+const ui = {
+  get<T>(k: string, d: T): T {
+    try {
+      const v = localStorage.getItem(`nexus.ui.${k}`);
+      return v === null ? d : (JSON.parse(v) as T);
+    } catch {
+      return d;
+    }
+  },
+  set(k: string, v: unknown) {
+    try {
+      localStorage.setItem(`nexus.ui.${k}`, JSON.stringify(v));
+    } catch {
+      /* storage unavailable */
+    }
+  },
+};
 
 interface Toast {
   id: number;
@@ -22,6 +43,8 @@ interface StreamState {
   phase?: { phase: 'draft' | 'review' | 'final'; index: number; total: number; label: string };
   /** Pipeline stage running now (Phase 101). */
   stage?: { stage: 'plan' | 'code' | 'review' | 'verify'; model: string | null; status: string; index: number; total: number };
+  /** Web research steps actually performed (0.9). */
+  research?: ResearchProgress[];
 }
 
 interface AppState {
@@ -42,7 +65,19 @@ interface AppState {
   messages: Message[];
   stream: StreamState | null;
   toasts: Toast[];
+  /** Notification history for the bell in the top bar (0.9). */
+  notices: (Toast & { at: number })[];
+  unread: number;
+  readNotices(): void;
   panels: { left: boolean; right: boolean };
+  /** Chats open as tabs in the top bar (0.9). */
+  tabs: string[];
+  closeTab(id: string): void;
+  /** Recent / favourite models for the model picker (0.9). */
+  favModels: string[];
+  recentModels: string[];
+  toggleFavModel(name: string): void;
+  noteModelUsed(name: string): void;
   paletteOpen: boolean;
   /** Real tool-calling checks per model (Models page). */
   toolTests: Record<string, ToolTest>;
@@ -101,7 +136,32 @@ export const useApp = create<AppState>((set, get) => ({
   messages: [],
   stream: null,
   toasts: [],
-  panels: { left: true, right: false },
+  notices: [],
+  unread: 0,
+  readNotices: () => set({ unread: 0 }),
+  panels: ui.get('panels', { left: true, right: false }),
+  tabs: ui.get<string[]>('tabs', []),
+  closeTab(id) {
+    const tabs = get().tabs.filter((t) => t !== id);
+    set({ tabs });
+    ui.set('tabs', tabs);
+    if (get().currentId === id) {
+      const next = tabs.at(-1) ?? null;
+      void get().openConversation(next);
+    }
+  },
+  favModels: ui.get<string[]>('favModels', []),
+  recentModels: ui.get<string[]>('recentModels', []),
+  toggleFavModel(name) {
+    const f = get().favModels.includes(name) ? get().favModels.filter((x) => x !== name) : [...get().favModels, name];
+    set({ favModels: f });
+    ui.set('favModels', f);
+  },
+  noteModelUsed(name) {
+    const r = [name, ...get().recentModels.filter((x) => x !== name)].slice(0, 6);
+    set({ recentModels: r });
+    ui.set('recentModels', r);
+  },
   paletteOpen: false,
   toolTests: {},
   preview: null,
@@ -117,8 +177,13 @@ export const useApp = create<AppState>((set, get) => ({
       get().toast('error', `Сервер Nexus недоступен: ${(e as Error).message}`);
     }
     await Promise.all([get().refreshStatus(), get().refreshModels(), get().refreshConversations()]);
-    const first = get().conversations[0];
-    if (first) await get().openConversation(first.id);
+    // 0.9: tabs survive a restart; tabs of deleted chats are dropped.
+    const ids = new Set(get().conversations.map((c) => c.id));
+    const tabs = get().tabs.filter((t) => ids.has(t));
+    set({ tabs });
+    ui.set('tabs', tabs);
+    const first = tabs.at(-1) ?? get().conversations[0]?.id;
+    if (first) await get().openConversation(first);
     // New models pulled with Ollama (CLI or another app) appear without a restart: re-read the list while the window is visible.
     setInterval(() => {
       if (document.visibilityState === 'visible' && get().status?.connected) void get().refreshModels(true);
@@ -128,7 +193,7 @@ export const useApp = create<AppState>((set, get) => ({
 
   toast(kind, text, hint) {
     const id = ++toastId;
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text, hint }] }));
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text, hint }], notices: [{ id, kind, text, hint, at: Date.now() }, ...s.notices].slice(0, 40), unread: s.unread + 1 }));
     setTimeout(() => get().dismissToast(id), kind === 'error' ? 9000 : 3500);
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
@@ -189,7 +254,9 @@ export const useApp = create<AppState>((set, get) => ({
 
   async openConversation(id) {
     if (!id) return set({ currentId: null, current: null, messages: [] });
-    set({ currentId: id, view: 'chat' });
+    const tabs = get().tabs.includes(id) ? get().tabs : [...get().tabs, id].slice(-8);
+    set({ currentId: id, view: 'chat', tabs });
+    ui.set('tabs', tabs);
     try {
       const r = await api.conversation(id);
       if (get().currentId === id) set({ current: r.conversation, messages: r.messages });
@@ -202,7 +269,8 @@ export const useApp = create<AppState>((set, get) => ({
     const cur = get().current;
     const model = cur?.model ?? get().settings?.defaultModel ?? get().models.find((m) => m.profile?.capabilities.includes('completion'))?.name ?? null;
     const c = await api.createConversation({ model, mode: 'chat' });
-    set((s) => ({ conversations: [c, ...s.conversations], currentId: c.id, current: c, messages: [], view: 'chat' }));
+    set((s) => ({ conversations: [c, ...s.conversations], currentId: c.id, current: c, messages: [], view: 'chat', tabs: [...s.tabs, c.id].slice(-8) }));
+    ui.set('tabs', get().tabs);
     return c;
   },
 
@@ -223,7 +291,8 @@ export const useApp = create<AppState>((set, get) => ({
 
   async deleteConversation(id) {
     await api.deleteConversation(id);
-    set((s) => ({ conversations: s.conversations.filter((c) => c.id !== id) }));
+    set((s) => ({ conversations: s.conversations.filter((c) => c.id !== id), tabs: s.tabs.filter((t) => t !== id) }));
+    ui.set('tabs', get().tabs);
     if (get().currentId === id) {
       const next = get().conversations[0];
       await get().openConversation(next?.id ?? null);
@@ -283,7 +352,10 @@ export const useApp = create<AppState>((set, get) => ({
     if (p.ollamaUrl !== undefined) await Promise.all([get().refreshStatus(), get().refreshModels()]);
   },
 
-  togglePanel: (p) => set((s) => ({ panels: { ...s.panels, [p]: !s.panels[p] } })),
+  togglePanel: (p) => {
+    set((s) => ({ panels: { ...s.panels, [p]: !s.panels[p] } }));
+    ui.set('panels', get().panels);
+  },
   async toggleBookmark(m) {
     const on = !!get().settings?.bookmarks?.some((b) => b.messageId === m.id);
     try {
@@ -342,6 +414,8 @@ async function runGenerate(conversationId: string, regenerate: boolean) {
           if (data.content) pending.content += data.content;
           if (data.thinking) pending.thinking += data.thinking;
           if (!raf) raf = requestAnimationFrame(flush);
+        } else if (event === 'research') {
+          set((s) => ({ stream: s.stream && { ...s.stream, research: [...(s.stream.research ?? []).filter((r) => !(r.stage === data.stage && r.label === data.label)), data] } }));
         } else if (event === 'stage') {
           const id = get().stream?.messageId;
           set((s) => ({

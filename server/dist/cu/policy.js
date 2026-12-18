@@ -61,4 +61,33 @@ export function needsConfirmation(mode, risk) {
 export function pointInside(w, h, x, y) {
     return x !== undefined && y !== undefined && x >= 0 && y >= 0 && x < w && y < h;
 }
+/** Shells and system tools: starting them is allowed but always confirmed. */
+const SHELL_NAMES = /(command prompt|командн|cmd|powershell|terminal|терминал|regedit|registry|реєстр|реестр|task manager|диспетчер задач|wsl|bash)/i;
+/**
+ * 0.9: starting something (Start-menu application, Steam game, web address, Windows Settings page).
+ * Task mode: https addresses and applications from the user's approved list start without a question;
+ * everything else is confirmed. Assist confirms everything (needsConfirmation). Observe never starts anything.
+ */
+export function classifyLaunch(mode, kind, what, approvedApps) {
+    if (mode === 'observe')
+        return { risk: 'blocked', reason: 'Режим «Наблюдение»: запуск выключен' };
+    const low = what.toLowerCase();
+    if (kind === 'url') {
+        if (!/^https?:\/\//.test(low))
+            return { risk: 'blocked', reason: 'Разрешены только адреса http(s)' };
+        if (/^http:\/\//.test(low))
+            return { risk: 'sensitive', reason: 'Адрес без шифрования (http)' };
+        return { risk: 'routine', reason: 'Открыть сайт в браузере по умолчанию' };
+    }
+    if (kind === 'settings')
+        return { risk: 'sensitive', reason: 'Параметры Windows: изменения затрагивают систему' };
+    if (SHELL_NAMES.test(low))
+        return { risk: 'sensitive', reason: 'Командная оболочка или системный инструмент' };
+    const names = approvedApps.map((a) => a.replace(/\.exe$/, ''));
+    if (kind === 'steam')
+        return names.includes('steam') ? { risk: 'routine', reason: 'Steam в списке разрешённых приложений' } : { risk: 'sensitive', reason: 'Запуск игры (Steam может начать обновление)' };
+    if (names.some((n) => n.length > 2 && low.includes(n)))
+        return { risk: 'routine', reason: 'Приложение в списке разрешённых' };
+    return { risk: 'sensitive', reason: 'Запуск программы' };
+}
 //# sourceMappingURL=policy.js.map

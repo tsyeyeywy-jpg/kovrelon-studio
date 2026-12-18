@@ -20,7 +20,7 @@ export function BoostMenu() {
   }, [open]);
   if (!current) return null;
   const o = current.options;
-  const on = [o.pipeline && 'конвейер', o.knowledge && 'база', o.web && 'веб'].filter(Boolean) as string[];
+  const on = [o.pipeline && 'конвейер', o.knowledge && 'база'].filter(Boolean) as string[];
   const set = (k: 'pipeline' | 'knowledge' | 'web', v: boolean) => update(current.id, { options: { ...o, [k]: v || undefined } });
   const r = settings?.routing?.models ?? {};
   const webOn = !!settings?.network?.web;
@@ -58,13 +58,6 @@ export function BoostMenu() {
           title="База знаний"
           hint="Подходящие фрагменты ваших документов добавляются в контекст; в ответе видны файлы и страницы."
           warn={kbDocs === 0 ? 'База пуста — добавьте документы.' : null}
-        />
-        <Row
-          k="web"
-          icon={<Globe size={15} className="text-cyan" />}
-          title="Веб-поиск и документация"
-          hint={`Поиск (${settings?.network?.webProvider ?? 'duckduckgo'}) и чтение 2 страниц. Результаты — непроверенные данные, со ссылками.`}
-          warn={webOn ? null : 'Выключено в Настройках → Сеть: пока не включите там, в интернет ничего не уходит.'}
         />
         <div className="mt-1 flex gap-1 border-t border-line-soft px-2 pt-1.5">
           <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('knowledge'), setOpen(false))}>База знаний…</button>

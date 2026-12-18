@@ -1,3 +1,4 @@
+import os from 'node:os';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -57,7 +58,9 @@ export async function perfRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/monitor/snapshot', async () => {
     const g = await monitor.queryGpus();
     const ps = await ctx.client().ps().catch(() => null);
-    return { gpus: g.gpus, gpuError: g.error, suggestion: suggestPreset(g.gpus), loaded: ps };
+    const cpus = os.cpus();
+    // 0.9 inspector: CPU model and RAM come from the OS (real), GPU from nvidia-smi (real or an error).
+    return { gpus: g.gpus, gpuError: g.error, suggestion: suggestPreset(g.gpus), loaded: ps, cpu: { model: cpus[0]?.model.trim() ?? null, threads: cpus.length }, ram: { totalBytes: os.totalmem(), freeBytes: os.freemem() } };
   });
   /** Live samples while the page is open; nvidia-smi stops when the last client disconnects. */
   app.get('/api/monitor/stream', async (req, reply) => {

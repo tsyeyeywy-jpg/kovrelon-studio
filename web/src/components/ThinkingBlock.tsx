@@ -1,3 +1,4 @@
+import { SourcesPanel } from './research/Sources';
 import { useEffect, useRef, useState } from 'react';
 import { Brain, ChevronRight, ListChecks, ArrowDownToLine, EyeOff, Workflow, BookOpen, Globe, Loader2 } from 'lucide-react';
 import { useApp } from '../store';
@@ -121,12 +122,14 @@ export function WorkflowBlock({ m, phaseLabel }: { m: Message; phaseLabel?: stri
   const [open, setOpen] = useState<number | null>(null);
   const all = m.workflow ?? [];
   const stages = all.filter((s) => s.phase === 'stage');
-  const sources = all.filter((s) => s.phase === 'sources').flatMap((s) => s.sources ?? []);
+  const srcSteps = all.filter((s) => s.phase === 'sources');
+  const sources = srcSteps.flatMap((s) => s.sources ?? []);
+  const research = srcSteps.find((s) => s.research || s.sources?.some((x) => x.kind === 'web'));
   const steps = all.filter((s) => s.phase === 'draft' || s.phase === 'review');
   const live = useApp((s) => (s.stream?.messageId === m.id ? s.stream.stage : undefined));
   const extra = (
     <>
-      {sources.length > 0 && <SourcesBlock sources={sources} />}
+      {research ? <SourcesPanel m={m} step={research} /> : sources.length > 0 && <SourcesBlock sources={sources} />}
       {(stages.length > 0 || live) && <PipelineBlock m={m} steps={stages} />}
     </>
   );
