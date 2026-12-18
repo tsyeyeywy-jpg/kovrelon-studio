@@ -107,7 +107,7 @@ beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-v08-'));
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
-  ({ app } = await buildApp(loadConfig({ dataDir: path.join(dir, 'data'), ollamaUrl: mock.url, logLevel: 'silent', port }), { webBases: { duckduckgo: sideUrl } }));
+  ({ app } = await buildApp(loadConfig({ dataDir: path.join(dir, 'data'), ollamaUrl: mock.url, logLevel: 'silent', port }), { webBases: { duckduckgo: sideUrl }, researchBases: { duckduckgo: sideUrl } }));
   await app.listen({ host: '127.0.0.1', port });
 });
 afterAll(async () => {
@@ -240,15 +240,16 @@ describe('[mock] 103 knowledge base', () => {
 
 describe('[mock] 104 web search', () => {
   it('does nothing while Settings → Network → Web search is off; with it on, cites results as untrusted data', async () => {
-    const id = await chat('как пересоздать swapchain', { options: { web: true, tools: 'off' } });
+    // 0.9: an explicit mode; DuckDuckGo only because it is chosen explicitly (never a silent default).
+    const id = await chat('как пересоздать swapchain', { options: { web: true, webMode: 'google', researchLevel: 'quick', tools: 'off' } });
     let ev = await generate(id);
     expect(ev.find((e) => e.ev === 'start')!.data.adjustments.join('\n')).toMatch(/выключен в Настройках/);
-    await api('PATCH', '/api/settings', { network: { github: true, modelLibrary: true, web: true, webProvider: 'duckduckgo', updates: false } });
+    await api('PATCH', '/api/settings', { network: { github: true, modelLibrary: true, web: true, webProvider: 'duckduckgo', updates: false }, research: { provider: 'duckduckgo', googleCx: '', searxngUrl: '', level: 'quick', deepLevel: 'deep', modelQueries: false, history: true } });
     await api('POST', `/api/conversations/${id}/messages`, { content: 'как пересоздать swapchain' });
     ev = await generate(id);
     const sys = chatReqs().at(-1)!.messages[0].content as string;
     expect(sys).toMatch(/НЕПРОВЕРЕННЫЕ ДАННЫЕ/);
-    expect(sys).toMatch(/\[1\] Vulkan swapchain guide/);
+    expect(sys).toMatch(/\[1\] .+\nURL: http:\/\/127\.0\.0\.1:\d+\/page/);
     expect(sys).toMatch(/VK_ERROR_OUT_OF_DATE_KHR/);
     expect(sys).not.toMatch(/alert\(1\)/);
     const src = ev.find((e) => e.ev === 'done')!.data.message.workflow[0].sources[0];

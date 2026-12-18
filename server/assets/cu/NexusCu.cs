@@ -94,11 +94,185 @@ namespace NexusCu
         {
             string cmd = (string)req["cmd"];
             if (cmd == "windows") return Windows();
+            if (cmd == "apps") return Apps();
+            if (cmd == "launch") return Launch(ToStr(req, "kind"), ToStr(req, "target"));
+            if (cmd == "screens") return Screens();
+            if (cmd == "screen") return ScreenShot(ToInt(req, "index", 0), ToInt(req, "maxSide", 1280), ToStr(req, "format") == "jpeg", Math.Max(30, Math.Min(95, ToInt(req, "quality", 70))));
             IntPtr h = new IntPtr(long.Parse((string)req["hwnd"]));
+            if (cmd == "alive") return Native.IsWindow(h);
             if (!Native.IsWindow(h)) throw new Exception("Окно закрыто");
-            if (cmd == "snapshot") return Snapshot(h, ToInt(req, "maxSide", 1280), ToBool(req, "image", true));
+            if (cmd == "snapshot") return Snapshot(h, ToInt(req, "maxSide", 1280), ToBool(req, "image", true), ToStr(req, "format") == "jpeg", Math.Max(30, Math.Min(95, ToInt(req, "quality", 70))));
             if (cmd == "act") return Act(h, (Dictionary<string, object>)req["action"]);
             throw new Exception("Неизвестная команда " + cmd);
+        }
+
+
+        // ---------- 0.9: applications, Steam games, launching, monitors ----------
+
+        static string[] StartMenuRoots()
+        {
+            return new[] { Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), Environment.GetFolderPath(Environment.SpecialFolder.StartMenu) };
+        }
+
+        /// Start-menu shortcuts and installed Steam games. Names and paths only; nothing is started.
+        static List<object> Apps()
+        {
+            var list = new List<object>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var root in StartMenuRoots())
+            {
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+                string[] files;
+                try { files = Directory.GetFiles(root, "*.lnk", SearchOption.AllDirectories); } catch { continue; }
+                foreach (var f in files)
+                {
+                    string name = Path.GetFileNameWithoutExtension(f);
+                    string low = name.ToLowerInvariant();
+                    if (low.Contains("uninstall") || low.Contains("удал") || low.Contains("видал")) continue;
+                    if (!seen.Add(name)) continue;
+                    list.Add(new Dictionary<string, object> { { "kind", "app" }, { "name", name }, { "path", f } });
+                }
+            }
+            foreach (var g in SteamGames()) list.Add(g);
+            return list;
+        }
+
+        static List<object> SteamGames()
+        {
+            var games = new List<object>();
+            string steam = null;
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
+                    if (k != null) steam = k.GetValue("SteamPath") as string;
+            }
+            catch { }
+            if (string.IsNullOrEmpty(steam)) return games;
+            steam = steam.Replace('/', '\\');
+            var libs = new List<string> { Path.Combine(steam, "steamapps") };
+            try
+            {
+                string vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
+                if (File.Exists(vdf))
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
+                        libs.Add(Path.Combine(m.Groups[1].Value.Replace("\\\\", "\\"), "steamapps"));
+            }
+            catch { }
+            var seen = new HashSet<string>();
+            foreach (var lib in libs)
+            {
+                if (!Directory.Exists(lib)) continue;
+                string[] mans;
+                try { mans = Directory.GetFiles(lib, "appmanifest_*.acf"); } catch { continue; }
+                foreach (var f in mans)
+                {
+                    try
+                    {
+                        string t = File.ReadAllText(f);
+                        var id = System.Text.RegularExpressions.Regex.Match(t, "\"appid\"\\s+\"(\\d+)\"");
+                        var nm = System.Text.RegularExpressions.Regex.Match(t, "\"name\"\\s+\"([^\"]+)\"");
+                        if (!id.Success || !nm.Success || !seen.Add(id.Groups[1].Value)) continue;
+                        string name = nm.Groups[1].Value;
+                        // Steam runtimes and redistributables are not games.
+                        if (name.StartsWith("Steamworks") || name.StartsWith("Proton") || name.StartsWith("Steam Linux Runtime")) continue;
+                        games.Add(new Dictionary<string, object> { { "kind", "steam" }, { "name", name }, { "path", id.Groups[1].Value } });
+                    }
+                    catch { }
+                }
+            }
+            return games;
+        }
+
+        /// Starts exactly one of: a Start-menu shortcut, an http(s) URL in the default browser,
+        /// a Steam game (steam://rungameid/ID), or a Windows Settings page (ms-settings:). Nothing else.
+        static Dictionary<string, object> Launch(string kind, string target)
+        {
+            if (string.IsNullOrEmpty(target)) throw new Exception("Пустая цель запуска");
+            string what;
+            if (kind == "url")
+            {
+                Uri u;
+                if (!Uri.TryCreate(target, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) throw new Exception("Разрешены только адреса http(s)");
+                what = u.AbsoluteUri;
+            }
+            else if (kind == "steam")
+            {
+                int id;
+                if (!int.TryParse(target, out id) || id <= 0) throw new Exception("Неверный номер игры Steam");
+                what = "steam://rungameid/" + id;
+            }
+            else if (kind == "settings")
+            {
+                if (!System.Text.RegularExpressions.Regex.IsMatch(target, "^ms-settings:[a-z0-9-]*$")) throw new Exception("Неверная страница параметров Windows");
+                what = target;
+            }
+            else if (kind == "app")
+            {
+                string full = Path.GetFullPath(target);
+                bool inside = false;
+                foreach (var r in StartMenuRoots()) if (!string.IsNullOrEmpty(r) && full.StartsWith(Path.GetFullPath(r) + "\\", StringComparison.OrdinalIgnoreCase)) inside = true;
+                if (!inside || !full.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) throw new Exception("Запускать можно только ярлыки из меню «Пуск»");
+                what = full;
+            }
+            else throw new Exception("Неизвестный вид запуска " + kind);
+            var p = Process.Start(new ProcessStartInfo(what) { UseShellExecute = true });
+            return new Dictionary<string, object> { { "ok", true }, { "detail", "Запущено: " + what }, { "pid", p != null ? (object)p.Id : 0 } };
+        }
+
+        static List<object> Screens()
+        {
+            var list = new List<object>();
+            var all = System.Windows.Forms.Screen.AllScreens;
+            for (int i = 0; i < all.Length; i++)
+            {
+                var b = all[i].Bounds;
+                list.Add(new Dictionary<string, object> { { "index", i }, { "name", all[i].DeviceName }, { "primary", all[i].Primary }, { "x", b.Left }, { "y", b.Top }, { "width", b.Width }, { "height", b.Height } });
+            }
+            return list;
+        }
+
+        /// Whole-monitor capture (view only). Windows that asked not to be captured come out black.
+        static Dictionary<string, object> ScreenShot(int index, int maxSide, bool jpeg, int quality)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var all = System.Windows.Forms.Screen.AllScreens;
+            if (index < 0 || index >= all.Length) throw new Exception("Нет монитора " + index);
+            var b = all[index].Bounds;
+            var res = new Dictionary<string, object> { { "hwnd", "screen:" + index }, { "title", "Монитор " + (index + 1) + " (" + b.Width + "×" + b.Height + ")" }, { "process", "" }, { "width", b.Width }, { "height", b.Height }, { "protected", false }, { "elements", new List<object>() }, { "maskedRects", 0 } };
+            using (var bmp = new Bitmap(b.Width, b.Height, PixelFormat.Format32bppArgb))
+            {
+                using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(b.Left, b.Top, 0, 0, b.Size);
+                double scale = Math.Min(1.0, (double)maxSide / Math.Max(b.Width, b.Height));
+                int iw = Math.Max(1, (int)(b.Width * scale)), ih = Math.Max(1, (int)(b.Height * scale));
+                using (var outBmp = new Bitmap(iw, ih))
+                {
+                    using (var g2 = Graphics.FromImage(outBmp))
+                    {
+                        g2.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g2.DrawImage(bmp, 0, 0, iw, ih);
+                    }
+                    using (var ms = new MemoryStream())
+                    {
+                        ImageCodecInfo codec = null;
+                        if (jpeg) foreach (var c in ImageCodecInfo.GetImageEncoders()) if (c.MimeType == "image/jpeg") codec = c;
+                        if (codec != null)
+                        {
+                            using (var ep = new EncoderParameters(1))
+                            {
+                                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
+                                outBmp.Save(ms, codec, ep);
+                            }
+                            res["mime"] = "image/jpeg";
+                        }
+                        else { outBmp.Save(ms, ImageFormat.Png); res["mime"] = "image/png"; }
+                        res["png"] = Convert.ToBase64String(ms.ToArray());
+                    }
+                }
+                res["imageWidth"] = iw;
+                res["imageHeight"] = ih;
+            }
+            res["captureMs"] = sw.ElapsedMilliseconds;
+            return res;
         }
 
         static int ToInt(Dictionary<string, object> d, string k, int def) { return d.ContainsKey(k) && d[k] != null ? Convert.ToInt32(d[k]) : def; }
@@ -157,8 +331,9 @@ namespace NexusCu
             return p.StartsWith("ControlType.") ? p.Substring(12) : p;
         }
 
-        static Dictionary<string, object> Snapshot(IntPtr h, int maxSide, bool image)
+        static Dictionary<string, object> Snapshot(IntPtr h, int maxSide, bool image, bool jpeg, int quality)
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             uint pid;
             string proc = ProcName(h, out pid);
             bool prot = IsProtected(h);
@@ -198,7 +373,23 @@ namespace NexusCu
                         }
                         using (var ms = new MemoryStream())
                         {
-                            outBmp.Save(ms, ImageFormat.Png);
+                            // 0.9: JPEG is several times smaller than PNG for screenshots (less context and RAM for the model).
+                            ImageCodecInfo codec = null;
+                            if (jpeg) foreach (var c in ImageCodecInfo.GetImageEncoders()) if (c.MimeType == "image/jpeg") codec = c;
+                            if (codec != null)
+                            {
+                                using (var ep = new EncoderParameters(1))
+                                {
+                                    ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
+                                    outBmp.Save(ms, codec, ep);
+                                }
+                                res["mime"] = "image/jpeg";
+                            }
+                            else
+                            {
+                                outBmp.Save(ms, ImageFormat.Png);
+                                res["mime"] = "image/png";
+                            }
                             res["png"] = Convert.ToBase64String(ms.ToArray());
                         }
                     }
@@ -206,6 +397,8 @@ namespace NexusCu
                     res["imageHeight"] = ih;
                 }
             }
+            res["pid"] = (long)pid;
+            res["captureMs"] = sw.ElapsedMilliseconds;
             return res;
         }
 

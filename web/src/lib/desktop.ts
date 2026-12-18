@@ -20,8 +20,8 @@ export interface NexusDesktop {
   /** Paths of the current app data / logs folders. */
   info(): Promise<{ dataDir: string; logsDir: string; serverMode: 'managed' | 'attached'; port: number; packaged: boolean; version: string }>;
   openPath(which: 'data' | 'logs'): Promise<void>;
-  /** Arms or disarms the global emergency-stop shortcut (Ctrl+Shift+F12) while a Computer Use session runs. */
-  cuArm?(on: boolean): Promise<void>;
+  /** Arms or disarms the global emergency stop: Ctrl+Shift+F12 while Computer Use is on, Esc (0.9) only while the AI is acting. */
+  cuArm?(on: boolean, opts?: { esc?: boolean }): Promise<unknown>;
   /** 0.8: run a downloaded, checksum-verified installer from data/updates (asks first). */
   runInstaller?(path: string): Promise<{ started: boolean; error?: string }>;
 }

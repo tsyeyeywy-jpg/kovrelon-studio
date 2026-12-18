@@ -14,6 +14,38 @@ export async function cuRoutes(app: FastifyInstance, ctx: AppContext) {
     return ctx.computer.status();
   });
 
+  /** 0.9: pause / give control to the user / resume Computer Use inside one chat. */
+  app.post('/api/cu/chat/pause', async (req, reply) => {
+    const b = z.object({ conversationId: z.string().max(64), who: z.enum(['pause', 'user']).default('pause') }).strict().parse(req.body);
+    return ctx.computer.pause(b.conversationId, b.who) ? ctx.computer.status() : reply.code(409).send({ error: 'В этом чате ИИ сейчас не работает с компьютером' });
+  });
+  app.post('/api/cu/chat/resume', async (req, reply) => {
+    const b = z.object({ conversationId: z.string().max(64) }).strict().parse(req.body);
+    return ctx.computer.resume(b.conversationId) ? ctx.computer.status() : reply.code(409).send({ error: 'Нечего продолжать' });
+  });
+  /** Action history of a chat (or all) is kept in memory only; this clears it. */
+  app.post('/api/cu/chat/history/clear', async (req) => {
+    const b = z.object({ conversationId: z.string().max(64).optional() }).strict().parse(req.body ?? {});
+    ctx.computer.clearHistory(b.conversationId);
+    return ctx.computer.status();
+  });
+  /** Live preview of the window the AI works with, only while that chat's answer is running. */
+  app.get('/api/cu/chat/preview', async (req, reply) => {
+    const q = z.object({ conversationId: z.string().max(64) }).parse(req.query);
+    const p = ctx.computer.preview(q.conversationId);
+    if (!p) return reply.code(404).send({ error: 'Нет живого снимка' });
+    reply.header('cache-control', 'no-store');
+    return reply.type(p.mime).send(Buffer.from(p.image, 'base64'));
+  });
+  /** Window list for the application picker (titles, process names). Called only when the user opens the picker. */
+  app.get('/api/cu/chat/windows', async (_req, reply) => {
+    try {
+      return { windows: (await ctx.computer.windowList()).map((w) => ({ title: w.title, process: w.process, protected: w.protected })) };
+    } catch (e) {
+      return reply.code(501).send({ error: (e as Error).message });
+    }
+  });
+
   /** Settings → Computer Use → "Проверить подключение". */
   app.post('/api/cu/check', async () => ctx.computer.check());
 

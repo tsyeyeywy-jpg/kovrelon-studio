@@ -77,7 +77,47 @@ export const SettingsSchema = z.object({
   themePreset: z.enum(['nexus', 'graphite', 'midnight', 'aurora', 'paper']).default('nexus'),
   uiScale: z.number().min(0.75).max(2).default(1),
   /** Computer Use in chat: off until the user turns it on. confirm 'assist' asks for every action. */
-  computerUse: z.object({ enabled: z.boolean().default(false), confirm: z.enum(['task', 'assist']).default('task') }).default({ enabled: false, confirm: 'task' }),
+  /**
+   * Web research (0.9, Phases 132–143). Off until network.web is on. API keys are NOT here: they are
+   * kept encrypted in data/secrets (DPAPI on Windows) and never returned to the UI.
+   */
+  research: z
+    .object({
+      provider: z.enum(['google', 'serpapi', 'brave', 'searxng', 'duckduckgo']).default('google'),
+      googleCx: z.string().max(200).default(''),
+      searxngUrl: z.string().max(500).default(''),
+      /** Level for Google Search / Technical Documentation; Deep Research uses `deepLevel`, Automatic uses `quick`. */
+      level: z.enum(['quick', 'standard', 'deep', 'maximum']).default('standard'),
+      deepLevel: z.enum(['deep', 'maximum']).default('deep'),
+      /** Let the chat model write search queries (only the question text is used). */
+      modelQueries: z.boolean().default(true),
+      /** Keep a local history of search queries (deletable). */
+      history: z.boolean().default(true),
+    })
+    .default({ provider: 'google', googleCx: '', searxngUrl: '', level: 'standard', deepLevel: 'deep', modelQueries: true, history: true }),
+  /**
+   * Computer Use (0.9). `enabled: false` is the "Disabled" mode of the composer menu; `confirm` is
+   * observe (read-only), assist (every action confirmed) or task (only significant side effects confirmed).
+   */
+  computerUse: z
+    .object({
+      enabled: z.boolean().default(false),
+      confirm: z.enum(['observe', 'assist', 'task']).default('task'),
+      /** Approved applications (process names, e.g. notepad.exe). Empty: the user approves each window in the chat. */
+      apps: z.array(z.string().trim().toLowerCase().min(1).max(80)).max(50).default([]),
+      /** Per answer limits: actions, wall-clock minutes, identical failed attempts before the action is refused. */
+      maxActions: z.number().int().min(1).max(200).default(25),
+      maxMinutes: z.number().int().min(1).max(120).default(10),
+      retries: z.number().int().min(0).max(5).default(2),
+      /** Screenshot: long side in px, format, JPEG quality. Low-memory mode lowers all three. */
+      maxSide: z.number().int().min(480).max(2560).default(1280),
+      imageFormat: z.enum(['png', 'jpeg']).default('jpeg'),
+      jpegQuality: z.number().int().min(30).max(95).default(70),
+      lowMemory: z.boolean().default(false),
+      /** Optional vision model that describes screenshots for a primary model without vision. */
+      visionModel: z.string().max(200).nullable().default(null),
+    })
+    .default({ enabled: false, confirm: 'task', apps: [], maxActions: 25, maxMinutes: 10, retries: 2, maxSide: 1280, imageFormat: 'jpeg', jpegQuality: 70, lowMemory: false, visionModel: null }),
   bookmarks: z.array(z.object({ messageId: z.string().max(64), conversationId: z.string().max(64), note: z.string().max(200).default(''), at: z.number() })).max(500).default([]),
 });
 export type Settings = z.infer<typeof SettingsSchema>;

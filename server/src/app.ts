@@ -20,10 +20,15 @@ import { intelRoutes } from './routes/intel.js';
 import { MemoryRepo } from './services/memory.js';
 import { ProjectIndexer } from './projects/indexer.js';
 import { ChatComputer } from './cu/chatComputer.js';
+import { ResearchService } from './research/service.js';
+import type { WorkflowStep } from './services/conversations.js';
+import type { ResearchProgress } from './research/research.js';
+import type { SearchProviderId } from './research/providers.js';
 import { BackupService, applyPendingRestore } from './services/backup.js';
 import { backupRoutes } from './routes/backup.js';
 import { storageRoutes } from './routes/storage.js';
 import { cuRoutes } from './routes/cu.js';
+import { researchRoutes } from './routes/research.js';
 import { CuManager } from './cu/manager.js';
 import { WindowsHelper } from './cu/helper.js';
 import type { CuHelper } from './cu/types.js';
@@ -77,6 +82,7 @@ export interface AppContext {
   indexer: ProjectIndexer;
   backups: BackupService;
   computer: ChatComputer;
+  research: ResearchService;
   summaries: SummaryRepo;
   kb: KnowledgeBase;
   web: WebSearch;
@@ -85,7 +91,7 @@ export interface AppContext {
   version: string;
 }
 
-export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?: boolean | object; cuHelper?: CuHelper; webBases?: Partial<Record<WebProvider | 'fetch', string>> } = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
+export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?: boolean | object; cuHelper?: CuHelper; researchBases?: Partial<Record<SearchProviderId, string>>; webBases?: Partial<Record<WebProvider | 'fetch', string>> } = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
   fs.mkdirSync(path.join(cfg.dataDir, 'logs'), { recursive: true });
   const app = Fastify({
     logger:
@@ -128,10 +134,11 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
   const kb = new KnowledgeBase(db, getClient);
   const web = new WebSearch({ enabled: () => settings.get().network.web, bases: opts.webBases });
   /** Phases 103–104: knowledge-base passages and web results for chats where the user switched them on. */
-  const extraContext = async (conv: { options: { knowledge?: boolean; web?: boolean } }, query: string, budget: number, signal: AbortSignal) => {
+  const research = new ResearchService({ db, settings: () => settings.get(), secrets: new TokenStore(cfg.dataDir), exportsDir: path.join(cfg.dataDir, 'exports'), bases: opts.researchBases, allowLocal: !!opts.researchBases });
+  const extraContext = async (conv: { id?: string; options: { knowledge?: boolean; web?: boolean; webMode?: string; researchLevel?: string } }, query: string, budget: number, signal: AbortSignal, hooks?: { progress(p: ResearchProgress): void; llm(prompt: string, signal: AbortSignal): Promise<string> }) => {
     const notes: string[] = [];
     const parts: string[] = [];
-    const sources: { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string }[] = [];
+    const sources: NonNullable<WorkflowStep['sources']> = [];
     const st = settings.get();
     if (conv.options.knowledge) {
       if (!kb.list().length) notes.push('База знаний пуста: добавьте документы на странице «База знаний».');
@@ -145,27 +152,31 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
         notes.push(b.used.length ? `База знаний: добавлено фрагментов — ${b.used.length} (${[...new Set(b.used.map((h) => h.name))].slice(0, 3).join(', ')}).` : 'База знаний: подходящих фрагментов не найдено.');
       }
     }
-    if (conv.options.web) {
-      if (!st.network.web) notes.push('Веб-поиск включён для чата, но выключен в Настройках → Сеть — поиск не выполнялся.');
-      else {
-        try {
-          const r = await web.research(query, st.network.webProvider, conv.options.knowledge ? Math.floor(budget / 2) : budget, signal);
-          if (r.text) parts.push(r.text);
-          for (const x of r.sources) sources.push({ kind: 'web', title: x.title, url: x.url, snippet: x.snippet.slice(0, 280), fetched: x.fetched, error: x.error });
-          notes.push(`Веб-поиск (${st.network.webProvider}): результатов — ${r.sources.length}, прочитано страниц — ${r.sources.filter((x) => x.fetched).length}.`);
-        } catch (e) {
-          if (signal.aborted) throw e;
-          notes.push(`Веб-поиск не удался: ${(e as Error).message}`);
-        }
+    // 0.9: verified research (Phases 132–143) replaces the 0.8 single-provider lookup.
+    let researchInfo: WorkflowStep['research'];
+    const plan = research.plan(conv, query);
+    if (plan && 'skip' in plan) notes.push(plan.skip);
+    else if (plan) {
+      try {
+        const r = await research.run(query, plan.mode, plan.level, signal, hooks?.progress ?? (() => {}), hooks?.llm, conv.id);
+        const text = r.text.length > budget ? `${r.text.slice(0, budget)}\n… [фрагменты обрезаны под контекст модели]\n</research_sources>` : r.text;
+        if (text) parts.push(text);
+        for (const x of r.sources) sources.push({ kind: 'web', n: x.n, title: x.title, url: x.url, site: x.site, published: x.published, modified: x.modified, author: x.author, quality: x.quality, outdated: x.outdated, passages: x.passages, snippet: (x.passages[0] ?? x.snippet).slice(0, 400), fetched: x.fetched, error: x.error });
+        researchInfo = { provider: r.provider, engine: r.engine, mode: r.mode, level: r.level, queries: r.queries, requests: r.requests, ms: r.ms, domains: r.domains, notes: r.notes };
+        notes.push(`Поиск (${r.engine}): запросов ${r.queries.length}, прочитано страниц ${r.sources.filter((x) => x.fetched).length} с ${r.domains} сайтов, ${(r.ms / 1000).toFixed(1)} с.`);
+        hooks?.progress({ stage: 'answer', label: 'Готовлю ответ' });
+      } catch (e) {
+        if (signal.aborted) throw e;
+        notes.push(`Веб-поиск не удался: ${(e as Error).message}`);
       }
     }
-    return { text: parts.join('\n\n'), notes, sources };
+    return { text: parts.join('\n\n'), notes, sources, research: researchInfo };
   };
   const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer, summaries, extraContext });
   const agent = new AgentManager({ db, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
   const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
   const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });
-  const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, summaries, kb, web, client: getClient, resetClient: () => (client = null), version: VERSION };
+  const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, research, summaries, kb, web, client: getClient, resetClient: () => (client = null), version: VERSION };
 
   // Recover messages left 'streaming' by a crash or forced shutdown.
   db.prepare("UPDATE messages SET status = CASE WHEN content = '' THEN 'error' ELSE 'interrupted' END, error = COALESCE(error, 'Server stopped during generation') WHERE status = 'streaming'").run();
@@ -191,6 +202,7 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
   await terminalRoutes(app, ctx);
   await skillRoutes(app, ctx);
   await cuRoutes(app, ctx);
+  await researchRoutes(app, ctx);
   await verifyRoutes(app, ctx);
   await intelRoutes(app, ctx);
   await backupRoutes(app, ctx);

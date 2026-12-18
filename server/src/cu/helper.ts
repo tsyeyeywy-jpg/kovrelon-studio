@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { CuAction, CuActResult, CuHelper, CuSnapshot, CuWindow } from './types.js';
+import type { CuAction, CuActResult, CuApp, CuHelper, CuScreen, CuSnapshot, CuWindow, SnapshotOptions } from './types.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** server/assets/cu/NexusCu.cs (same relative place in dist/ and src/). */
@@ -28,7 +28,7 @@ export class WindowsHelper implements CuHelper {
     const src = HELPER_SOURCE.replace(/'/g, "''");
     const ps = [
       "$ErrorActionPreference='Stop'",
-      "$refs = 'UIAutomationClient','UIAutomationTypes','System.Drawing','System.Web.Extensions','WindowsBase' | ForEach-Object { [System.Reflection.Assembly]::LoadWithPartialName($_).Location }",
+      "$refs = 'UIAutomationClient','UIAutomationTypes','System.Drawing','System.Web.Extensions','WindowsBase','System.Windows.Forms' | ForEach-Object { [System.Reflection.Assembly]::LoadWithPartialName($_).Location }",
       `Add-Type -Path '${src}' -ReferencedAssemblies $refs`,
       '[NexusCu.Host]::Run()',
     ].join('; ');
@@ -91,9 +91,27 @@ export class WindowsHelper implements CuHelper {
   windows() {
     return this.call<CuWindow[]>({ cmd: 'windows' });
   }
-  async snapshot(hwnd: string, opts: { maxSide: number; image: boolean }) {
-    const s = await this.call<Omit<CuSnapshot, 'at'>>({ cmd: 'snapshot', hwnd, maxSide: opts.maxSide, image: opts.image }, 30_000);
+  async snapshot(hwnd: string, opts: SnapshotOptions) {
+    const t0 = Date.now();
+    const s = await this.call<Omit<CuSnapshot, 'at'>>({ cmd: 'snapshot', hwnd, maxSide: opts.maxSide, image: opts.image, format: opts.format ?? 'png', quality: opts.quality ?? 70 }, 30_000);
+    // captureMs from the helper covers UI Automation + PrintWindow; round trip adds JSON over stdio.
+    return { ...s, captureMs: s.captureMs ?? Date.now() - t0, at: Date.now() };
+  }
+  apps() {
+    return this.call<CuApp[]>({ cmd: 'apps' }, 30_000);
+  }
+  launch(kind: CuApp['kind'] | 'url' | 'settings', target: string) {
+    return this.call<CuActResult & { pid?: number }>({ cmd: 'launch', kind, target }, 15_000);
+  }
+  screens() {
+    return this.call<CuScreen[]>({ cmd: 'screens' });
+  }
+  async screen(index: number, opts: SnapshotOptions) {
+    const s = await this.call<Omit<CuSnapshot, 'at'>>({ cmd: 'screen', index, maxSide: opts.maxSide, format: opts.format ?? 'png', quality: opts.quality ?? 70 }, 30_000);
     return { ...s, at: Date.now() };
+  }
+  async alive(hwnd: string) {
+    return this.call<boolean>({ cmd: 'alive', hwnd }, 5_000);
   }
   act(hwnd: string, action: CuAction) {
     return this.call<CuActResult>({ cmd: 'act', hwnd, action });

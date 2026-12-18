@@ -18,6 +18,6 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   toggleFullscreen: () => call('nexus:toggleFullscreen'),
   info: () => call('nexus:info'),
   openPath: (which) => call('nexus:openPath', String(which)),
-  cuArm: (on) => call('nexus:cuArm', !!on),
+  cuArm: (on, opts) => call('nexus:cuArm', !!on, { esc: !!opts?.esc }),
   runInstaller: (file) => call('nexus:runInstaller', String(file)),
 });

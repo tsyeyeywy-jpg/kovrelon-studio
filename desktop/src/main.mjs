@@ -394,20 +394,34 @@ handle('nexus:setPrefs', async (p) => {
 });
 handle('nexus:toggleFullscreen', async () => win?.setFullScreen(!win.isFullScreen()));
 handle('nexus:info', async () => ({ dataDir: serverMode === 'attached' ? '(папка уже запущенного сервера Nexus)' : dataDir, logsDir, serverMode, port, packaged: app.isPackaged, version: VERSION }));
-// Computer Use emergency stop: a global shortcut that exists only while a session runs.
+// Computer Use emergency stop: global shortcuts that exist only while the AI may act on the computer.
+// Ctrl+Shift+F12 is armed while Computer Use is switched on; Esc (0.9) only while an answer is
+// actually controlling a window, so Esc keeps working normally in every other program otherwise.
 const CU_STOP_KEY = 'CommandOrControl+Shift+F12';
-handle('nexus:cuArm', async (on) => {
-  if (on && !globalShortcut.isRegistered(CU_STOP_KEY)) {
-    const ok = globalShortcut.register(CU_STOP_KEY, async () => {
-      try {
-        await fetch(`${origin()}/api/cu/stop`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
-        if (Notification.isSupported()) new Notification({ title: 'Computer Use остановлен', body: 'Сессия прервана сочетанием Ctrl+Shift+F12' }).show();
-      } catch (e) {
-        log(`cu stop failed: ${e.message}`);
-      }
-    });
-    if (!ok) log(`could not register ${CU_STOP_KEY} (used by another program)`);
-  } else if (!on && globalShortcut.isRegistered(CU_STOP_KEY)) globalShortcut.unregister(CU_STOP_KEY);
+const CU_ESC_KEY = 'Escape';
+async function cuEmergencyStop(how) {
+  try {
+    await fetch(`${origin()}/api/cu/stop`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
+    if (Notification.isSupported()) new Notification({ title: 'Computer Use остановлен', body: `Управление прервано клавишей ${how}` }).show();
+  } catch (e) {
+    log(`cu stop failed: ${e.message}`);
+  }
+  if (globalShortcut.isRegistered(CU_ESC_KEY)) globalShortcut.unregister(CU_ESC_KEY);
+}
+function setShortcut(key, on, how) {
+  if (on && !globalShortcut.isRegistered(key)) {
+    const ok = globalShortcut.register(key, () => void cuEmergencyStop(how));
+    if (!ok) log(`could not register ${key} (used by another program)`);
+    return ok;
+  }
+  if (!on && globalShortcut.isRegistered(key)) globalShortcut.unregister(key);
+  return true;
+}
+handle('nexus:cuArm', async (on, opts) => {
+  setShortcut(CU_STOP_KEY, !!on, 'Ctrl+Shift+F12');
+  // Esc is armed only while the AI is acting (opts.esc) — never while Computer Use is just enabled.
+  setShortcut(CU_ESC_KEY, !!on && !!opts?.esc, 'Esc');
+  return { esc: globalShortcut.isRegistered(CU_ESC_KEY), stop: globalShortcut.isRegistered(CU_STOP_KEY) };
 });
 // 0.8 updates: run an installer the server downloaded and verified (SHA-256) into data/updates.
 // Only files inside that folder, only .exe, and only after the user confirms in a native dialog.

@@ -1,4 +1,4 @@
-import { COMPUTER_TOOLS, COMPUTER_TOOL_NAMES, type ChatComputer, type ComputerConfirm } from '../cu/chatComputer.js';
+import { COMPUTER_TOOLS, COMPUTER_TOOL_NAMES, computerTools, type ChatComputer, type ComputerConfirm, type ComputerOptions } from '../cu/chatComputer.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ChatMessage, ChatRequest, ToolCall } from '../ollama/types.js';
@@ -135,7 +135,7 @@ export async function runToolLoop(p: {
   ev: ToolLoopEvents;
   onFlush(r: Omit<ToolLoopResult, 'metrics' | 'limitHit'>): void;
   /** Computer Use tools for this answer (only when the user enabled Computer Use in Settings). */
-  computer?: { cc: ChatComputer; conversationId: string; vision: boolean; confirm: ComputerConfirm };
+  computer?: { cc: ChatComputer; conversationId: string; vision: boolean; confirm: ComputerConfirm; opts?: ComputerOptions };
   /** false: the model has no native tool calling; tools are not sent and calls are read from text. */
   native?: boolean;
 }): Promise<ToolLoopResult> {
@@ -144,8 +144,9 @@ export async function runToolLoop(p: {
   const messages: ChatMessage[] = [...p.request.messages];
   const metrics: Record<string, number> = { tool_calls: 0, tool_rounds: 0 };
   const outputBudget = Math.max(2000, Math.min(40_000, Math.floor(p.numCtx * 3 * 0.3)));
-  const defs = [...definitions(p.tools), ...(p.computer ? COMPUTER_TOOLS : [])];
-  const offered = p.computer ? [...p.tools, ...COMPUTER_TOOL_NAMES] : p.tools;
+  const cuDefs = p.computer ? computerTools(p.computer.confirm) : [];
+  const defs = [...definitions(p.tools), ...cuDefs];
+  const offered = p.computer ? [...p.tools, ...cuDefs.map((t) => t.function.name)] : p.tools;
   let callSeq = 0;
   const contentOf = () => steps.filter((s): s is Extract<MessageStep, { kind: 'text' }> => s.kind === 'text').map((s) => s.content).filter((c) => c.trim()).join('\n\n');
   const flush = () => p.onFlush({ steps, artifacts: [...artifacts.values()], content: contentOf() });
@@ -340,6 +341,7 @@ async function runComputerCall(
       conversationId: c.conversationId,
       vision: c.vision,
       confirm: c.confirm,
+      opts: c.opts,
       signal: x.signal,
       approve: async (text, risk, reason) => {
         step.status = 'awaiting_approval';

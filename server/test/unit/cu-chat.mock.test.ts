@@ -169,7 +169,7 @@ describe('[mock] Computer Use in the chat', () => {
     ]);
     expect(tools[0].output).toMatch(/Подключение к компьютеру работает/);
     expect(tools[3].output).toMatch(/парол/i);
-    expect(approvals[0]).toMatch(/Разрешить ИИ видеть и управлять окном «Блокнот»/);
+    expect(approvals[0]).toMatch(/Разрешить ИИ видеть и управлять приложением notepad\.exe \(окно «Блокнот»\)/);
     expect(approvals.some((a) => /Удалить/.test(a))).toBe(true);
     expect(helper.acts).toEqual([{ type: 'type', element: 0, text: 'Привет', replace: false }]);
     // The vision model got the screenshot as an image after the tool result.
@@ -215,6 +215,6 @@ describe('[mock] Computer Use in the chat', () => {
     expect(done.status).toBe('stopped');
     expect(helper.acts.length).toBe(acts);
     await api('POST', '/api/cu/revoke', {});
-    expect((await api('GET', '/api/cu/status')).json.chat.chats).toEqual([]);
+    expect((await api('GET', '/api/cu/status')).json.chat.chats.every((c: any) => c.windows.length === 0 && !c.running)).toBe(true);
   });
 });
