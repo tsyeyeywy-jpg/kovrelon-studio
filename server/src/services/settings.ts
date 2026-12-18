@@ -78,13 +78,38 @@ export const SettingsSchema = z.object({
   uiScale: z.number().min(0.75).max(2).default(1),
   /** Computer Use in chat: off until the user turns it on. confirm 'assist' asks for every action. */
   /**
+   * Repetition guard for every generation (0.9.1): stops a model that loops (the same lines or the
+   * same long passage over and over, or reasoning far beyond the limit) instead of letting it run.
+   */
+  loopGuard: z
+    .object({
+      enabled: z.boolean().default(true),
+      /** Identical non-trivial line this many times within the recent output. */
+      maxLineRepeats: z.number().int().min(3).max(50).default(6),
+      /** A passage of 200+ characters repeated this many times. */
+      maxBlockRepeats: z.number().int().min(2).max(20).default(3),
+      /** Reasoning (thinking) longer than this many characters is cut off. 0 = no limit. */
+      maxThinkingChars: z.number().int().min(0).max(2_000_000).default(60_000),
+    })
+    .default({ enabled: true, maxLineRepeats: 6, maxBlockRepeats: 3, maxThinkingChars: 60_000 }),
+  /**
    * Web research (0.9, Phases 132–143). Off until network.web is on. API keys are NOT here: they are
    * kept encrypted in data/secrets (DPAPI on Windows) and never returned to the UI.
    */
   research: z
     .object({
-      provider: z.enum(['google', 'serpapi', 'brave', 'searxng', 'duckduckgo']).default('google'),
+      provider: z.enum(['google', 'google_cse', 'serpapi', 'brave', 'searxng', 'duckduckgo']).default('google'),
       googleCx: z.string().max(200).default(''),
+      /** Gemini model that runs the official google_search tool (provider "google"). */
+      geminiModel: z.string().max(80).default('gemini-3.6-flash'),
+      /**
+       * When the user explicitly asked for search (Search / Deep Research / Documentation) and no page
+       * could be read: "stop" answers with the real failure and does not call the model; "answer" lets
+       * the model answer from its own knowledge with a visible warning.
+       */
+      onFailure: z.enum(['stop', 'answer']).default('stop'),
+      /** Offer web_search / web_open tools to models with native tool calling. */
+      modelTools: z.boolean().default(true),
       searxngUrl: z.string().max(500).default(''),
       /** Level for Google Search / Technical Documentation; Deep Research uses `deepLevel`, Automatic uses `quick`. */
       level: z.enum(['quick', 'standard', 'deep', 'maximum']).default('standard'),
@@ -94,7 +119,7 @@ export const SettingsSchema = z.object({
       /** Keep a local history of search queries (deletable). */
       history: z.boolean().default(true),
     })
-    .default({ provider: 'google', googleCx: '', searxngUrl: '', level: 'standard', deepLevel: 'deep', modelQueries: true, history: true }),
+    .default({ provider: 'google', googleCx: '', geminiModel: 'gemini-3.6-flash', onFailure: 'stop', modelTools: true, searxngUrl: '', level: 'standard', deepLevel: 'deep', modelQueries: true, history: true }),
   /**
    * Computer Use (0.9). `enabled: false` is the "Disabled" mode of the composer menu; `confirm` is
    * observe (read-only), assist (every action confirmed) or task (only significant side effects confirmed).

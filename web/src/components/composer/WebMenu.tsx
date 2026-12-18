@@ -12,7 +12,7 @@ const MODES: { id: WebMode; icon: typeof Globe; title: string; text: string }[] 
   { id: 'deep', icon: Telescope, title: 'Глубокое исследование', text: 'Подзадачи, несколько раундов поиска, сверка противоречий, отчёт с цитатами.' },
   { id: 'docs', icon: BookOpenCheck, title: 'Техническая документация', text: 'Официальные источники: Microsoft Learn, NVIDIA, Khronos, MDN, Ollama и др. Проверка имён API.' },
 ];
-const PROVIDER_NAME: Record<string, string> = { google: 'Google', serpapi: 'Google (SerpApi)', brave: 'Brave', searxng: 'SearXNG', duckduckgo: 'DuckDuckGo' };
+const PROVIDER_NAME: Record<string, string> = { google: 'Google', google_cse: 'Google CSE', serpapi: 'Google (SerpApi)', brave: 'Brave', searxng: 'SearXNG', duckduckgo: 'DuckDuckGo' };
 
 /** Phase 137: the globe in the composer. Shows the provider that will really be used. */
 export function WebMenu({ draft }: { draft: string }) {
@@ -46,7 +46,7 @@ export function WebMenu({ draft }: { draft: string }) {
             <button className="btn btn-ghost h-7 text-xs" disabled={!draft.trim()} title="Откроет google.com в вашем браузере. Nexus эту страницу не читает." onClick={async () => { const { url } = await api.researchGoogleUrl(draft.trim()); desktop() ? void desktop()!.openExternal(url) : window.open(url, '_blank', 'noopener'); close(); }}><ExternalLink size={12} /> Google в браузере</button>
             <button className="btn btn-ghost h-7 text-xs" onClick={() => { location.hash = '#settings-web'; setView('settings'); close(); }}><Settings2 size={12} /> Настройки провайдера</button>
           </div>
-          {mode !== 'off' && provider === 'google' && <div className="px-2.5 pb-1 pt-1.5 text-[11px] text-faint">Google Custom Search API закрыт для новых клиентов и работает до 1 января 2027 г. Для новых ключей выберите SerpApi или Brave.</div>}
+          {mode !== 'off' && provider === 'google_cse' && <div className="px-2.5 pb-1 pt-1.5 text-[11px] text-faint">Google Custom Search API закрыт для новых клиентов и работает до 1 января 2027 г. Для новых ключей выберите «Google Search через Gemini API».</div>}
           {void toast}
         </div>
       )}

@@ -3,7 +3,7 @@
  * themselves. No scraping of google.com, no unofficial endpoints, no silent fallback: if the chosen
  * provider is not configured or fails, the research reports that instead of switching providers.
  */
-export type SearchProviderId = 'google' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
+export type SearchProviderId = 'google' | 'google_cse' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
 export interface SearchHit {
   title: string;
   url: string;
@@ -27,7 +27,13 @@ export interface ProviderInfo {
 /** Facts checked on 2026-12-18 (see docs/WEB_SEARCH.md for sources). Shown in Settings next to each provider. */
 export const PROVIDER_INFO: Record<SearchProviderId, ProviderInfo> = {
   google: {
-    id: 'google', name: 'Google Programmable Search (Custom Search JSON API)', engine: 'Google', needs: ['key', 'cx'],
+    id: 'google', name: 'Google Search через Gemini API (Grounding with Google Search)', engine: 'Google', needs: ['key'],
+    pricing: 'Нужен ключ Gemini API (aistudio.google.com). Есть бесплатная квота; сверх неё запросы с поиском оплачиваются — актуальные цены на странице Gemini API pricing.',
+    limits: 'Официальный инструмент google_search: Google возвращает запросы и список веб-источников, Nexus сам открывает и читает эти страницы. Текст ответа Gemini не используется. Запрос уходит в Google.',
+    docs: 'https://ai.google.dev/gemini-api/docs/google-search',
+  },
+  google_cse: {
+    id: 'google_cse', name: 'Google Programmable Search (Custom Search JSON API, старый)', engine: 'Google', needs: ['key', 'cx'],
     pricing: 'Для существующих клиентов: 100 запросов в день бесплатно, затем $5 за 1000 (по данным страницы API).',
     limits: 'До 10 результатов на запрос. Новые поисковые системы ищут максимум по 50 доменам.',
     docs: 'https://developers.google.com/custom-search/v1/overview',
@@ -63,6 +69,13 @@ export interface ProviderConfig {
   key?: string | null;
   cx?: string | null;
   url?: string | null;
+  /** Gemini model used only to run google_search (e.g. gemini-3.6-flash). */
+  model?: string | null;
+}
+/** Extra facts a provider returns: real queries Google ran and the Search Suggestions widget (Gemini ToS). */
+export interface ProviderMeta {
+  queries?: string[];
+  entryPointHtml?: string;
 }
 
 const UA = 'NexusAIStudio/0.9 (+local desktop app; research)';
@@ -84,7 +97,7 @@ async function getJson(f: typeof fetch, url: string, signal: AbortSignal, header
  * Query one provider. `bases` lets tests point providers at a local server; in the app they are the
  * documented public endpoints.
  */
-export async function searchProvider(id: SearchProviderId, query: string, cfg: ProviderConfig, signal: AbortSignal, o: { n?: number; fetchImpl?: typeof fetch; bases?: Partial<Record<SearchProviderId, string>> } = {}): Promise<SearchHit[]> {
+export async function searchProvider(id: SearchProviderId, query: string, cfg: ProviderConfig, signal: AbortSignal, o: { n?: number; fetchImpl?: typeof fetch; bases?: Partial<Record<SearchProviderId, string>>; onMeta?: (m: ProviderMeta) => void } = {}): Promise<SearchHit[]> {
   const f = o.fetchImpl ?? fetch;
   const n = Math.min(10, o.n ?? 8);
   const q = encodeURIComponent(query.slice(0, 400));
@@ -95,9 +108,44 @@ export async function searchProvider(id: SearchProviderId, query: string, cfg: P
     return v;
   };
   if (id === 'google') {
+    // Official Gemini API tool "google_search". Only groundingMetadata (queries, web sources) is used.
+    const key = need('key', 'ключ Gemini API');
+    const model = (cfg.model?.trim() || 'gemini-3.6-flash').replace(/[^\w.-]/g, '');
+    const r = await f(`${b.google ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key, 'user-agent': UA },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: `Search Google for: ${query.slice(0, 400)}\nReply with one short line; the sources are what matters.` }] }], tools: [{ google_search: {} }] }),
+      signal: AbortSignal.any([AbortSignal.timeout(30_000), signal]),
+    });
+    const text = await r.text();
+    let j: any;
+    try {
+      j = JSON.parse(text);
+    } catch {
+      throw new Error(`Gemini API ответил не JSON (HTTP ${r.status})`);
+    }
+    if (!r.ok || j.error) {
+      const msg = j.error?.message ?? `HTTP ${r.status}`;
+      if (r.status === 429) throw new Error(`Google (Gemini API): исчерпана квота или слишком частые запросы — ${msg}`);
+      if (r.status === 400 && /api key/i.test(msg)) throw new Error('Google (Gemini API): неверный ключ. Проверьте ключ в Настройках → Веб-поиск.');
+      if (r.status === 404) throw new Error(`Google (Gemini API): модель ${model} недоступна — укажите другую в Настройках → Веб-поиск (${msg})`);
+      throw new Error(`Google (Gemini API) отказал (HTTP ${r.status}): ${msg}`);
+    }
+    const gm = j.candidates?.[0]?.groundingMetadata;
+    if (!gm) throw new Error('Google (Gemini API) не выполнил поиск: в ответе нет groundingMetadata. Попробуйте переформулировать запрос или другую модель Gemini.');
+    o.onMeta?.({ queries: gm.webSearchQueries ?? [], entryPointHtml: gm.searchEntryPoint?.renderedContent });
+    const chunks: { web?: { uri?: string; title?: string } }[] = gm.groundingChunks ?? [];
+    const snippet = new Map<number, string>();
+    for (const s2 of gm.groundingSupports ?? []) for (const i of s2.groundingChunkIndices ?? []) if (!snippet.has(i) && s2.segment?.text) snippet.set(i, String(s2.segment.text).slice(0, 300));
+    return chunks
+      .map((c, i) => ({ title: c.web?.title ?? '', url: c.web?.uri ?? '', snippet: snippet.get(i) ?? '', rank: i + 1 }))
+      .filter((h) => /^https?:\/\//.test(h.url))
+      .slice(0, n);
+  }
+  if (id === 'google_cse') {
     const key = need('key', 'API-ключ');
     const cx = need('cx', 'идентификатор поисковой системы (cx)');
-    const j = await getJson(f, `${b.google ?? 'https://www.googleapis.com'}/customsearch/v1?key=${encodeURIComponent(key)}&cx=${encodeURIComponent(cx)}&num=${n}&q=${q}`, signal);
+    const j = await getJson(f, `${b.google_cse ?? 'https://www.googleapis.com'}/customsearch/v1?key=${encodeURIComponent(key)}&cx=${encodeURIComponent(cx)}&num=${n}&q=${q}`, signal);
     if (j.error) throw new Error(`Google: ${j.error.message ?? 'ошибка API'}`);
     return (j.items ?? []).map((it: { title: string; link: string; snippet?: string; pagemap?: { metatags?: Record<string, string>[] } }, i: number) => ({
       title: it.title, url: it.link, snippet: it.snippet ?? '', rank: i + 1,

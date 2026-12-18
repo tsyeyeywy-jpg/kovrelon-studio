@@ -65,8 +65,24 @@ async function robotsAllow(f, url, signal) {
     }
     return !c.rules.some((p) => p !== '/' ? url.pathname.startsWith(p) : true);
 }
+/**
+ * Google grounding returns redirect links (vertexaisearch.cloud.google.com/grounding-api-redirect/…).
+ * Resolve them to the publisher's own URL first, so robots.txt, quality and the citation use the real site.
+ */
+export async function resolveRedirect(url, f, signal) {
+    let u = url;
+    for (let i = 0; i < 4 && /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//.test(u); i++) {
+        const r = await f(u, { method: 'GET', redirect: 'manual', headers: { 'user-agent': UA }, signal: AbortSignal.any([AbortSignal.timeout(10_000), signal]) });
+        const loc = r.headers.get('location');
+        if (!loc)
+            throw new Error(`Ссылка Google не раскрылась (HTTP ${r.status})`);
+        u = new URL(loc, u).toString();
+    }
+    return u;
+}
 export async function readPage(url, deps, signal) {
     const f = deps.fetchImpl ?? fetch;
+    url = await resolveRedirect(url, f, signal);
     const u = new URL(url);
     if (u.protocol !== 'https:' && u.protocol !== 'http:')
         throw new Error('Только http(s)');
@@ -164,6 +180,16 @@ export async function research(question, mode, level, deps, signal, progress = (
     else if (mode === 'docs')
         notes.push('Технической области вопроса нет в списке официальной документации: ищу без ограничения сайтами.');
     const seen = new Map();
+    const providerQueries = [];
+    let entryPointHtml;
+    let failed;
+    const onMeta = (m) => {
+        for (const q of m.queries ?? [])
+            if (!providerQueries.includes(q))
+                providerQueries.push(q);
+        if (m.entryPointHtml && !entryPointHtml)
+            entryPointHtml = m.entryPointHtml;
+    };
     const sources = [];
     const allQueries = [];
     const runSearch = async (qs) => {
@@ -177,7 +203,7 @@ export async function research(question, mode, level, deps, signal, progress = (
             allQueries.push(q);
             requests++;
             try {
-                const hits = await searchProvider(deps.provider, q, deps.config, limit, { n: L.results, fetchImpl: deps.fetchImpl, bases: deps.bases });
+                const hits = await searchProvider(deps.provider, q, deps.config, limit, { n: L.results, fetchImpl: deps.fetchImpl, bases: deps.bases, onMeta });
                 for (const h of hits) {
                     const k = normalizeUrl(h.url);
                     if (!seen.has(k))
@@ -191,8 +217,10 @@ export async function research(question, mode, level, deps, signal, progress = (
                     throw e;
                 notes.push(`Поиск «${q}» не удался: ${e.message}`);
                 // A configuration error repeats for every query: stop instead of failing N times.
-                if (/не задан|отказал в доступе|HTTP 4\d\d/.test(e.message))
+                if (/не задан|отказал|неверный ключ|квота|недоступна|HTTP 4\d\d/.test(e.message)) {
+                    failed = e.message;
                     break;
+                }
             }
         }
     };
@@ -288,11 +316,13 @@ export async function research(question, mode, level, deps, signal, progress = (
     // 7. Compare: keep read sources (best first), number them, count independent domains.
     progress({ stage: 'compare', label: 'Сравниваю источники' });
     const read = sources.filter((s) => s.fetched && s.passages.length).sort((a, b) => b.quality.tier - a.quality.tier);
-    const failed = sources.filter((s) => !s.fetched);
-    const final = [...read, ...failed].map((s, i) => ({ ...s, n: i + 1 }));
+    const notRead = sources.filter((s) => !s.fetched);
+    const final = [...read, ...notRead].map((s, i) => ({ ...s, n: i + 1 }));
     const domains = new Set(read.map((s) => domainOf(s.url))).size;
     if (!seen.size && !notes.length)
         notes.push('Провайдер не вернул результатов.');
+    if (!seen.size && !failed)
+        failed = notes.find((n) => /не удался/.test(n)) ?? 'Поиск не дал ни одного результата.';
     if (seen.size && !read.length)
         notes.push('Ни одну страницу прочитать не удалось: ответ без проверенных источников.');
     else if (read.length && domains < 2)
@@ -301,8 +331,8 @@ export async function research(question, mode, level, deps, signal, progress = (
         notes.push('Часть источников старше трёх лет и может быть устаревшей.');
     if (read.length && !read.some((s) => s.quality.tier >= 4))
         notes.push('Среди прочитанных нет официальной документации, государственных или научных источников.');
-    const text = final.length ? evidenceBlock(q0, final.filter((s) => s.fetched), failed.length, info.engine, domains) : '';
-    return { provider: deps.provider, engine: info.engine, mode, level, queries: allQueries, sources: final, notes, requests, ms: Date.now() - t0, domains, text };
+    const text = final.length ? evidenceBlock(q0, final.filter((s) => s.fetched), notRead.length, info.engine, domains) : '';
+    return { provider: deps.provider, engine: info.engine, mode, level, queries: allQueries, sources: final, notes, requests, ms: Date.now() - t0, domains, text, providerQueries, entryPointHtml, failed: read.length ? undefined : failed ?? 'Ни одну найденную страницу прочитать не удалось.' };
 }
 function evidenceBlock(question, read, failed, engine, domains) {
     const body = read

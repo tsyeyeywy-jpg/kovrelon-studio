@@ -86,6 +86,7 @@ export async function apiRoutes(app, ctx) {
                 uiScale: SettingsSchema.shape.uiScale.optional(),
                 computerUse: SettingsSchema.shape.computerUse.optional(),
                 research: SettingsSchema.shape.research.optional(),
+                loopGuard: SettingsSchema.shape.loopGuard.optional(),
                 knowledge: SettingsSchema.shape.knowledge.optional(),
                 voice: SettingsSchema.shape.voice.optional(),
                 perfProfile: SettingsSchema.shape.perfProfile.optional(),

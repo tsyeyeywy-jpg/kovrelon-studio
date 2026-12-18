@@ -89,7 +89,7 @@ beforeAll(async () => {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(
         JSON.stringify([
-          { tag_name: 'v0.9.0', name: '0.9.0', prerelease: false, draft: false, published_at: '2026-12-01T00:00:00Z', body: 'Новое', html_url: 'https://github.com/o/r/releases/v0.9.0', assets: [{ id: 1, name: 'NexusAIStudio-Setup-0.9.0.exe', size: ASSET.length, digest: `sha256:${ASSET_SHA}` }, { id: 2, name: 'bad.exe', size: 3, digest: `sha256:${'0'.repeat(64)}` }, { id: 3, name: 'nosum.exe', size: 3, digest: null }] },
+          { tag_name: 'v0.9.5', name: '0.9.0', prerelease: false, draft: false, published_at: '2026-12-01T00:00:00Z', body: 'Новое', html_url: 'https://github.com/o/r/releases/v0.9.5', assets: [{ id: 1, name: 'NexusAIStudio-Setup-0.9.5.exe', size: ASSET.length, digest: `sha256:${ASSET_SHA}` }, { id: 2, name: 'bad.exe', size: 3, digest: `sha256:${'0'.repeat(64)}` }, { id: 3, name: 'nosum.exe', size: 3, digest: null }] },
           { tag_name: 'v0.10.0-beta', name: '0.10.0-beta', prerelease: true, draft: false, published_at: '2026-12-10T00:00:00Z', body: 'beta', html_url: '', assets: [] },
           { tag_name: 'v1.0.0', name: 'draft', prerelease: false, draft: true, assets: [] },
         ]),
@@ -344,20 +344,20 @@ describe('[mock] 110 updates', () => {
     expect((await api('GET', '/api/updates/check')).status).toBe(403);
     await api('PATCH', '/api/settings', { network: { github: true, modelLibrary: true, web: false, webProvider: 'duckduckgo', updates: true }, updateRepo: 'o/r', updateChannel: 'stable' });
     let c = (await api('GET', '/api/updates/check')).json;
-    expect(c).toMatchObject({ newer: true, latest: { tag: 'v0.9.0' } });
+    expect(c).toMatchObject({ newer: true, latest: { tag: 'v0.9.5' } });
     const pr = await api('PATCH', '/api/settings', { updateChannel: 'beta' });
     expect(pr.status, JSON.stringify(pr.json)).toBe(200);
     c = (await api('GET', '/api/updates/check')).json;
     expect(c.latest, JSON.stringify(c)).toBeTruthy();
     expect(c.latest.tag).toBe('v0.10.0-beta');
-    expect((await api('POST', '/api/updates/download', { tag: 'v0.9.0', asset: 'NexusAIStudio-Setup-0.9.0.exe' })).status).toBe(400);
-    const d = (await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.0', asset: 'NexusAIStudio-Setup-0.9.0.exe' })).json;
+    expect((await api('POST', '/api/updates/download', { tag: 'v0.9.5', asset: 'NexusAIStudio-Setup-0.9.5.exe' })).status).toBe(400);
+    const d = (await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.5', asset: 'NexusAIStudio-Setup-0.9.5.exe' })).json;
     expect(d).toMatchObject({ verified: true, sha256: ASSET_SHA });
     expect(fs.readFileSync(d.path)).toEqual(ASSET);
     expect(d.backup).toMatch(/\.db$/);
-    const bad = await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.0', asset: 'bad.exe' });
+    const bad = await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.5', asset: 'bad.exe' });
     expect(bad.status).toBe(422);
     expect(fs.existsSync(path.join(path.dirname(d.path), 'bad.exe'))).toBe(false);
-    expect((await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.0', asset: 'nosum.exe' })).status).toBe(422);
+    expect((await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.5', asset: 'nosum.exe' })).status).toBe(422);
   });
 });

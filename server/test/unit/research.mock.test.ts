@@ -94,7 +94,7 @@ describe('[mock] research pipeline', () => {
     calls.length = 0;
     const r = await research('Ollama latest version', 'google', 'quick', { provider: 'google', config: {}, fetchImpl: fakeFetch }, new AbortController().signal);
     expect(r.sources).toHaveLength(0);
-    expect(r.notes.join(' ')).toMatch(/не задан API-ключ/);
+    expect(r.notes.join(' ')).toMatch(/не задан ключ Gemini API/);
     expect(calls).toHaveLength(0);
     await expect(searchProvider('brave', 'x', { key: 'wrong' }, new AbortController().signal, { fetchImpl: fakeFetch })).rejects.toThrow(/401/);
   });

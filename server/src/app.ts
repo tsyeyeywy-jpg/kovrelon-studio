@@ -57,7 +57,7 @@ import { KnowledgeBase } from './services/knowledge.js';
 import { WebSearch, type WebProvider } from './services/web.js';
 import { intelligenceRoutes } from './routes/intelligence.js';
 
-export const VERSION = '0.9.0-beta';
+export const VERSION = '0.9.1-beta';
 
 export interface AppContext {
   cfg: AppConfig;
@@ -155,24 +155,30 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
     // 0.9: verified research (Phases 132–143) replaces the 0.8 single-provider lookup.
     let researchInfo: WorkflowStep['research'];
     const plan = research.plan(conv, query);
-    if (plan && 'skip' in plan) notes.push(plan.skip);
-    else if (plan) {
+    const provider = st.research.provider;
+    if (plan && 'skip' in plan) {
+      notes.push(plan.skip);
+      // An explicitly requested search that could not run is reported in the answer itself (0.9.1).
+      if (plan.mandatory) researchInfo = { provider, engine: provider, mode: conv.options.webMode ?? 'google', level: '-', queries: [], requests: 0, ms: 0, domains: 0, notes: [plan.skip], mandatory: true, failed: plan.skip, providerQueries: [] };
+    } else if (plan) {
       try {
         const r = await research.run(query, plan.mode, plan.level, signal, hooks?.progress ?? (() => {}), hooks?.llm, conv.id);
         const text = r.text.length > budget ? `${r.text.slice(0, budget)}\n… [фрагменты обрезаны под контекст модели]\n</research_sources>` : r.text;
-        if (text) parts.push(text);
+        if (text && !r.failed) parts.push(text);
         for (const x of r.sources) sources.push({ kind: 'web', n: x.n, title: x.title, url: x.url, site: x.site, published: x.published, modified: x.modified, author: x.author, quality: x.quality, outdated: x.outdated, passages: x.passages, snippet: (x.passages[0] ?? x.snippet).slice(0, 400), fetched: x.fetched, error: x.error });
-        researchInfo = { provider: r.provider, engine: r.engine, mode: r.mode, level: r.level, queries: r.queries, requests: r.requests, ms: r.ms, domains: r.domains, notes: r.notes };
-        notes.push(`Поиск (${r.engine}): запросов ${r.queries.length}, прочитано страниц ${r.sources.filter((x) => x.fetched).length} с ${r.domains} сайтов, ${(r.ms / 1000).toFixed(1)} с.`);
-        hooks?.progress({ stage: 'answer', label: 'Готовлю ответ' });
+        researchInfo = { provider: r.provider, engine: r.engine, mode: r.mode, level: r.level, queries: r.queries, requests: r.requests, ms: r.ms, domains: r.domains, notes: r.notes, mandatory: plan.mandatory, failed: r.failed, providerQueries: r.providerQueries, entryPointHtml: r.entryPointHtml };
+        notes.push(r.failed ? `Поиск (${r.engine}) не дал источников: ${r.failed}` : `Поиск (${r.engine}): запросов ${r.queries.length}, прочитано страниц ${r.sources.filter((x) => x.fetched).length} с ${r.domains} сайтов, ${(r.ms / 1000).toFixed(1)} с.`);
+        hooks?.progress({ stage: 'answer', label: r.failed ? 'Поиск не удался' : 'Готовлю ответ' });
       } catch (e) {
         if (signal.aborted) throw e;
-        notes.push(`Веб-поиск не удался: ${(e as Error).message}`);
+        const msg = `Веб-поиск не удался: ${(e as Error).message}`;
+        notes.push(msg);
+        researchInfo = { provider, engine: provider, mode: plan.mode, level: plan.level, queries: [], requests: 0, ms: 0, domains: 0, notes: [msg], mandatory: plan.mandatory, failed: msg, providerQueries: [] };
       }
     }
     return { text: parts.join('\n\n'), notes, sources, research: researchInfo };
   };
-  const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer, summaries, extraContext });
+  const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer, research, summaries, extraContext });
   const agent = new AgentManager({ db, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
   const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
   const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });

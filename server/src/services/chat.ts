@@ -20,7 +20,11 @@ import { newId } from '../lib/ids.js';
 import { chunkPages, selectContext, type Chunk } from '../docs/retrieve.js';
 import type { MemoryRepo } from './memory.js';
 import type { ProjectIndexer } from '../projects/indexer.js';
-import { verifyCitations, type ResearchProgress } from '../research/research.js';
+import { verifyCitations, type ResearchProgress, type ResearchSource } from '../research/research.js';
+import type { ResearchService } from '../research/service.js';
+import { LoopGuard, simulatedSearch } from './loopGuard.js';
+import { loadSdk, methodAnywhere } from '../verify/sdk.js';
+import type { WebToolHook } from './chatTools.js';
 import { COMPUTER_OBSERVE_PROMPT, COMPUTER_PROMPT, computerOptions, computerTextPrompt, type ChatComputer, type ComputerOptions } from '../cu/chatComputer.js';
 import type { Conversation as ConvT } from './conversations.js';
 import type { ExtractedDoc } from '../docs/extract.js';
@@ -60,7 +64,7 @@ export class ChatService {
     private streams: StreamRegistry,
     private uploadsDir: string,
     private getKeepAlive: () => string | number,
-    private tools?: { workspaces: ChatWorkspaces; approvals: ApprovalHub; history: FileHistory; settings: () => Settings; projectSkills?: (projectId: string) => unknown; memory?: MemoryRepo; indexer?: ProjectIndexer; computer?: ChatComputer; summaries?: SummaryRepo; extraContext?: (conv: ConvT, query: string, budgetChars: number, signal: AbortSignal, hooks?: { progress(p: ResearchProgress): void; llm(prompt: string, signal: AbortSignal): Promise<string> }) => Promise<{ text: string; notes: string[]; sources?: NonNullable<WorkflowStep['sources']>; research?: WorkflowStep['research'] }> },
+    private tools?: { workspaces: ChatWorkspaces; approvals: ApprovalHub; history: FileHistory; settings: () => Settings; projectSkills?: (projectId: string) => unknown; memory?: MemoryRepo; indexer?: ProjectIndexer; computer?: ChatComputer; research?: ResearchService; summaries?: SummaryRepo; extraContext?: (conv: ConvT, query: string, budgetChars: number, signal: AbortSignal, hooks?: { progress(p: ResearchProgress): void; llm(prompt: string, signal: AbortSignal): Promise<string> }) => Promise<{ text: string; notes: string[]; sources?: NonNullable<WorkflowStep['sources']>; research?: WorkflowStep['research'] }> },
   ) {}
 
   /** Tools for this conversation, or why there are none. */
@@ -281,8 +285,32 @@ export class ChatService {
       toolNotes.push(...x.notes);
       if (opts.signal.aborted) return ev.error({ kind: 'aborted', message: 'stopped' });
     }
+    // 0.9.1: research is controlled by the application. If the user explicitly asked for a search
+    // and nothing could be read, the model is NOT asked to answer (it would "simulate" the search).
+    const stSearch = this.tools?.settings().research;
+    if (researchInfo?.mandatory && researchInfo.failed) {
+      if ((stSearch?.onFailure ?? 'stop') === 'stop') {
+        researchInfo.blocked = true;
+        const text = [
+          `**Поиск не выполнен — ответ не сгенерирован, чтобы модель не выдумывала результаты.**`,
+          ``,
+          `Причина: ${researchInfo.failed}`,
+          researchInfo.queries.length ? `\nЗапросы, которые Nexus отправил провайдеру (${researchInfo.engine}): ${researchInfo.queries.map((q) => `«${q}»`).join(', ')}.` : '',
+          ``,
+          `Что сделать: Настройки → Веб-поиск — проверьте провайдера и ключ (для Google нужен ключ Gemini API) и нажмите «Проверить настоящим запросом». Либо выберите в меню «глобус» «Веб-поиск выключен», чтобы модель ответила из своих знаний, или включите там же режим «отвечать без источников при сбое».`,
+        ].filter((l) => l !== '').join('\n');
+        const msg0 = this.repo.addMessage(conversationId, { role: 'assistant', content: text, model: conv.model, status: 'complete' });
+        const msg = this.repo.updateMessage(msg0.id, { content: text, status: 'complete', workflow: [{ phase: 'sources', content: '', sources, research: researchInfo }] })!;
+        ev.start({ streamId: newId(), message: msg, adjustments: toolNotes });
+        ev.done({ message: msg });
+        return;
+      }
+      extra = `${extra}\n\nВНИМАНИЕ: пользователь просил веб-поиск, но он не удался (${researchInfo.failed}). Источников нет. Не изображай и не «симулируй» поиск. В первой строке ответа прямо скажи, что поиск не удался и ответ дан без проверки источниками.`.trim();
+    }
     const cuMode = st?.computerUse.confirm ?? 'task';
-    const system = [base, cuOn ? (cuMode === 'observe' ? COMPUTER_OBSERVE_PROMPT : COMPUTER_PROMPT) : '', cuText ? computerTextPrompt(cuMode) : '', this.customSkillPrompt(conv.projectId ?? undefined), conv.systemPrompt?.trim(), mem.text, projCtx, extra].filter(Boolean).join('\n\n');
+    const webToolsOn = !!this.tools?.research && webOn && !!stSearch?.modelTools && !!st?.network.web && tp.active;
+    const webNote = researchInfo && !researchInfo.failed ? 'Веб-поиск для этого вопроса уже выполнил Nexus: источники ниже — настоящие прочитанные страницы. Никогда не «симулируй» и не изображай поиск.' : webToolsOn ? 'У тебя есть настоящие инструменты web_search и web_open (их выполняет Nexus). Нужны свежие или внешние сведения — вызови web_search. Никогда не «симулируй» поиск и не придумывай результаты, ссылки и источники.' : '';
+    const system = [base, webNote, cuOn ? (cuMode === 'observe' ? COMPUTER_OBSERVE_PROMPT : COMPUTER_PROMPT) : '', cuText ? computerTextPrompt(cuMode) : '', this.customSkillPrompt(conv.projectId ?? undefined), conv.systemPrompt?.trim(), mem.text, projCtx, extra].filter(Boolean).join('\n\n');
     // Model defaults (Models page) sit under the conversation's own options.
     const merged = { ...(this.models.getDefaults(conv.model) as typeof conv.options), ...conv.options };
     const { think: rawThink, keep_alive, preset: _p, reasoning, tools: _t, pipeline: wantPipeline, knowledge: _k, web: _w, webMode: _wm, researchLevel: _rl, ...options } = merged;
@@ -347,7 +375,10 @@ export class ChatService {
       // Phase 138: when the answer is final, check its [n] citations against the sources actually read.
       if (status !== 'streaming') {
         const src = workflow.find((w) => w.phase === 'sources' && w.research);
-        if (src?.research && src.sources) src.research.check = verifyCitations(content, src.sources.filter((x) => x.kind === 'web').map((x) => ({ n: x.n ?? 0, url: x.url ?? '', title: x.title, site: x.site ?? '', fetched: !!x.fetched, passages: x.passages ?? [], snippet: x.snippet, query: '', quality: (x.quality ?? { tier: 0, kind: 'unknown', label: '' }) as never })));
+        if (src?.research && src.sources) {
+          const web = src.sources.filter((x) => x.kind === 'web').map((x) => ({ n: x.n ?? 0, url: x.url ?? '', title: x.title, site: x.site ?? '', fetched: !!x.fetched, passages: x.passages ?? [], snippet: x.snippet, query: '', quality: (x.quality ?? { tier: 0, kind: 'unknown', label: '' }) as never })) as ResearchSource[];
+          src.research.check = { ...verifyCitations(content, web), ...extraChecks(content, thinking, web, this.tools?.settings().verifyIncludeDirs ?? []) };
+        }
       }
       return this.repo.updateMessage(assistant.id, {
         content,
@@ -367,9 +398,17 @@ export class ChatService {
       let thinkStart = 0;
       let thinkEnd = 0;
       let first = 0;
-      for await (const chunk of this.getClient().chat(request, signal)) {
+      const guard = this.tools ? new LoopGuard(this.tools.settings().loopGuard) : null;
+      const passAc = new AbortController();
+      let looped: string | null = null;
+      try {
+      for await (const chunk of this.getClient().chat(request, AbortSignal.any([signal, passAc.signal]))) {
         const c = chunk.message?.content ?? '';
         const t = chunk.message?.thinking ?? '';
+        if (guard && (c || t) && (looped = guard.push(c, t))) {
+          passAc.abort();
+          break;
+        }
         if (!first && (c || t)) first = Date.now();
         if (t) {
           thinking += t;
@@ -392,6 +431,16 @@ export class ChatService {
             if (typeof chunk[k] === 'number') metrics[k] = chunk[k]!;
           }
         }
+      }
+      } catch (e) {
+        if (!looped || signal.aborted) throw e;
+      }
+      if (looped) {
+        // Honest note, clearly not the model's words; the partial output stays visible above it.
+        metrics.loop_stopped = 1;
+        const note = `\n\n_Генерация остановлена Nexus: модель зациклилась (${looped}). Это не часть ответа модели. Попробуйте переформулировать вопрос, снизить уровень рассуждения или выбрать другую модель._`;
+        content += note;
+        ev.delta({ content: note });
       }
       // Wall-clock time the model spent emitting reasoning (first to last thinking chunk), measured here.
       if (thinkStart) metrics.thinking_ms = thinkEnd - thinkStart;
@@ -437,7 +486,28 @@ export class ChatService {
         // Phase 100: every file this answer changes lands in one checkpoint (undo per answer or per file).
         t.history.beginCheckpoint(conversationId, assistant.id, (lastUserMsg?.content || 'Изменения ИИ').replace(/\s+/g, ' ').trim().slice(0, 80));
         cpBegan = true;
+        const webSources = sources;
+        const web: WebToolHook | undefined = webToolsOn
+          ? {
+              run: async (name, args, sig) => {
+                const startN = Math.max(0, ...webSources.map((x) => x.n ?? 0)) + 1;
+                const r = name === 'web_search' ? await t.research!.toolSearch(args.query!, startN, sig, conversationId) : await t.research!.toolOpen(args.url!, startN, sig, lastUserMsg?.content ?? '');
+                for (const x of r.sources) webSources.push({ kind: 'web', n: x.n, title: x.title, url: x.url, site: x.site, published: x.published, modified: x.modified, author: x.author, quality: x.quality, outdated: (x as { outdated?: boolean }).outdated, passages: x.passages, snippet: (x.passages[0] ?? x.snippet).slice(0, 400), fetched: x.fetched });
+                let step = workflow.find((w) => w.phase === 'sources');
+                if (!step) workflow.unshift((step = { phase: 'sources', content: '', sources: webSources, research: { provider: stSearch!.provider, engine: stSearch!.provider, mode: 'tools', level: 'quick', queries: [], requests: 0, ms: 0, domains: 0, notes: [], providerQueries: [] } }));
+                step.sources = webSources;
+                const ri = (step.research ??= { provider: stSearch!.provider, engine: stSearch!.provider, mode: 'tools', level: 'quick', queries: [], requests: 0, ms: 0, domains: 0, notes: [], providerQueries: [] });
+                (ri.toolCalls ??= []).push({ name, arg: (args.query ?? args.url)!, ok: r.ok, found: r.sources.length });
+                if (name === 'web_search') ri.queries.push(args.query!);
+                const info = (r as { info?: { engine: string } }).info;
+                if (info) ri.engine = info.engine;
+                return { ok: r.ok, output: r.output, found: r.sources.length };
+              },
+            }
+          : undefined;
         const r = await runToolLoop({
+          web,
+          loopGuard: t.settings().loopGuard,
           computer: cc ? { cc, conversationId, vision: profile.capabilities.includes('vision'), confirm: t.settings().computerUse.confirm, opts: await this.computerOpts(profile.capabilities.includes('vision')) } : undefined,
           client: this.getClient(),
           request: built.request,
@@ -561,4 +631,21 @@ export class ChatService {
     x.workflow.push(vf);
     x.ev.stage?.({ stage: 'verify', model: null, status: vf.status, index: 3, total: 4, entry: vf });
   }
+}
+
+/**
+ * 0.9.1 checks after an answer that used web sources: links in the text that come from no read source,
+ * "simulated search" wording, and API names confirmed by local Windows SDK headers (when installed).
+ */
+function extraChecks(content: string, thinking: string, web: ResearchSource[], includeDirs: string[]) {
+  const known = new Set(web.filter((s) => s.fetched).map((s) => { try { return new URL(s.url).hostname.replace(/^www\./, ''); } catch { return s.url; } }));
+  const urls = [...new Set(content.match(/https?:\/\/[^\s)\]>"']+/g) ?? [])];
+  const unsourcedUrls = urls.filter((u) => { try { return !known.has(new URL(u).hostname.replace(/^www\./, '')); } catch { return true; } }).slice(0, 10);
+  const base = verifyCitations(content, web);
+  let sdkConfirmed: string[] = [];
+  if (base.unverifiedApis.length) {
+    const idx = loadSdk(includeDirs);
+    if (idx) sdkConfirmed = base.unverifiedApis.filter((id) => methodAnywhere(idx, id.split(/::|\.|->/).pop()!).length > 0);
+  }
+  return { unsourcedUrls, simulatedSearch: simulatedSearch(content) ?? simulatedSearch(thinking), sdkConfirmed, unverifiedApis: base.unverifiedApis.filter((x) => !sdkConfirmed.includes(x)) };
 }

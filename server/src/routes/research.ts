@@ -8,7 +8,7 @@ import { googleSearchUrl } from '../research/providers.js';
 /** Phases 132–142: provider settings, encrypted keys, check, history, export of a cited report. */
 export async function researchRoutes(app: FastifyInstance, ctx: AppContext) {
   const r = ctx.research;
-  const Provider = z.enum(['google', 'serpapi', 'brave', 'searxng', 'duckduckgo']);
+  const Provider = z.enum(['google', 'google_cse', 'serpapi', 'brave', 'searxng', 'duckduckgo']);
   app.get('/api/research/info', async () => r.info());
 
   /** Keys are written to data/secrets (DPAPI on Windows) and never sent back. Empty key deletes it. */

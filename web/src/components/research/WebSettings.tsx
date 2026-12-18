@@ -6,7 +6,7 @@ import { desktop } from '../../lib/desktop';
 import { relTime } from '../../lib/format';
 import { confirmDialog } from '../Dialogs';
 
-const DEFAULT_RESEARCH: NonNullable<Settings['research']> = { provider: 'google', googleCx: '', searxngUrl: '', level: 'standard', deepLevel: 'deep', modelQueries: true, history: true };
+const DEFAULT_RESEARCH: NonNullable<Settings['research']> = { provider: 'google', googleCx: '', geminiModel: 'gemini-3.6-flash', onFailure: 'stop', modelTools: true, searxngUrl: '', level: 'standard', deepLevel: 'deep', modelQueries: true, history: true };
 const openUrl = (u: string) => (desktop() ? void desktop()!.openExternal(u) : window.open(u, '_blank', 'noopener'));
 
 /** Phases 132, 141: provider choice with honest pricing/limits, encrypted keys, test query, history. */
@@ -56,13 +56,19 @@ export function WebSettings() {
         <div className="space-y-2">
           {p.needs.includes('key') && (
             <div>
-              <div className="label mb-1">API-ключ {p.engine === 'Google' && p.id === 'serpapi' ? 'SerpApi' : p.name}</div>
+              <div className="label mb-1">{p.id === 'google' ? 'Ключ Gemini API' : p.id === 'serpapi' ? 'API-ключ SerpApi' : `API-ключ: ${p.name}`}</div>
               <div className="flex gap-2">
                 <input className="input h-9" type="password" autoComplete="off" placeholder={p.hasKey ? '•••••• сохранён (введите новый, чтобы заменить)' : 'Вставьте ключ'} value={key} onChange={(e) => setKey(e.target.value)} />
                 <button className="btn h-9" disabled={!key.trim()} onClick={async () => { setInfo(await api.researchKey(p.id as SearchProviderId, key)); setKey(''); toast('ok', 'Ключ сохранён в зашифрованном хранилище'); }}><KeyRound size={13} /> Сохранить</button>
                 {p.hasKey && <button className="btn h-9 btn-danger" onClick={async () => setInfo(await api.researchKey(p.id as SearchProviderId, ''))}><Trash2 size={13} /></button>}
               </div>
               <div className="mt-1 text-[11.5px] text-faint">Хранится {info?.protection === 'dpapi' ? 'через Windows DPAPI (только для вашей учётной записи)' : 'зашифрованным в папке данных Nexus'} и никогда не показывается в интерфейсе.</div>
+            </div>
+          )}
+          {p.id === 'google' && (
+            <div className="space-y-1 text-[12px] text-muted">
+              <div>Ключ создаётся бесплатно на <button type="button" className="text-cyan hover:underline" onClick={() => openUrl('https://aistudio.google.com/apikey')}>aistudio.google.com/apikey</button>. Google выполняет поиск инструментом google_search, Nexus читает найденные страницы сам.</div>
+              <label className="block"><span className="label mb-1 block">Модель Gemini для поиска</span><input className="input h-9" value={r.geminiModel} onChange={(e) => void save({ geminiModel: e.target.value.trim() })} placeholder="gemini-3.6-flash" /></label>
             </div>
           )}
           {p.needs.includes('cx') && <label className="block"><span className="label mb-1 block">Идентификатор поисковой системы (cx)</span><input className="input h-9" value={r.googleCx} onChange={(e) => void save({ googleCx: e.target.value.trim() })} /></label>}
@@ -89,6 +95,14 @@ export function WebSettings() {
           </select>
         </label>
       </div>
+      <div>
+        <div className="label mb-1">Если явно включённый поиск не удался</div>
+        <select className="input h-9" value={r.onFailure} onChange={(e) => void save({ onFailure: e.target.value as 'stop' | 'answer' })}>
+          <option value="stop">Не отвечать и показать причину (модель не вызывается)</option>
+          <option value="answer">Ответить без источников с явным предупреждением</option>
+        </select>
+      </div>
+      <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-1" checked={r.modelTools} onChange={(e) => void save({ modelTools: e.target.checked })} /><span>Давать модели инструменты web_search и web_open<br /><span className="text-[12px] text-faint">Только моделям с вызовом инструментов и только в чатах, где включён веб-поиск. Поиск выполняет Nexus, модель получает настоящие результаты.</span></span></label>
       <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-1" checked={r.modelQueries} onChange={(e) => void save({ modelQueries: e.target.checked })} /><span>Модель составляет поисковые запросы<br /><span className="text-[12px] text-faint">Модели передаётся только текст вопроса. Выключено — ищется сам вопрос (быстрее для маленьких моделей).</span></span></label>
       <div>
         <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-1" checked={r.history} onChange={(e) => void save({ history: e.target.checked })} /><span>Хранить историю поисковых запросов на этом компьютере</span></label>

@@ -40,8 +40,11 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
   const hasSteps = !isUser && !!m.steps?.length;
   // Phase 138: [n] in the answer link to the web sources that were really read.
   const cites = useMemo(() => {
-    const src = (m.workflow ?? []).filter((w) => w.phase === 'sources').flatMap((w) => w.sources ?? []).filter((x) => x.kind === 'web' && x.fetched && x.n);
-    return src.length ? new Map<number, CiteSource>(src.map((x) => [x.n!, { n: x.n!, title: x.title, url: x.url, site: x.site, published: x.published, fetched: x.fetched }])) : null;
+    const steps = (m.workflow ?? []).filter((w) => w.phase === 'sources');
+    const src = steps.flatMap((w) => w.sources ?? []).filter((x) => x.kind === 'web' && x.fetched && x.n);
+    const weak = new Set(steps.flatMap((w) => w.research?.check?.weak ?? []).map((x) => x.n));
+    // Only sources that were really retrieved can be cited; any other [n] renders as "no such source".
+    return src.length || steps.some((w) => w.research) ? new Map<number, CiteSource>(src.map((x) => [x.n!, { n: x.n!, title: x.title, url: x.url, site: x.site, published: x.published, fetched: x.fetched, weak: weak.has(x.n!) }])) : null;
   }, [m.workflow]);
   const time = new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 

@@ -127,7 +127,7 @@ export default function SettingsPage() {
         </div>
         </Sec>
         <Sec id="appearance"><AppearanceCard s={s} setS={setS} /></Sec>
-        <Sec id="models"><RoutingCard s={s} setS={setS} /><TuningCard /></Sec>
+        <Sec id="models"><RoutingCard s={s} setS={setS} /><LoopGuardCard /><TuningCard /></Sec>
         <Sec id="verify"><VerifyCard s={s} setS={setS} /></Sec>
         <Sec id="computer"><ComputerUseCard s={s} setS={setS} /></Sec>
         <Sec id="web"><WebSearchCard /></Sec>
@@ -180,10 +180,10 @@ export default function SettingsPage() {
 const CATS: { id: string; title: string; words: string }[] = [
   { id: 'general', title: 'Основное', words: 'ollama адрес модель по умолчанию keep alive язык тема пути ffmpeg whisper tesseract nvidia-smi производительность опрос' },
   { id: 'appearance', title: 'Внешний вид', words: 'тема цвет масштаб пресет оформление' },
-  { id: 'models', title: 'Модели и маршрутизация', words: 'маршрутизация модель задачи автонастройка vram профиль' },
+  { id: 'models', title: 'Модели и маршрутизация', words: 'маршрутизация модель задачи автонастройка vram профиль зацикливание повтор рассуждение лимит' },
   { id: 'verify', title: 'Проверка кода', words: 'компилятор заголовки sdk directx msvc' },
   { id: 'computer', title: 'Computer Use', words: 'компьютер окна экран монитор приложения управление снимки esc' },
-  { id: 'web', title: 'Веб-поиск', words: 'google brave serpapi searxng duckduckgo ключ исследование источники история' },
+  { id: 'web', title: 'Веб-поиск', words: 'google gemini brave serpapi searxng duckduckgo ключ исследование источники история' },
   { id: 'voice', title: 'Голос', words: 'голос whisper озвучивание' },
   { id: 'network', title: 'Сеть и приватность', words: 'сеть github загрузка моделей интернет приватность' },
   { id: 'backup', title: 'Резервные копии', words: 'резервные копии восстановление sqlite' },
@@ -338,6 +338,25 @@ function ComputerUseCard(_: CardProps) {
     <div className="card space-y-3 p-5" id="settings-computer-use">
       <div className="text-sm font-medium">Computer Use</div>
       <ComputerSettings />
+    </div>
+  );
+}
+
+/** 0.9.1: repetition guard for every generation. Applied at once. */
+function LoopGuardCard() {
+  const { settings, saveSettings, toast } = useApp();
+  const g = { enabled: true, maxLineRepeats: 6, maxBlockRepeats: 3, maxThinkingChars: 60000, ...(settings?.loopGuard ?? {}) };
+  const save = (p: Partial<typeof g>) => saveSettings({ loopGuard: { ...g, ...p } }).catch((e) => toast('error', (e as Error).message));
+  return (
+    <div className="card space-y-3 p-5">
+      <div className="text-sm font-medium">Защита от зацикливания</div>
+      <p className="text-xs text-faint">Если модель повторяет одно и то же или рассуждает без конца, Nexus останавливает генерацию и честно пишет об этом под ответом.</p>
+      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={g.enabled} onChange={(e) => void save({ enabled: e.target.checked })} /> Включено</label>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Повторов одной строки"><input className="input" type="number" min={3} max={50} value={g.maxLineRepeats} onChange={(e) => void save({ maxLineRepeats: Math.max(3, Math.min(50, Number(e.target.value) || 6)) })} /></Field>
+        <Field label="Повторов фрагмента"><input className="input" type="number" min={2} max={20} value={g.maxBlockRepeats} onChange={(e) => void save({ maxBlockRepeats: Math.max(2, Math.min(20, Number(e.target.value) || 3)) })} /></Field>
+        <Field label="Рассуждение, символов" hint="0 — без ограничения"><input className="input" type="number" min={0} step={10000} value={g.maxThinkingChars} onChange={(e) => void save({ maxThinkingChars: Math.max(0, Number(e.target.value) || 0) })} /></Field>
+      </div>
     </div>
   );
 }
