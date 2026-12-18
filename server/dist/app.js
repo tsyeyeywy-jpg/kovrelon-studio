@@ -51,7 +51,7 @@ import { SummaryRepo } from './services/context.js';
 import { KnowledgeBase } from './services/knowledge.js';
 import { WebSearch } from './services/web.js';
 import { intelligenceRoutes } from './routes/intelligence.js';
-export const VERSION = '0.8.0-beta';
+export const VERSION = '0.9.0-beta';
 export async function buildApp(cfg, opts = {}) {
     fs.mkdirSync(path.join(cfg.dataDir, 'logs'), { recursive: true });
     const app = Fastify({

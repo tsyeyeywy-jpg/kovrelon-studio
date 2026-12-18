@@ -57,7 +57,7 @@ import { KnowledgeBase } from './services/knowledge.js';
 import { WebSearch, type WebProvider } from './services/web.js';
 import { intelligenceRoutes } from './routes/intelligence.js';
 
-export const VERSION = '0.8.0-beta';
+export const VERSION = '0.9.0-beta';
 
 export interface AppContext {
   cfg: AppConfig;
