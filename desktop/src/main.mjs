@@ -1,7 +1,7 @@
-// Nexus AI Studio — Electron main process.
+// Kovrelon Studio — Electron main process.
 //
 // What it does:
-//  * starts the local Nexus server (the same one START_NEXUS_AI.cmd runs) as a
+//  * starts the local Kovrelon server (the same one START_KOVRELON.cmd runs) as a
 //    child process using Electron's bundled Node, or attaches to one that is
 //    already running on 127.0.0.1:<port>;
 //  * shows the UI in a hardened window (context isolation, sandbox, no Node in
@@ -15,6 +15,7 @@ import { app, BrowserWindow, dialog, ipcMain, Notification, shell, session, Menu
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import { migrateProfile } from './migrate.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,6 +32,17 @@ if (!app.requestSingleInstanceLock()) {
 
 // ---------- preferences (window state, data folder) ----------
 const portableDir = process.env.PORTABLE_EXECUTABLE_DIR || null;
+
+let migratedFrom = null;
+if (!portableDir) {
+  const oldDir = path.join(app.getPath('appData'), 'Nexus AI Studio');
+  try {
+    if (migrateProfile(oldDir, app.getPath('userData'))) migratedFrom = oldDir;
+  } catch (error) {
+    dialog.showErrorBox('Kovrelon Studio', 'Не удалось перенести чаты и настройки из ' + oldDir + '.\n' + error.message);
+    process.exit(1);
+  }
+}
 const prefsDir = portableDir ? path.join(portableDir, 'NexusData') : app.getPath('userData');
 fs.mkdirSync(prefsDir, { recursive: true });
 const prefsFile = path.join(prefsDir, 'desktop.json');
@@ -78,7 +90,8 @@ async function health(p, timeoutMs = 1500) {
     const r = await fetch(`http://127.0.0.1:${p}/api/health`, { signal: AbortSignal.timeout(timeoutMs) });
     if (!r.ok) return null;
     const j = await r.json();
-    return j && j.app === 'nexus-ai-studio' ? j : null;
+    // Attach only to the same app and version: an older server left running (e.g. 0.8) must not be shown as the new version.
+    return j && j.app === 'kovrelon-studio' && j.version === VERSION ? j : null;
   } catch {
     return null;
   }
@@ -101,7 +114,7 @@ async function freePort() {
 }
 
 async function startServer() {
-  // Attach to a Nexus that is already running (e.g. started with START_NEXUS_AI.cmd).
+  // Attach to a Kovrelon that is already running (e.g. started with START_KOVRELON.cmd).
   if (await health(port)) {
     serverMode = 'attached';
     log(`attached to running server on ${port}`);
@@ -112,7 +125,7 @@ async function startServer() {
     log(`port ${port} is used by another program; using ${other}`);
     port = other;
   }
-  if (!fs.existsSync(serverEntry)) throw new Error(`Не найден сервер Nexus: ${serverEntry}`);
+  if (!fs.existsSync(serverEntry)) throw new Error(`Не найден сервер Kovrelon: ${serverEntry}`);
   const out = fs.openSync(path.join(logsDir, 'server.log'), 'a');
   child = spawn(process.execPath, [serverEntry], {
     cwd: path.dirname(path.dirname(serverEntry)),
@@ -133,7 +146,7 @@ async function startServer() {
     log(`server exited code=${code} signal=${signal}`);
     child = null;
     if (!quitting) {
-      dialog.showErrorBox('Nexus AI Studio', `Локальный сервер Nexus остановился (код ${code ?? signal}). Подробности: ${path.join(logsDir, 'server.log')}`);
+      dialog.showErrorBox('Kovrelon Studio', `Локальный сервер Kovrelon остановился (код ${code ?? signal}). Подробности: ${path.join(logsDir, 'server.log')}`);
       app.quit();
     }
   });
@@ -197,8 +210,8 @@ function showSplash() {
   .s{margin-top:10px;color:#9aa0b2}.bar{margin:18px auto 0;width:180px;height:3px;border-radius:2px;background:#1c2029;overflow:hidden}
   .bar i{display:block;width:40%;height:100%;background:linear-gradient(90deg,#8b5cf6,#22d3ee);animation:m 1.2s ease-in-out infinite}
   @keyframes m{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}@media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
-  </style></head><body><div style="text-align:center"><div class="t">Nexus <span class="g">AI Studio</span></div><div class="s">Запуск локального сервера… · v${VERSION}</div><div class="bar"><i></i></div></div></body></html>`;
-  splash = new BrowserWindow({ width: 420, height: 220, frame: false, resizable: false, movable: true, show: false, center: true, backgroundColor: '#0B0D12', skipTaskbar: false, title: 'Nexus AI Studio', icon: path.join(here, '..', 'build', 'icon.png'), webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+  </style></head><body><div style="text-align:center"><div class="t">Kovrelon <span class="g">Studio</span></div><div class="s">Запуск локального сервера… · v${VERSION}</div><div class="bar"><i></i></div></div></body></html>`;
+  splash = new BrowserWindow({ width: 420, height: 220, frame: false, resizable: false, movable: true, show: false, center: true, backgroundColor: '#0B0D12', skipTaskbar: false, title: 'Kovrelon Studio', icon: path.join(here, '..', 'build', 'icon.png'), webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
   splash.once('ready-to-show', () => splash?.show());
   splash.on('closed', () => (splash = null));
   void splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
@@ -216,6 +229,7 @@ async function stopCuQuietly(reason) {
     const j = await r.json().catch(() => ({}));
     if (j.stopped && Notification.isSupported()) new Notification({ title: 'Computer Use остановлен', body: reason }).show();
   } catch (e) {
+    dialog.showErrorBox('Kovrelon Studio', 'Остановка Computer Use не подтверждена. ' + e.message);
     log(`cu stop failed: ${e.message}`);
   }
 }
@@ -227,7 +241,7 @@ function showMain() {
 }
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
-    { label: 'Открыть Nexus AI Studio', click: showMain },
+    { label: 'Открыть Kovrelon Studio', click: showMain },
     { label: 'Остановить Computer Use', click: () => void stopCuQuietly('Сессия остановлена из меню в трее') },
     { type: 'separator' },
     { label: 'Сворачивать в трей при закрытии окна', type: 'checkbox', checked: !!prefs.closeToTray, click: (i) => ((prefs.closeToTray = i.checked), savePrefs()) },
@@ -241,7 +255,7 @@ function createTray() {
   try {
     const img = nativeImage.createFromPath(path.join(here, '..', 'build', isWin ? 'icon.ico' : 'icon.png'));
     tray = new Tray(img.isEmpty() ? nativeImage.createFromPath(path.join(here, '..', 'build', 'icon.png')) : img);
-    tray.setToolTip(`Nexus AI Studio ${VERSION}`);
+    tray.setToolTip(`Kovrelon Studio ${VERSION}`);
     tray.setContextMenu(buildTrayMenu());
     tray.on('click', showMain);
   } catch (e) {
@@ -258,7 +272,7 @@ function createWindow() {
     minHeight: 640,
     show: false,
     backgroundColor: '#0B0A10',
-    title: 'Nexus AI Studio',
+    title: 'Kovrelon Studio',
     icon: path.join(here, '..', 'build', 'icon.png'),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#0B0A10', symbolColor: '#A3A0B6', height: 56 },
@@ -289,11 +303,16 @@ function createWindow() {
     // the desktop, so a running Computer Use session is stopped first.
     if (prefs.closeToTray && tray && !quitting) {
       e.preventDefault();
-      void stopCuQuietly('Окно Nexus свёрнуто в трей, сессия остановлена');
+      void stopCuQuietly('Окно Kovrelon свёрнуто в трей, сессия остановлена');
       win?.hide();
     }
   });
   win.on('closed', () => (win = null));
+  // The overlay is a separate top-level window. Re-show it if Windows hides owned windows
+  // when Kovrelon is minimized or loses focus. No-op while no Computer Use session is running.
+  win.on('minimize', () => raiseCuOverlay(true));
+  win.on('restore', () => raiseCuOverlay(false));
+  win.on('blur', () => raiseCuOverlay(false));
 
   const wc = win.webContents;
   // Navigation stays on the local server; everything else opens in the system browser (http/https only).
@@ -334,7 +353,7 @@ const fromApp = (e) => !!win && e.sender === win.webContents && isAppUrl(e.sende
 const str = (v, max = 2000) => (typeof v === 'string' && v.length <= max ? v : null);
 const handle = (ch, fn) =>
   ipcMain.handle(ch, async (e, ...args) => {
-    if (!fromApp(e)) throw new Error('Запрос не из окна Nexus');
+    if (!fromApp(e)) throw new Error('Запрос не из окна Kovrelon');
     return fn(...args);
   });
 
@@ -365,7 +384,7 @@ handle('nexus:openExternal', async (url) => openExternalSafe(str(url) ?? ''));
 handle('nexus:notify', async (kind, title, body) => {
   if (prefs.notifications === false || !Notification.isSupported()) return;
   if (win?.isFocused() && kind !== 'approval') return;
-  const n = new Notification({ title: str(title, 120) ?? 'Nexus AI Studio', body: str(body, 400) ?? '', silent: kind !== 'approval' });
+  const n = new Notification({ title: str(title, 120) ?? 'Kovrelon Studio', body: str(body, 400) ?? '', silent: kind !== 'approval' });
   n.on('click', () => (win?.isMinimized() && win.restore(), win?.focus()));
   n.show();
 });
@@ -393,7 +412,246 @@ handle('nexus:setPrefs', async (p) => {
   return { ...publicPrefs(), restartRequired: 'dataDir' in p || 'port' in p };
 });
 handle('nexus:toggleFullscreen', async () => win?.setFullScreen(!win.isFullScreen()));
-handle('nexus:info', async () => ({ dataDir: serverMode === 'attached' ? '(папка уже запущенного сервера Nexus)' : dataDir, logsDir, serverMode, port, packaged: app.isPackaged, version: VERSION }));
+handle('nexus:info', async () => ({ dataDir: serverMode === 'attached' ? '(папка уже запущенного сервера Kovrelon)' : dataDir, logsDir, serverMode, port, packaged: app.isPackaged, version: VERSION }));
+// Computer Use overlay: its own always-on-top windows, not a child of the Kovrelon window.
+// Shown only while a chat answer is actually using the computer. The border is click-through;
+// the panel's buttons are not. Title stays "Kovrelon Computer Use" so the helper skips it.
+/** @type {{ border: import('electron').BrowserWindow | null, panel: import('electron').BrowserWindow | null, cursor: import('electron').BrowserWindow | null, conversationId: string | null, paused: boolean, payload: object, pinned: Set<string>, aimTimer: NodeJS.Timeout | null }} */
+const cuOverlay = { border: null, panel: null, cursor: null, conversationId: null, paused: false, payload: {}, pinned: new Set(), aimTimer: null };
+const OVERLAY_TITLE = 'Kovrelon Computer Use';
+const PANEL_W = 560;
+const PANEL_H = 78;
+function hideCuOverlay() {
+  stopAimWatch();
+  for (const w of [cuOverlay.border, cuOverlay.panel, cuOverlay.cursor]) if (w && !w.isDestroyed()) w.hide();
+}
+function nativeHwnd(w) {
+  if (!isWin) return null;
+  try {
+    const b = w.getNativeWindowHandle();
+    const n = b.length >= 8 ? Number(b.readBigUInt64LE(0)) : b.readUInt32LE(0);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+/** Drop the owner window (so minimize of Kovrelon does not hide the overlay) and keep it topmost. */
+function pinTopLevel(w) {
+  const hwnd = nativeHwnd(w);
+  if (!hwnd || cuOverlay.pinned.has(String(hwnd))) return;
+  cuOverlay.pinned.add(String(hwnd));
+  const ps = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const script = `
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class NexusOverlayPin {
+  [DllImport("user32.dll", EntryPoint="SetWindowLongPtr")] public static extern IntPtr SetWindowLongPtr64(IntPtr h, int n, IntPtr v);
+  [DllImport("user32.dll", EntryPoint="SetWindowLong")] public static extern int SetWindowLong32(IntPtr h, int n, int v);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  public static void Pin(long raw) {
+    IntPtr h = new IntPtr(raw);
+    if (IntPtr.Size == 8) SetWindowLongPtr64(h, -8, IntPtr.Zero);
+    else SetWindowLong32(h, -8, 0);
+    SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 19);
+  }
+}
+"@
+[NexusOverlayPin]::Pin(${hwnd})
+`;
+  const child = spawn(ps, ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: 'ignore' });
+  child.unref();
+}
+function presentOverlay(w) {
+  if (!w || w.isDestroyed()) return;
+  try { if (w.getParentWindow()) w.setParentWindow(null); } catch { /* already top-level */ }
+  if (!w.isVisible()) w.showInactive();
+  w.setAlwaysOnTop(true, 'screen-saver');
+  try { w.moveTop(); } catch { /* older electron */ }
+  if (w === cuOverlay.border || w === cuOverlay.cursor) w.setIgnoreMouseEvents(true, { forward: true });
+  pinTopLevel(w);
+}
+function raiseCuOverlay(repin) {
+  if (!cuOverlay.conversationId) return;
+  if (repin) cuOverlay.pinned.clear();
+  presentOverlay(cuOverlay.border);
+  presentOverlay(cuOverlay.panel);
+  if (cuOverlay.cursor && !cuOverlay.cursor.isDestroyed() && cuOverlay.cursor.isVisible()) {
+    presentOverlay(cuOverlay.cursor);
+    cuOverlay.cursor.setIgnoreMouseEvents(true, { forward: true });
+  }
+}
+function ensureOverlay(kind) {
+  const cur = kind === 'border' ? cuOverlay.border : kind === 'cursor' ? cuOverlay.cursor : cuOverlay.panel;
+  if (cur && !cur.isDestroyed()) return cur;
+  const w = new BrowserWindow({
+    width: kind === 'cursor' ? 28 : kind === 'border' ? 200 : PANEL_W,
+    height: kind === 'cursor' ? 28 : kind === 'border' ? 200 : PANEL_H,
+    x: 0,
+    y: 0,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    focusable: kind === 'panel',
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    hasShadow: false,
+    thickFrame: false,
+    roundedCorners: false,
+    show: false,
+    title: OVERLAY_TITLE,
+    type: 'toolbar',
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(here, 'overlay-preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  try { w.setParentWindow(null); } catch { /* already top-level */ }
+  w.setAlwaysOnTop(true, 'screen-saver');
+  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  if (kind === 'border' || kind === 'cursor') w.setIgnoreMouseEvents(true, { forward: true });
+  w.on('show', () => {
+    if (!w.isDestroyed()) w.setAlwaysOnTop(true, 'screen-saver');
+  });
+  w.webContents.on('did-finish-load', () => {
+    if (!w.isDestroyed()) w.webContents.send('cu-overlay-state', cuOverlay.payload);
+  });
+  void w.loadFile(path.join(here, 'overlay.html'), { query: { role: kind } });
+  if (kind === 'border') cuOverlay.border = w;
+  else if (kind === 'cursor') cuOverlay.cursor = w;
+  else cuOverlay.panel = w;
+  return w;
+}
+function dipFrame(frame) {
+  const dpi = Number(frame.dpi) > 0 ? Number(frame.dpi) : 96;
+  const s = 96 / dpi;
+  return { x: Math.round(Number(frame.x) * s), y: Math.round(Number(frame.y) * s), width: Math.max(40, Math.round(Number(frame.width) * s)), height: Math.max(40, Math.round(Number(frame.height) * s)) };
+}
+async function cuApi(pathname, body) {
+  await fetch(`${origin()}${pathname}`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) });
+}
+function placePanel(panel, area) {
+  const x = area.x + Math.max(0, Math.floor((area.width - PANEL_W) / 2));
+  const y = area.y + 12;
+  panel.setBounds({ x: Math.min(Math.max(area.x, x), area.x + Math.max(0, area.width - PANEL_W)), y, width: PANEL_W, height: PANEL_H });
+}
+handle('nexus:cuOverlay', async (state) => {
+  if (!state || state.on !== true) {
+    hideCuOverlay();
+    cuOverlay.conversationId = null;
+    return { shown: false };
+  }
+  cuOverlay.conversationId = typeof state.conversationId === 'string' ? state.conversationId.slice(0, 64) : null;
+  cuOverlay.paused = state.paused === true || state.paused === 'pause' || state.paused === 'user';
+  const accent = typeof state.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(state.accent) ? state.accent : '#f5b942';
+  const thickness = Math.max(1, Math.min(8, Number.isFinite(Number(state.thickness)) ? Math.round(Number(state.thickness)) : 3));
+  const motion = state.motion === 'off' || state.motion === 'strong' ? state.motion : 'soft';
+  const startedAt = Number.isFinite(Number(state.startedAt)) ? Number(state.startedAt) : null;
+  cuOverlay.payload = {
+    accent,
+    thickness,
+    motion,
+    title: String(state.title ?? '').slice(0, 120),
+    op: String(state.op ?? '').slice(0, 180),
+    label: String(state.label ?? '').slice(0, 80),
+    phase: String(state.phase ?? '').slice(0, 40),
+    paused: cuOverlay.paused,
+    pending: state.pending === true,
+    startedAt,
+  };
+  const border = ensureOverlay('border');
+  const panel = ensureOverlay('panel');
+  const frame = state.frame;
+  let area;
+  if (frame && Number.isFinite(Number(frame.x)) && Number.isFinite(Number(frame.width)) && Number(frame.width) > 0) {
+    const r = dipFrame(frame);
+    const t = thickness;
+    border.setBounds({ x: r.x - t, y: r.y - t, width: r.width + t * 2, height: r.height + t * 2 });
+    area = screen.getDisplayMatching(r).workArea;
+  } else {
+    const pt = screen.getCursorScreenPoint();
+    area = screen.getDisplayNearestPoint(pt).workArea;
+    border.setBounds({ x: area.x, y: area.y, width: Math.max(40, area.width), height: Math.max(40, area.height) });
+  }
+  placePanel(panel, area);
+  presentOverlay(border);
+  presentOverlay(panel);
+  for (const w of [border, panel]) if (!w.webContents.isLoading()) w.webContents.send('cu-overlay-state', cuOverlay.payload);
+  startAimWatch();
+  return { shown: true };
+});
+function hideCursor() {
+  const w = cuOverlay.cursor;
+  if (w && !w.isDestroyed() && w.isVisible()) w.hide();
+}
+function showCursor(aim) {
+  const w = ensureOverlay('cursor');
+  const dpi = Number(aim.dpi) > 0 ? Number(aim.dpi) : 96;
+  const s = 96 / dpi;
+  const x = Math.round(Number(aim.x) * s);
+  const y = Math.round(Number(aim.y) * s);
+  w.setBounds({ x, y, width: 28, height: 28 });
+  presentOverlay(w);
+  w.setIgnoreMouseEvents(true, { forward: true });
+}
+async function pollAim() {
+  if (!cuOverlay.conversationId) return hideCursor();
+  try {
+    const r = await fetch(`${origin()}/api/cu/status`, { headers: { 'x-nexus-client': '1' }, signal: AbortSignal.timeout(1500) });
+    if (!r.ok) return;
+    const j = await r.json();
+    const chats = j?.chat?.chats ?? [];
+    const mine = chats.find((c) => c.conversationId === cuOverlay.conversationId);
+    const aim = mine?.aim;
+    if (aim && Number.isFinite(Number(aim.x)) && Number.isFinite(Number(aim.y))) showCursor(aim);
+    else hideCursor();
+  } catch {
+    /* status can lag a click; the next poll retries */
+  }
+}
+function startAimWatch() {
+  if (cuOverlay.aimTimer) return;
+  cuOverlay.aimTimer = setInterval(() => void pollAim(), 70);
+  void pollAim();
+}
+function stopAimWatch() {
+  if (cuOverlay.aimTimer) clearInterval(cuOverlay.aimTimer);
+  cuOverlay.aimTimer = null;
+}
+function overlaySender(e) {
+  return [cuOverlay.border, cuOverlay.panel].some((w) => w && !w.isDestroyed() && w.webContents === e.sender);
+}
+ipcMain.handle('nexus:cuOverlayCommand', async (e, cmd) => {
+  if (!overlaySender(e) && !fromApp(e)) throw new Error('Запрос не из окна Kovrelon');
+  const id = cuOverlay.conversationId;
+  const c = String(cmd);
+  try {
+    if (c === 'stop') {
+      cuOverlay.conversationId = null;
+      hideCuOverlay();
+      await cuEmergencyStop('оверлей');
+      return { ok: true };
+    }
+    if (!id || (c !== 'toggle' && c !== 'user')) return { ok: false };
+    if (c === 'user') await cuApi('/api/cu/chat/pause', { conversationId: id, who: 'user' });
+    else if (cuOverlay.paused) await cuApi('/api/cu/chat/resume', { conversationId: id });
+    else await cuApi('/api/cu/chat/pause', { conversationId: id, who: 'pause' });
+    cuOverlay.paused = c === 'user' || !cuOverlay.paused;
+    cuOverlay.payload = { ...cuOverlay.payload, paused: cuOverlay.paused };
+    for (const w of [cuOverlay.border, cuOverlay.panel]) if (w && !w.isDestroyed() && !w.webContents.isLoading()) w.webContents.send('cu-overlay-state', cuOverlay.payload);
+    return { ok: true };
+  } catch (err) {
+    log(`cu overlay command failed: ${err.message}`);
+    return { ok: false };
+  }
+});
 // Computer Use emergency stop: global shortcuts that exist only while the AI may act on the computer.
 // Ctrl+Shift+F12 is armed while Computer Use is switched on; Esc (0.9) only while an answer is
 // actually controlling a window, so Esc keeps working normally in every other program otherwise.
@@ -401,8 +659,10 @@ const CU_STOP_KEY = 'CommandOrControl+Shift+F12';
 const CU_ESC_KEY = 'Escape';
 async function cuEmergencyStop(how) {
   try {
-    await fetch(`${origin()}/api/cu/stop`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
-    if (Notification.isSupported()) new Notification({ title: 'Computer Use остановлен', body: `Управление прервано клавишей ${how}` }).show();
+    const response = await fetch(`${origin()}/api/cu/stop`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const result = await response.json();
+    if (result.stopped && Notification.isSupported()) new Notification({ title: 'Computer Use остановлен', body: `Управление прервано клавишей ${how}` }).show();
   } catch (e) {
     log(`cu stop failed: ${e.message}`);
   }
@@ -428,15 +688,15 @@ handle('nexus:cuArm', async (on, opts) => {
 handle('nexus:runInstaller', async (file) => {
   const dir = path.resolve(dataDir, 'updates');
   const p = path.resolve(String(file ?? ''));
-  if (!p.startsWith(dir + path.sep) || !/\.exe$/i.test(p) || !fs.existsSync(p)) return { started: false, error: 'Файл не из папки обновлений Nexus' };
+  if (!p.startsWith(dir + path.sep) || !/\.exe$/i.test(p) || !fs.existsSync(p)) return { started: false, error: 'Файл не из папки обновлений Kovrelon' };
   const r = await dialog.showMessageBox(win, {
     type: 'question',
     buttons: ['Установить', 'Отмена'],
     defaultId: 1,
     cancelId: 1,
-    title: 'Обновление Nexus AI Studio',
+    title: 'Обновление Kovrelon Studio',
     message: `Запустить установщик ${path.basename(p)}?`,
-    detail: 'Nexus закроется, чтобы установщик мог заменить файлы. Ваши чаты и настройки хранятся отдельно; перед скачиванием сделана резервная копия базы. Установщик без цифровой подписи — Windows может показать предупреждение SmartScreen.',
+    detail: 'Kovrelon закроется, чтобы установщик мог заменить файлы. Ваши чаты и настройки хранятся отдельно; перед скачиванием сделана резервная копия базы. Установщик без цифровой подписи — Windows может показать предупреждение SmartScreen.',
   });
   if (r.response !== 0) return { started: false };
   const child = spawn(p, [], { detached: true, stdio: 'ignore', windowsHide: false });
@@ -472,24 +732,26 @@ app.whenReady().then(async () => {
   } catch (e) {
     closeSplash();
     log(`start failed: ${e.message}`);
-    dialog.showErrorBox('Nexus AI Studio', `Не удалось запустить локальный сервер: ${e.message}\nЛог: ${logsDir}`);
+    dialog.showErrorBox('Kovrelon Studio', `Не удалось запустить локальный сервер: ${e.message}\nЛог: ${logsDir}`);
     quitting = true;
     app.quit();
     return;
   }
   createWindow();
   createTray();
-  // F11 fullscreen, only while the Nexus window has focus (not a system-wide shortcut).
+  // F11 fullscreen, only while the Kovrelon window has focus (not a system-wide shortcut).
   win?.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') (e.preventDefault(), win?.setFullScreen(!win.isFullScreen()));
   });
   log(`started v${VERSION} mode=${serverMode} port=${port} data=${dataDir}`);
+  if (migratedFrom) log('migration from ' + migratedFrom + ': copied');
 });
 
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', (e) => {
   if (quitting) return;
   quitting = true;
+  hideCuOverlay();
   globalShortcut.unregisterAll();
   tray?.destroy();
   tray = null;

@@ -1,5 +1,5 @@
-// Typed client for the Nexus server API. Every mutating request carries
-// X-Nexus-Client, which the server requires as CSRF protection.
+// Typed client for the Kovrelon server API. Every mutating request carries
+// X-Kovrelon-Client, which the server requires as CSRF protection.
 
 export type Capability = 'completion' | 'vision' | 'tools' | 'thinking' | 'embedding' | 'insert' | 'audio';
 export interface ModelProfile {
@@ -47,6 +47,81 @@ export interface ConvOptions {
   /** 0.9 globe menu: research mode and level for this chat. */
   webMode?: 'off' | 'auto' | 'google' | 'deep' | 'docs';
   researchLevel?: 'quick' | 'standard' | 'deep' | 'maximum';
+  /** Education helper for this chat. */
+  education?: boolean;
+  educationMode?: 'short' | 'lesson' | 'steps';
+  /** Per-chat send policy. Omitted follows the AI providers setting. */
+  privacy?: 'local_only' | 'hybrid' | 'cloud';
+  /** Context Engine performance profile for this chat (omitted: the model's own, then Settings). */
+  contextProfile?: ContextProfileId;
+}
+export type ContextProfileId = 'auto' | 'eco' | 'fast' | 'balanced' | 'deep' | 'long';
+export interface ContextStep {
+  ctx: number;
+  available: boolean;
+  reason: string;
+  fit: 'gpu' | 'hybrid' | 'cpu' | 'unknown';
+  kvBytes: number | null;
+  computeBytes: number;
+  numGpu: number | null;
+  gpuShare: number | null;
+  cpuBytes: number;
+  crashAdjusted: boolean;
+  soft?: boolean;
+}
+export interface ContextPlanResponse {
+  model: string;
+  profile: ContextProfileId;
+  modelProfile: ContextProfileId;
+  steps: ContextStep[];
+  modelBytes: number | null;
+  contextLength: number | null;
+  geometry: { layers: number; kvHeads: number; keyDim: number; valueDim: number; slidingWindow: number | null; swaSource: string } | null;
+  hw: { vramTotal: number | null; vramFree: number | null; ramTotal: number; ramFree: number; vramReclaimable: number };
+  loaded: { contextLength?: number; sizeVram: number; size: number } | null;
+  crashes: { ctx: number; numGpu: number | null }[];
+  calibration: { factor: number; samples: number } | null;
+  profiles: { id: ContextProfileId; label: string; description: string }[];
+}
+export interface ContextReport {
+  conversationId: string;
+  model: string;
+  at: number;
+  profile: ContextProfileId;
+  requested: number | 'auto';
+  planned: number;
+  actual: number | null;
+  numGpu: number | null;
+  numBatch: number | null;
+  fit: string;
+  planReason: string;
+  layers: number | null;
+  estimate: { system: number; history: number; current: number; images: number; tools: number; total: number; reserve: number };
+  promptTokens: number | null;
+  evalTokens: number | null;
+  tokensPerSecond: number | null;
+  ttftMs: number | null;
+  loadMs: number | null;
+  calibration: number;
+  tools: { mode: string; count: number; groups: string[] };
+  memory: { vramTotal: number | null; vramFree: number | null; ramTotal: number; ramFree: number; kvBytes: number | null; modelVram: number | null; modelRam: number | null; gpuPercent: number | null };
+  recoveries: number;
+  autoContinues: number;
+  compacted: boolean;
+  notes: string[];
+}
+export interface RuntimeEvent { id: number; at: number; model: string; kind: string; numCtx: number | null; numGpu: number | null; detail: string | null }
+export interface ContextEngineSettings {
+  enabled: boolean;
+  smartTools: boolean;
+  kvCacheType: 'f16' | 'q8_0' | 'q4_0';
+  flashAttention: 'on' | 'off' | 'unknown';
+  vramReserveMb: number;
+  ramReserveMb: number;
+  maxRecoveries: number;
+  defaultProfile: ContextProfileId;
+  autoContinue: number;
+  autoCompactPercent: number;
 }
 export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high' | 'ultra' | 'max';
 export interface ReasoningPlan {
@@ -81,12 +156,12 @@ export interface VerifyReport {
   compiled: boolean;
   note: string;
 }
-export type MemoryKind = 'preference' | 'architecture' | 'decision' | 'issue' | 'summary' | 'file' | 'note';
+export type MemoryKind = 'preference' | 'architecture' | 'decision' | 'issue' | 'summary' | 'file' | 'note' | 'education';
 export interface Memory { id: string; kind: MemoryKind; scope: 'global' | 'project'; projectId: string | null; content: string; source: 'user' | 'model' | 'summary'; pinned: boolean; uses: number; createdAt: number; updatedAt: number }
 export interface IndexSummary { files: number; lines: number; symbols: number; languages: { lang: string; files: number }[]; running: boolean; topDirs: { dir: string; files: number }[]; mostIncluded: { path: string; by: number }[]; external: { name: string; uses: number }[]; symbolKinds: { kind: string; count: number }[] }
 export interface IndexStats { files: number; indexed: number; unchanged: number; removed: number; skipped: number; symbols: number; ms: number; truncated: boolean }
-export interface SymbolHit { path: string; name: string; kind: string; line: number; signature: string; projectId?: string; project?: string }
-export interface SearchResult { messages: { id: string; conversationId: string; seq: number; role: string; title: string; snippet: string }[]; conversations: { id: string; title: string; model: string | null }[]; projects: { id: string; name: string; root: string }[]; symbols: SymbolHit[]; memories: { id: string; kind: MemoryKind; content: string }[] }
+export interface SymbolHit extends Partial<ProjectPath> { path: string; name: string; kind: string; line: number; signature: string; projectId?: string; project?: string }
+export interface SearchResult { files: (FileHit & { projectId: string; project: string })[]; messages: { id: string; conversationId: string; seq: number; role: string; title: string; snippet: string }[]; conversations: { id: string; title: string; model: string | null }[]; projects: { id: string; name: string; root: string }[]; symbols: SymbolHit[]; memories: { id: string; kind: MemoryKind; content: string }[] }
 export interface BookmarkView { messageId: string; conversationId: string; note: string; at: number; title: string; role: string; snippet: string; seq: number }
 export interface ModelPlan {
   preset: HardwarePreset;
@@ -96,30 +171,38 @@ export interface ModelPlan {
   context: ContextEstimate[];
   tradeoffs: string;
 }
+export interface ProjectRoot { id: string; path: string; name: string; enabled: boolean }
+export interface ProjectPath { rootId: string; rootName: string; relativePath: string; path: string }
+export type FileHit = ProjectPath & { line: number; text: string };
 export interface Project {
+  roots: ProjectRoot[];
+  analysis: string | null;
   id: string;
   name: string;
   root: string;
-  settings: { memory?: string; agent?: { mode?: AgentMode; byMode?: Partial<Record<AgentMode, Partial<AgentSettings>>> } } & Record<string, unknown>;
+  settings: { contextLimit?: number; memory?: string; agent?: { mode?: AgentMode; byMode?: Partial<Record<AgentMode, Partial<AgentSettings>>> } } & Record<string, unknown>;
   createdAt: number;
   openedAt: number;
   exists: boolean;
 }
-export interface TreeEntry {
+export interface TreeEntry extends Partial<ProjectPath> {
   path: string;
   type: 'file' | 'dir';
   size?: number;
 }
-export interface FileData {
+export interface FileData extends Partial<ProjectPath> {
   path: string;
   size: number;
   mtimeMs: number;
   sha256: string;
   content: string;
 }
-export type AgentMode = 'ask' | 'plan' | 'code' | 'build' | 'agent' | 'bypass';
+export type AgentMode = 'code_analysis' | 'perf_analysis' | 'patch_review' | 'log_analysis' | 'ask' | 'plan' | 'code' | 'build' | 'agent' | 'bypass';
 export type ToolName = 'list_dir' | 'read_file' | 'search' | 'write_file' | 'edit_file' | 'delete_file' | 'run_command' | 'git_status' | 'git_diff';
 export interface AgentSettings {
+  openFiles?: string[];
+  selected?: string[];
+  contextLimit?: number;
   mode: AgentMode;
   model: string;
   maxSteps: number;
@@ -142,7 +225,7 @@ export interface AgentEvent {
   type: 'status' | 'step' | 'assistant' | 'tool_call' | 'tool_result' | 'approval' | 'decision' | 'note' | 'error';
   [k: string]: any;
 }
-export interface AgentChange {
+export interface AgentChange extends Partial<ProjectPath> {
   path: string;
   op: 'create' | 'modify' | 'delete';
   beforeSha: string | null;
@@ -309,7 +392,7 @@ export interface ToolStep {
 }
 export type MessageStep = { kind: 'text'; content: string; thinking?: string | null } | ToolStep;
 export type ArtifactKind = 'web' | 'code' | 'document' | 'spreadsheet' | 'image' | 'archive' | 'data' | 'text' | 'other';
-export interface Artifact {
+export interface Artifact extends Partial<ProjectPath> {
   path: string;
   name: string;
   ext: string;
@@ -320,6 +403,7 @@ export interface Artifact {
   previewable: boolean;
 }
 export interface WsRef {
+  rootId?: string;
   kind: 'chat' | 'project';
   id: string;
 }
@@ -385,6 +469,7 @@ export interface Settings {
   chatCommands?: boolean;
   toolMaxSteps?: number;
   toolNumCtx?: number;
+  contextEngine?: ContextEngineSettings;
   githubClientId?: string;
   verifyIncludeDirs?: string[];
   routing?: { enabled: boolean; unloadOthers: boolean; models: Partial<Record<RouteTask, string>> };
@@ -395,10 +480,9 @@ export interface Settings {
   themePreset?: ThemePreset;
   uiScale?: number;
   computerUse?: CuSettings;
-  loopGuard?: { enabled: boolean; maxLineRepeats: number; maxBlockRepeats: number; maxThinkingChars: number };
-  research?: { provider: SearchProviderId; googleCx: string; geminiModel: string; onFailure: 'stop' | 'answer'; modelTools: boolean; searxngUrl: string; level: 'quick' | 'standard' | 'deep' | 'maximum'; deepLevel: 'deep' | 'maximum'; modelQueries: boolean; history: boolean };
+  research?: { provider: SearchProviderId; googleCx: string; searxngUrl: string; level: 'quick' | 'standard' | 'deep' | 'maximum'; deepLevel: 'deep' | 'maximum'; modelQueries: boolean; history: boolean };
   knowledge?: { model: string | null; topK: number };
-  voice?: { ttsVoice: string; rate: number; autoSpeak: boolean; language: string };
+  voice?: { ttsVoice: string; rate: number; autoSpeak: boolean; language: string; deviceId?: string; silenceMs?: number; maxSec?: number; sensitivity?: number; volume?: number; mode?: 'dictate' | 'talk' | 'command'; wake?: boolean };
   perfProfile?: 'balanced' | 'performance' | 'quiet';
   updateChannel?: 'stable' | 'beta';
   updateRepo?: string;
@@ -432,7 +516,7 @@ export class ApiError extends Error {
   }
 }
 
-async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function req<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { 'x-nexus-client': '1' };
   let payload: BodyInit | undefined;
   if (body instanceof FormData) payload = body;
@@ -440,7 +524,7 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
     headers['content-type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const r = await fetch(path, { method, headers, body: payload });
+  const r = await fetch(path, { method, headers, body: payload, signal });
   const text = await r.text();
   let json: unknown = text;
   try {
@@ -483,12 +567,12 @@ export interface CuWindow { hwnd: string; title: string; pid: number; process: s
 export interface CuLog { seq: number; t: number; kind: 'info' | 'snapshot' | 'model' | 'action' | 'result' | 'blocked' | 'approval' | 'decision' | 'error' | 'done'; text: string; risk?: 'routine' | 'sensitive' | 'blocked' }
 export interface CuSession { id: string; mode: CuMode; model: string; task: string; windows: CuWindow[]; status: 'idle' | 'running' | 'paused' | 'awaiting_approval' | 'done' | 'stopped' | 'error'; startedAt: number; endedAt: number | null; steps: number; maxSteps: number; maxMinutes: number; pending: { id: string; action: Record<string, unknown>; window: string; reason: string } | null; error?: string; summary?: string }
 export interface CuStatus { platform: string; available: { ok: boolean; reason?: string }; session: CuSession | null; log: CuLog[]; lastImage: { at: number; title: string } | null; chat?: CuChatStatus; enabled?: boolean }
-export interface CuSettings { enabled: boolean; confirm: 'observe' | 'assist' | 'task'; apps: string[]; maxActions: number; maxMinutes: number; retries: number; maxSide: number; imageFormat: 'png' | 'jpeg'; jpegQuality: number; lowMemory: boolean; visionModel: string | null }
-export const CU_DEFAULTS: CuSettings = { enabled: false, confirm: 'task', apps: [], maxActions: 25, maxMinutes: 10, retries: 2, maxSide: 1280, imageFormat: 'jpeg', jpegQuality: 70, lowMemory: false, visionModel: null };
+export interface CuSettings { enabled: boolean; confirm: 'observe' | 'assist' | 'task'; apps: string[]; maxActions: number; maxMinutes: number; retries: number; maxSide: number; imageFormat: 'png' | 'jpeg'; jpegQuality: number; lowMemory: boolean; visionModel: string | null; overlayColor: 'amber' | 'blue' | 'cyan' | 'violet' | 'green'; overlayThickness: number; overlayMotion: 'off' | 'soft' | 'strong' }
+export const CU_DEFAULTS: CuSettings = { enabled: false, confirm: 'task', apps: [], maxActions: 25, maxMinutes: 10, retries: 2, maxSide: 1280, imageFormat: 'jpeg', jpegQuality: 70, lowMemory: false, visionModel: null, overlayColor: 'amber', overlayThickness: 3, overlayMotion: 'soft' };
 export interface CuChatAction { t: number; tool: string; label: string; window: string | null; risk: string; verdict: 'changed' | 'unchanged' | 'closed' | 'failed' | 'blocked' | 'rejected' | 'info'; detail: string; ms: number }
-export interface CuChatEntry { conversationId: string; windows: string[]; apps: string[]; screens: number[]; current: string | null; running: boolean; paused: false | 'pause' | 'user'; op: string | null; pending: { text: string; risk: string; reason: string } | null; startedAt: number | null; actions: number; history: CuChatAction[]; hasPreview: boolean; metrics: { snapshots: number; captureMsTotal: number; lastCaptureMs: number; bytesSent: number; lastBytes: number; imagesSent: number; imagesSkipped: number; visionDescriptions: number } }
+export interface CuChatEntry { conversationId: string; windows: string[]; apps: string[]; screens: number[]; current: string | null; running: boolean; paused: false | 'pause' | 'user'; op: string | null; pending: { text: string; risk: string; reason: string } | null; startedAt: number | null; actions: number; history: CuChatAction[]; hasPreview: boolean; frame?: { x: number; y: number; width: number; height: number; dpi: number } | null; metrics: { snapshots: number; captureMsTotal: number; lastCaptureMs: number; bytesSent: number; lastBytes: number; imagesSent: number; imagesSkipped: number; visionDescriptions: number } }
 export interface CuChatStatus { available: { ok: boolean; reason?: string }; active: boolean; chats: CuChatEntry[] }
-export type SearchProviderId = 'google' | 'google_cse' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
+export type SearchProviderId = 'google' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
 export interface ResearchInfo { enabled: boolean; provider: SearchProviderId; protection: string; providers: { id: SearchProviderId; name: string; engine: string; needs: string[]; pricing: string; limits: string; docs: string; warning?: string; hasKey: boolean | null; configured: boolean }[]; levels: Record<string, { label: string; seconds: number; requests: number; pages: number; rounds: number }> }
 
 export interface GitHubAccount { login: string; name: string | null; avatar: string | null; scopes: string[]; method: 'device' | 'pat'; expiresAt: number | null; needsReauth: boolean; active: boolean }
@@ -498,7 +582,7 @@ export interface DeviceFlow { id: string; userCode: string; verificationUri: str
 
 // ---- 0.8 (Phases 98–110)
 export interface WorkflowSource { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string; n?: number; site?: string; published?: string; modified?: string; author?: string; quality?: { tier: number; kind: string; label: string }; outdated?: boolean; passages?: string[] }
-export interface ResearchSummary { provider: string; engine: string; mode: string; level: string; queries: string[]; requests: number; ms: number; domains: number; notes: string[]; mandatory?: boolean; failed?: string; blocked?: boolean; providerQueries?: string[]; entryPointHtml?: string; toolCalls?: { name: string; arg: string; ok: boolean; found: number }[]; check?: { cited: number[]; invalid: number[]; weak: { sentence: string; n: number }[]; unverifiedApis: string[]; uncited: number[]; sdkConfirmed?: string[]; unsourcedUrls?: string[]; simulatedSearch?: string | null } }
+export interface ResearchSummary { provider: string; engine: string; mode: string; level: string; queries: string[]; requests: number; ms: number; domains: number; notes: string[]; check?: { cited: number[]; invalid: number[]; weak: { sentence: string; n: number }[]; unverifiedApis: string[]; uncited: number[] } }
 export interface Checkpoint { id: string; label: string; conversationId: string | null; messageId: string | null; createdAt: number; rolledBackAt: number | null; files: { path: string; versionId: string; existedBefore: boolean }[] }
 export interface TimelineEvent { at: number; messageId: string; kind: string; title: string; status: string; detail?: string; ms?: number; files?: string[]; model?: string | null }
 export interface KbDoc { id: string; name: string; kind: string; source: string; bytes: number; chunks: number; embedModel: string; dims: number; createdAt: number }
@@ -516,12 +600,109 @@ export interface TuningInfo {
   note: string;
 }
 export interface SkillManifest { id: string; name: string; version: string; author: string; description: string; instructions: string; permissions: string[]; unknownPermissions: string[]; minAppVersion: string | null; maxAppVersion: string | null; compatible: { ok: boolean; reason: string }; format: string; warnings: string[] }
+export interface EduQuestion {
+  id: string;
+  kind: 'mc' | 'tf' | 'short' | 'math';
+  prompt: string;
+  choices?: { id: string; text: string }[];
+  answer: string | boolean | number;
+  tolerance?: number;
+  image?: boolean;
+}
+export interface EduCourse {
+  id: string; name: string; section: string | null; courseState: string; alternateLink: string | null; role: string; error: string | null;
+  work: { id: string; title: string; description: string | null; state: string | null; due: string | null; alternateLink: string | null; maxPoints: number | null; workType: string | null; submission: { id: string; state: string; late: boolean | null; assignedGrade: number | null } | null }[];
+  materials: { id: string; title: string; description: string | null; alternateLink: string | null; links: { title: string; url: string }[] }[];
+  announcements: { id: string; text: string; creationTime: string | null; alternateLink: string | null }[];
+}
+export interface EduNote { id: string; subject: string; topic: string; mistake: string; createdAt: number; updatedAt: number }
+export interface EduDraft { id: string; title: string; body: string; courseId: string | null; courseworkId: string | null; updatedAt: number }
+export interface EduResearch { searched: boolean; reason?: string; provider?: string; engine?: string; queries?: string[]; notes?: string[]; sources?: { n: number; title: string; url: string; site: string; fetched: boolean; snippet: string }[] }
+export interface EduStatus {
+  config: { quiz: boolean; documents: boolean; injectMemory: boolean; mode: 'short' | 'lesson' | 'steps'; googleClientId: string };
+  assistance: boolean;
+  google: { google: 'not_configured' | 'not_connected' | 'connected' | 'error'; detail: string; configured: boolean; hasSecret: boolean; hasToken: boolean; grantedScope: string | null; expiresAt: number | null; protection: 'dpapi' | 'file-key'; scopes: string[] };
+  classroom: { fetchedAt: number | null; ok: boolean; httpStatus: number | null; error: string | null; warnings: string[]; courses: EduCourse[] };
+  research: { web: boolean; provider: string; configured: boolean };
+  privacy: string;
+  models: string[];
+  vision: string[];
+  voice: { uses: string; sttReady: boolean; ffmpeg: boolean; whisper: boolean };
+  tesseract: boolean;
+}
 export interface ReleaseInfo { tag: string; name: string; prerelease: boolean; publishedAt: string; notes: string; url: string; assets: { id: number; name: string; size: number; digest: string | null }[] }
+export interface ProviderModel { id: string; label?: string }
+export interface ProviderRow {
+  id: string;
+  spec: string;
+  name: string;
+  enabled: boolean;
+  baseUrl: string;
+  envVar: string;
+  manualModel: string;
+  priceInPerM: number | null;
+  priceOutPerM: number | null;
+  models: ProviderModel[];
+  listOk: boolean;
+  testOk: boolean;
+  lastError: string | null;
+  checkedAt: number | null;
+  group: 'local' | 'cloud' | 'custom';
+  selfHost: boolean;
+  tools: boolean;
+  reasoning: 'openai' | 'anthropic' | 'gemini' | 'none';
+  urlNote: string;
+  keyOptional: boolean;
+  hasKey: boolean;
+  keySource: 'env' | 'store' | 'none';
+  urlMissing: boolean;
+  status: string;
+}
+export interface ProviderCatalogItem {
+  id: string;
+  name: string;
+  group: 'local' | 'cloud' | 'custom';
+  selfHost: boolean;
+  defaultBaseUrl: string | null;
+  urlNote: string;
+  tools: boolean;
+  reasoning: ProviderRow['reasoning'];
+  keyOptional: boolean;
+  added: boolean;
+}
+export interface ProviderBoard {
+  privacy: 'local_only' | 'hybrid' | 'cloud';
+  requestUsd: number | null;
+  dailyUsd: number | null;
+  spentUsd: number;
+  spentDay: string;
+  providers: ProviderRow[];
+  catalog: ProviderCatalogItem[];
+}
+export interface ProviderMenu {
+  privacy: ProviderBoard['privacy'];
+  local: { providerId: string; name: string; ref: string; modelId: string; label?: string; tools: boolean }[];
+  cloud: { providerId: string; name: string; ref: string; modelId: string; label?: string; tools: boolean }[];
+}
 
 export const api = {
   status: () => req<OllamaStatus>('GET', '/api/ollama/status'),
+  contextPlan: (model: string, profile?: ContextProfileId, ctx?: number) => req<ContextPlanResponse>('GET', `/api/context/plan?model=${encodeURIComponent(model)}${profile ? `&profile=${profile}` : ''}${ctx ? `&ctx=${ctx}` : ''}`),
+  contextReport: (id: string) => req<{ report: ContextReport | null }>('GET', `/api/context/report/${id}`),
+  contextEvents: (model?: string) => req<{ events: RuntimeEvent[] }>('GET', `/api/context/events${model ? `?model=${encodeURIComponent(model)}` : ''}`),
+  clearContextEvents: (model?: string) => req<{ ok: true }>('DELETE', `/api/context/events${model ? `?model=${encodeURIComponent(model)}` : ''}`),
+  setContextProfile: (model: string, profile: ContextProfileId | null) => req<{ model: string }>('PUT', '/api/context/profile', { model, profile }),
   diagnostics: () => req<{ checks: { id: string; status: string; title: string; detail?: string; hint?: string }[]; endpoints: Record<string, string>; ollamaVersion: string | null }>('GET', '/api/diagnostics'),
   settings: () => req<Settings>('GET', '/api/settings'),
+  providers: () => req<ProviderBoard>('GET', '/api/providers'),
+  providerMenu: () => req<ProviderMenu>('GET', '/api/providers/menu'),
+  addProvider: (spec: string, name?: string) => req<ProviderBoard>('POST', '/api/providers', { spec, name }),
+  patchProvider: (id: string, patch: Partial<Pick<ProviderRow, 'name' | 'enabled' | 'baseUrl' | 'envVar' | 'manualModel' | 'priceInPerM' | 'priceOutPerM'>>) => req<ProviderBoard>('PATCH', `/api/providers/${id}`, patch),
+  removeProvider: (id: string) => req<ProviderBoard>('DELETE', `/api/providers/${id}`),
+  setProviderKey: (id: string, key: string) => req<ProviderBoard>('POST', `/api/providers/${id}/key`, { key }),
+  testProvider: (id: string) => req<ProviderBoard>('POST', `/api/providers/${id}/test`, {}),
+  refreshProviderModels: (id: string) => req<ProviderBoard>('POST', `/api/providers/${id}/models`, {}),
+  providerPrefs: (patch: { privacy?: ProviderBoard['privacy']; requestUsd?: number | null; dailyUsd?: number | null }) => req<ProviderBoard>('PATCH', '/api/providers/prefs', patch),
   updateSettings: (p: Partial<Settings>) => req<Settings>('PATCH', '/api/settings', p),
   models: () => req<{ models: ModelEntry[]; toolTests: Record<string, ToolTest> }>('GET', '/api/models'),
   skills: (projectId?: string) => req<SkillsResponse>('GET', `/api/skills${projectId ? `?projectId=${projectId}` : ''}`),
@@ -603,7 +784,7 @@ export const api = {
   runProbe: (n: string) => req<{ report: ProbeReport }>('POST', `/api/models/${encodeURIComponent(n)}/probe`, {}),
   toolTest: (n: string) => req<ToolTest>('POST', `/api/models/${encodeURIComponent(n)}/tooltest`, {}),
   decide: (streamId: string, callId: string, approve: boolean, note?: string) => req('POST', `/api/streams/${streamId}/decide`, { callId, approve, note }),
-  wsInfo: (w: WsRef) => req<{ root: string; name: string; previewBase: string }>('GET', `/api/ws/${w.kind}/${w.id}/info`),
+  wsInfo: (w: WsRef) => req<{ root: string; name: string; roots: Pick<ProjectRoot, "id" | "name">[]; previewBase: string }>('GET', `/api/ws/${w.kind}/${w.id}/info`),
   wsTree: (w: WsRef, path = '.', depth = 2) => req<{ entries: TreeEntry[] }>('GET', `/api/ws/${w.kind}/${w.id}/tree?path=${encodeURIComponent(path)}&depth=${depth}`),
   wsText: (w: WsRef, path: string) => req<FileData>('GET', `/api/ws/${w.kind}/${w.id}/text?path=${encodeURIComponent(path)}`),
   wsStat: (w: WsRef, path: string) => req<Artifact>('GET', `/api/ws/${w.kind}/${w.id}/stat?path=${encodeURIComponent(path)}`),
@@ -616,7 +797,7 @@ export const api = {
   createProject: (parent: string, name: string, template: 'empty' | 'web' | 'cpp' | 'python' | 'node') => req<Project>('POST', '/api/projects/create', { parent, name, template }),
   termShells: () => req<{ shells: TermProcess['shell'][]; platform: string; pty: boolean }>('GET', '/api/terminal/shells'),
   termList: () => req<{ processes: TermProcess[] }>('GET', '/api/terminal'),
-  termRun: (w: WsRef, shell: TermProcess['shell'], command: string) => req<TermProcess>('POST', '/api/terminal', { kind: w.kind, id: w.id, shell, command }),
+  termRun: (w: WsRef, shell: TermProcess['shell'], command: string) => req<TermProcess>('POST', '/api/terminal', { kind: w.kind, id: w.id, rootId: w.rootId, shell, command }),
   termInput: (id: string, text: string) => req('POST', `/api/terminal/${id}/input`, { text }),
   termStop: (id: string) => req('POST', `/api/terminal/${id}/stop`, {}),
   termRemove: (id: string) => req('DELETE', `/api/terminal/${id}`),
@@ -658,7 +839,7 @@ export const api = {
   projectSymbols: (id: string, q: string) => req<{ symbols: SymbolHit[] }>('GET', `/api/projects/${id}/symbols?q=${encodeURIComponent(q)}`),
   fileSymbols: (id: string, path: string) => req<{ symbols: SymbolHit[] }>('GET', `/api/projects/${id}/symbols?path=${encodeURIComponent(path)}`),
   projectDeps: (id: string, path: string) => req<{ imports: { target: string; resolved: string | null }[]; importedBy: string[] }>('GET', `/api/projects/${id}/deps?path=${encodeURIComponent(path)}`),
-  search: (q: string) => req<SearchResult>('GET', `/api/search?q=${encodeURIComponent(q)}`),
+  search: (q: string, signal?: AbortSignal) => req<SearchResult>('GET', `/api/search?q=${encodeURIComponent(q)}`, undefined, signal),
   backups: () => req<{ enabled: boolean; dir: string; backups: BackupInfo[]; restorePending: boolean; everyHours: number; keep: number }>('GET', '/api/backups'),
   createBackup: () => req<BackupInfo>('POST', '/api/backups', {}),
   deleteBackup: (name: string) => req('DELETE', `/api/backups/${encodeURIComponent(name)}`),
@@ -684,6 +865,11 @@ export const api = {
   importSettings: (data: unknown) => req<{ ok: boolean; applied: string[] }>('POST', '/api/settings/import', { data }),
   resetSettings: (scope: 'app' | 'models' | 'all') => req<Settings>('POST', '/api/settings/reset', { scope }),
   projects: () => req<{ projects: Project[] }>('GET', '/api/projects'),
+  addRoot: (id: string, path: string) => req<Project>('POST', `/api/projects/${id}/roots`, { path }),
+  toggleRoot: (id: string, rootId: string, enabled: boolean) => req<Project>('PATCH', `/api/projects/${id}/roots/${rootId}`, { enabled }),
+  removeRoot: (id: string, rootId: string) => req<Project>('DELETE', `/api/projects/${id}/roots/${rootId}`),
+  analyzeWorkspace: (id: string) => req<Job>('POST', `/api/projects/${id}/analyze`, {}),
+  activeFile: (id: string, path: string | null) => req('PUT', `/api/projects/${id}/active`, { path }),
   addProject: (path: string) => req<Project>('POST', '/api/projects', { path }),
   updateProject: (id: string, p: { name?: string; settings?: Project['settings'] }) => req<Project>('PATCH', `/api/projects/${id}`, p),
   openProject: (id: string) => req<Project>('POST', `/api/projects/${id}/open`, {}),
@@ -691,7 +877,7 @@ export const api = {
   tree: (id: string, path = '.', depth = 1) => req<{ entries: TreeEntry[] }>('GET', `/api/projects/${id}/tree?path=${encodeURIComponent(path)}&depth=${depth}`),
   readFile: (id: string, path: string) => req<FileData>('GET', `/api/projects/${id}/file?path=${encodeURIComponent(path)}`),
   writeFile: (id: string, path: string, content: string, expectedSha256: string | null) => req<Omit<FileData, 'content'>>('PUT', `/api/projects/${id}/file`, { path, content, expectedSha256 }),
-  searchProject: (id: string, q: string, glob?: string) => req<{ hits: { path: string; line: number; text: string }[] }>('GET', `/api/projects/${id}/search?q=${encodeURIComponent(q)}${glob ? `&glob=${encodeURIComponent(glob)}` : ''}`),
+  searchProject: (id: string, q: string, glob?: string) => req<{ hits: FileHit[] }>('GET', `/api/projects/${id}/search?q=${encodeURIComponent(q)}${glob ? `&glob=${encodeURIComponent(glob)}` : ''}`),
   browse: (path?: string) => req<{ path: string; parent: string | null; dirs: { name: string; path: string }[] }>('GET', `/api/fs/browse${path ? `?path=${encodeURIComponent(path)}` : ''}`),
   startAgent: (projectId: string, task: string, settings: AgentSettings) => req<{ id: string; status: RunStatus }>('POST', '/api/agent/runs', { projectId, task, settings }),
   agentRuns: (projectId: string) => req<{ runs: { id: string; mode: AgentMode; task: string; status: RunStatus; createdAt: number; changed: number }[] }>('GET', `/api/agent/runs?projectId=${projectId}`),
@@ -757,6 +943,41 @@ export const api = {
   jobs: () => req<{ jobs: Job[]; paused: boolean }>('GET', '/api/jobs'),
   job: (id: string) => req<Job>('GET', `/api/jobs/${id}`),
   cancelJob: (id: string) => req('POST', `/api/jobs/${id}/cancel`, {}),
+  educationStatus: () => req<EduStatus>('GET', '/api/education/status'),
+  educationConfig: (p: Partial<EduStatus['config']>) => req<EduStatus['config']>('PATCH', '/api/education/config', p),
+  educationSecret: (secret: string) => req<{ hasSecret: boolean }>('POST', '/api/education/google/secret', { secret }),
+  educationGoogleStart: () => req<{ id: string; url: string; redirectUri: string; scopes: string[] }>('POST', '/api/education/google/start', {}),
+  educationFlow: (id: string) => req<{ id: string; status: 'pending' | 'success' | 'error' | 'expired' | 'cancelled'; error?: string }>('GET', `/api/education/google/flow/${id}`),
+  educationGoogleCancel: (id: string) => req('DELETE', `/api/education/google/flow/${id}`),
+  educationGoogleDisconnect: () => req('DELETE', '/api/education/google', {}),
+  educationRefresh: () => req<EduStatus['classroom']>('POST', '/api/education/classroom/refresh', {}),
+  educationNotes: () => req<{ notes: EduNote[] }>('GET', '/api/education/notes'),
+  educationAddNote: (n: { subject: string; topic: string; mistake: string }) => req('POST', '/api/education/notes', n),
+  educationDeleteNote: (id: string) => req('DELETE', `/api/education/notes/${id}`),
+  educationDrafts: () => req<{ drafts: EduDraft[] }>('GET', '/api/education/drafts'),
+  educationSaveDraft: (d: { id?: string; title: string; body: string; courseId?: string | null; courseworkId?: string | null }) => req<EduDraft>('POST', '/api/education/drafts', d),
+  educationDeleteDraft: (id: string) => req('DELETE', `/api/education/drafts/${id}`),
+  educationResearch: (query: string) => req<EduResearch>('POST', '/api/education/research', { query }),
+  educationQuizGenerate: (b: { model: string; topic: string; count: number; includeImages: boolean }) => req<{ questions: EduQuestion[]; warnings: string[]; model: string; vision: boolean }>('POST', '/api/education/quiz/generate', b),
+  educationQuizGrade: (b: { questions: EduQuestion[]; answers: Record<string, string>; vision: boolean }) => req<{ items: { id: string; correct: boolean | null; given: string; expected: string; note?: string }[]; correct: number; graded: number }>('POST', '/api/education/quiz/grade', b),
+  educationQuizExplain: (b: { model: string; prompt: string; given: string; expected: string }) => req<{ explanation: string }>('POST', '/api/education/quiz/explain', b),
+  educationExtract: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    return req<{ format: string; readable: boolean; text: string; warnings: string[] }>('POST', '/api/education/extract', fd);
+  },
+  educationGenerate: async (b: { title: string; markdown: string; format: 'pdf' | 'docx' | 'xlsx' | 'pptx' }) => {
+    const r = await fetch('/api/education/generate', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nexus-client': '1' }, body: JSON.stringify(b) });
+    if (!r.ok) {
+      const t = await r.text();
+      let msg = t;
+      try { msg = JSON.parse(t).error ?? t; } catch { /* keep text */ }
+      throw new ApiError(r.status, msg);
+    }
+    const cd = r.headers.get('content-disposition') ?? '';
+    const star = /filename\*=UTF-8''([^;]+)/.exec(cd)?.[1];
+    return { blob: await r.blob(), name: star ? decodeURIComponent(star) : `study-notes.${b.format}` };
+  },
 };
 
 export const frameUrl = (id: string, t: number, w = 320) => `/api/media/${id}/frame?t=${t.toFixed(2)}&w=${w}`;

@@ -7,8 +7,8 @@ import { MenuItem, Popover } from './Popover';
 
 const CONTROL_NOTE: Record<string, string> = {
   levels: 'Модель принимает уровни мышления Ollama (think: low / medium / high).',
-  boolean: 'Модель умеет только включать и выключать мышление. Нативных уровней нет: уровни Nexus отличаются включением think, лимитом вывода и дополнительными проходами проверки.',
-  none: 'Модель не сообщает о поддержке мышления. Уровни меняют только лимит вывода и дополнительные проходы проверки, которые делает сам Nexus.',
+  boolean: 'Модель умеет только включать и выключать мышление. Нативных уровней нет: уровни Kovrelon отличаются включением think, лимитом вывода и дополнительными проходами проверки.',
+  none: 'Модель не сообщает о поддержке мышления. Уровни меняют только лимит вывода и дополнительные проходы проверки, которые делает сам Kovrelon.',
 };
 
 const thinkText = (think: boolean | string | undefined, control: string) =>
@@ -20,7 +20,7 @@ export function ReasoningMenu({ value, plan, onChange }: { value: ReasoningLevel
   const control = plan?.reasoning[0]?.control ?? 'none';
   const apply = async (v: ReasoningLevel | undefined, close: () => void) => {
     close();
-    if (v === 'max' && !(await confirmDialog({ title: 'Включить максимальный уровень?', body: 'Nexus сделает три прохода: ответ, критику и исправленную версию. Это примерно в 3 раза дольше; длинные рассуждения занимают контекст и память KV-кэша. Точность это не гарантирует.', okLabel: 'Включить' }))) return;
+    if (v === 'max' && !(await confirmDialog({ title: 'Включить максимальный уровень?', body: 'Kovrelon сделает три прохода: ответ, критику и исправленную версию. Это примерно в 3 раза дольше; длинные рассуждения занимают контекст и память KV-кэша. Точность это не гарантирует.', okLabel: 'Включить' }))) return;
     onChange(v);
   };
   const label = value ? t(`r.${value}` as TKey) : 'Авто';
@@ -38,7 +38,7 @@ export function ReasoningMenu({ value, plan, onChange }: { value: ReasoningLevel
           <div className="pop-head">Рассуждение</div>
           <div className="px-2.5 pb-1.5 text-[11.5px] text-muted">{plan ? CONTROL_NOTE[control] : 'Нет данных о модели.'}</div>
           <MenuItem active={!value} onClick={() => void apply(undefined, close)}>
-            <span className="flex-1"><span className="block text-[13px] text-text">Авто</span><span className="block text-[11.5px] text-muted">Настройки модели по умолчанию, Nexus ничего не меняет</span></span>
+            <span className="flex-1"><span className="block text-[13px] text-text">Авто</span><span className="block text-[11.5px] text-muted">Настройки модели по умолчанию, Kovrelon ничего не меняет</span></span>
           </MenuItem>
           {LEVELS.map((l) => {
             const p = plan?.reasoning.find((r) => r.level === l);

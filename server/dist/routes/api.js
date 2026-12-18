@@ -18,7 +18,7 @@ import { newId } from '../lib/ids.js';
 import { HARDWARE_PRESETS, CONTEXT_STEPS, CONTEXT_TRADEOFFS, estimateContext } from '../services/hardware.js';
 import { planReasoning, REASONING_LEVELS } from '../ollama/reasoning.js';
 import { redact } from '../lib/redact.js';
-const ModelName = z.string().min(1).max(200).regex(/^[A-Za-z0-9._\-:/]+$/, 'invalid model name');
+const ModelName = z.string().min(1).max(300).regex(/^[A-Za-z0-9._\-:\/]+$/, 'invalid model name');
 function sendError(reply, e) {
     if (e instanceof z.ZodError)
         return reply.code(400).send({ error: 'Validation failed', issues: e.issues });
@@ -32,7 +32,7 @@ function sendError(reply, e) {
 export async function apiRoutes(app, ctx) {
     const { repo, models, chat, settings, streams, cfg } = ctx;
     const uploadsDir = path.join(cfg.dataDir, 'uploads');
-    app.get('/api/health', async () => ({ ok: true, app: 'nexus-ai-studio', version: ctx.version, activeStreams: streams.size }));
+    app.get('/api/health', async () => ({ ok: true, app: 'kovrelon-studio', version: ctx.version, activeStreams: streams.size }));
     // ---------- Ollama status & diagnostics ----------
     app.get('/api/ollama/status', async () => {
         const client = ctx.client();
@@ -85,8 +85,8 @@ export async function apiRoutes(app, ctx) {
                 themePreset: SettingsSchema.shape.themePreset.optional(),
                 uiScale: SettingsSchema.shape.uiScale.optional(),
                 computerUse: SettingsSchema.shape.computerUse.optional(),
+                contextEngine: SettingsSchema.shape.contextEngine.optional(),
                 research: SettingsSchema.shape.research.optional(),
-                loopGuard: SettingsSchema.shape.loopGuard.optional(),
                 knowledge: SettingsSchema.shape.knowledge.optional(),
                 voice: SettingsSchema.shape.voice.optional(),
                 perfProfile: SettingsSchema.shape.perfProfile.optional(),
@@ -97,11 +97,12 @@ export async function apiRoutes(app, ctx) {
                 .parse(req.body);
             // zod 4 fills defaults inside .optional(): keep only the keys the client actually sent,
             // otherwise a partial PATCH (e.g. only computerUse) would reset routing, memory, network…
-            const sent = new Set(Object.keys((req.body ?? {})));
+            const raw = (req.body && typeof req.body === 'object' ? req.body : {});
+            const sent = new Set(Object.keys(raw));
             for (const k of Object.keys(body))
                 if (!sent.has(k))
                     delete body[k];
-            const s = settings.update(body);
+            const s = settings.update(body, raw);
             ctx.resetClient();
             if (body.pauseBackground !== undefined)
                 ctx.jobs.setPaused(body.pauseBackground);
@@ -124,7 +125,7 @@ export async function apiRoutes(app, ctx) {
     app.post('/api/models/:name/tooltest', async (req, reply) => {
         try {
             const name = ModelName.parse(req.params.name);
-            return await runToolTest({ db: ctx.db, client: ctx.client(), models, history: ctx.fileHistory, tmpRoot: path.join(cfg.dataDir, 'cache'), model: name, numCtx: settings.get().toolNumCtx });
+            return await runToolTest({ contextEngine: ctx.contextEngine, db: ctx.db, client: ctx.client(), models, history: ctx.fileHistory, tmpRoot: path.join(cfg.dataDir, 'cache'), model: name, numCtx: settings.get().toolNumCtx });
         }
         catch (e) {
             return sendError(reply, e);
@@ -391,7 +392,7 @@ export async function apiRoutes(app, ctx) {
         const safeName = c.title.replace(/[^\p{L}\p{N}\-_ ]/gu, '').trim().slice(0, 60) || 'chat';
         if (format === 'json') {
             reply.header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(safeName)}.json`);
-            return { exportedAt: new Date().toISOString(), app: 'Nexus AI Studio', conversation: c, messages: msgs };
+            return { exportedAt: new Date().toISOString(), app: 'Kovrelon Studio', conversation: c, messages: msgs };
         }
         const lines = [`# ${c.title}`, '', `- Модель: ${c.model ?? '—'}`, `- Режим: ${c.mode}`, `- Экспорт: ${new Date().toISOString()}`, ''];
         for (const m of msgs) {
@@ -499,6 +500,7 @@ export async function apiRoutes(app, ctx) {
                 step: (d) => sse.send('step', d),
                 done: (d) => sse.send('done', d),
                 error: (d) => sse.send('error', d),
+                notice: (d) => sse.send('notice', d),
             });
         }
         catch (e) {

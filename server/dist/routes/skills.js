@@ -9,17 +9,18 @@ export async function skillRoutes(app, ctx) {
     app.get('/api/skills', async (req) => {
         const q = z.object({ projectId: z.string().uuid().optional() }).parse(req.query);
         const s = settings.get();
-        const [list, mt, whisper, smi, gh] = await Promise.all([
+        const [list, mt, whisper, smi, gh, g] = await Promise.all([
             models.list().catch(() => []),
             mediaTools({ ffmpegPath: s.ffmpegPath, ffprobePath: s.ffprobePath }).catch(() => ({ ffmpeg: null, ffprobe: null })),
             findWhisper(s.whisperPath).catch(() => null),
             s.nvidiaSmiPath ? Promise.resolve(hasFile(s.nvidiaSmiPath) ? s.nvidiaSmiPath : null) : which('nvidia-smi'),
             github.status().catch(() => null),
+            ctx.education.googleState().catch(() => ({ google: 'error', detail: 'Статус Google Classroom не прочитан' })),
         ]);
         const proj = q.projectId ? (projects.get(q.projectId)?.settings.skills ?? {}) : {};
         const enabled = { ...s.skills, ...proj };
         return {
-            skills: builtinSkills({ models: list, ffmpeg: !!(mt.ffmpeg && mt.ffprobe), whisper: !!whisper, nvidiaSmi: !!smi, githubConfigured: !!gh?.configured, githubConnected: !!gh?.connected }, enabled),
+            skills: builtinSkills({ models: list, ffmpeg: !!(mt.ffmpeg && mt.ffprobe), whisper: !!whisper, nvidiaSmi: !!smi, githubConfigured: !!gh?.configured, githubConnected: !!gh?.connected, education: g }, enabled),
             custom: s.customSkills.map((c) => ({ ...c, enabled: enabled[c.id] ?? true })),
             projectOverrides: proj,
             allTools: ALL_TOOL_NAMES,

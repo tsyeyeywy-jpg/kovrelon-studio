@@ -28,7 +28,7 @@ export function loadConfig(overrides = {}) {
             fileCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
         }
         catch (e) {
-            console.error(`[nexus] config.json is not valid JSON, ignoring: ${e.message}`);
+            console.error(`[Kovrelon] config.json is not valid JSON, ignoring: ${e.message}`);
         }
     }
     const env = {};

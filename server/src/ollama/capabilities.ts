@@ -116,7 +116,7 @@ function dedupe<T>(a: T[]): T[] {
   return [...new Set(a)];
 }
 
-export const SUPPORTED_OPTION_KEYS = ['temperature', 'top_p', 'top_k', 'num_ctx', 'num_predict', 'repeat_penalty', 'seed', 'stop'] as const;
+export const SUPPORTED_OPTION_KEYS = ['temperature', 'top_p', 'top_k', 'num_ctx', 'num_predict', 'repeat_penalty', 'seed', 'stop', 'num_gpu', 'num_batch'] as const;
 
 export interface CompatInput {
   model: string;

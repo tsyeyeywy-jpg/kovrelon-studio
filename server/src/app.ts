@@ -56,8 +56,14 @@ import { SummaryRepo } from './services/context.js';
 import { KnowledgeBase } from './services/knowledge.js';
 import { WebSearch, type WebProvider } from './services/web.js';
 import { intelligenceRoutes } from './routes/intelligence.js';
+import { educationRoutes } from './routes/education.js';
+import { EducationService } from './education/service.js';
+import { ProviderService } from './providers/service.js';
+import { providerRoutes } from './routes/providers.js';
+import { ContextEngine } from './context/engine.js';
+import { contextRoutes } from './routes/context.js';
 
-export const VERSION = '0.9.1-beta';
+export const VERSION = '1.0.0-rc.2';
 
 export interface AppContext {
   cfg: AppConfig;
@@ -86,6 +92,9 @@ export interface AppContext {
   summaries: SummaryRepo;
   kb: KnowledgeBase;
   web: WebSearch;
+  education: EducationService;
+  providers: ProviderService;
+  contextEngine: ContextEngine;
   client(): OllamaClient;
   resetClient(): void;
   version: string;
@@ -155,34 +164,39 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
     // 0.9: verified research (Phases 132–143) replaces the 0.8 single-provider lookup.
     let researchInfo: WorkflowStep['research'];
     const plan = research.plan(conv, query);
-    const provider = st.research.provider;
-    if (plan && 'skip' in plan) {
-      notes.push(plan.skip);
-      // An explicitly requested search that could not run is reported in the answer itself (0.9.1).
-      if (plan.mandatory) researchInfo = { provider, engine: provider, mode: conv.options.webMode ?? 'google', level: '-', queries: [], requests: 0, ms: 0, domains: 0, notes: [plan.skip], mandatory: true, failed: plan.skip, providerQueries: [] };
-    } else if (plan) {
+    if (plan && 'skip' in plan) notes.push(plan.skip);
+    else if (plan) {
       try {
         const r = await research.run(query, plan.mode, plan.level, signal, hooks?.progress ?? (() => {}), hooks?.llm, conv.id);
         const text = r.text.length > budget ? `${r.text.slice(0, budget)}\n… [фрагменты обрезаны под контекст модели]\n</research_sources>` : r.text;
-        if (text && !r.failed) parts.push(text);
+        if (text) parts.push(text);
         for (const x of r.sources) sources.push({ kind: 'web', n: x.n, title: x.title, url: x.url, site: x.site, published: x.published, modified: x.modified, author: x.author, quality: x.quality, outdated: x.outdated, passages: x.passages, snippet: (x.passages[0] ?? x.snippet).slice(0, 400), fetched: x.fetched, error: x.error });
-        researchInfo = { provider: r.provider, engine: r.engine, mode: r.mode, level: r.level, queries: r.queries, requests: r.requests, ms: r.ms, domains: r.domains, notes: r.notes, mandatory: plan.mandatory, failed: r.failed, providerQueries: r.providerQueries, entryPointHtml: r.entryPointHtml };
-        notes.push(r.failed ? `Поиск (${r.engine}) не дал источников: ${r.failed}` : `Поиск (${r.engine}): запросов ${r.queries.length}, прочитано страниц ${r.sources.filter((x) => x.fetched).length} с ${r.domains} сайтов, ${(r.ms / 1000).toFixed(1)} с.`);
-        hooks?.progress({ stage: 'answer', label: r.failed ? 'Поиск не удался' : 'Готовлю ответ' });
+        researchInfo = { provider: r.provider, engine: r.engine, mode: r.mode, level: r.level, queries: r.queries, requests: r.requests, ms: r.ms, domains: r.domains, notes: r.notes };
+        notes.push(`Поиск (${r.engine}): запросов ${r.queries.length}, прочитано страниц ${r.sources.filter((x) => x.fetched).length} с ${r.domains} сайтов, ${(r.ms / 1000).toFixed(1)} с.`);
+        hooks?.progress({ stage: 'answer', label: 'Готовлю ответ' });
       } catch (e) {
         if (signal.aborted) throw e;
-        const msg = `Веб-поиск не удался: ${(e as Error).message}`;
-        notes.push(msg);
-        researchInfo = { provider, engine: provider, mode: plan.mode, level: plan.level, queries: [], requests: 0, ms: 0, domains: 0, notes: [msg], mandatory: plan.mandatory, failed: msg, providerQueries: [] };
+        notes.push(`Веб-поиск не удался: ${(e as Error).message}`);
       }
     }
     return { text: parts.join('\n\n'), notes, sources, research: researchInfo };
   };
-  const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, { workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer, research, summaries, extraContext });
-  const agent = new AgentManager({ db, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
+  const education = new EducationService({ dataDir: cfg.dataDir, settings: () => settings.get(), memory, research, secrets: new TokenStore(cfg.dataDir) });
+  const providers = new ProviderService(settings, new TokenStore(cfg.dataDir));
+  const contextEngine = new ContextEngine(db, { client: () => getClient(), models, settings: () => settings.get().contextEngine, smiPath: () => settings.get().nvidiaSmiPath });
+  const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, {
+    contextEngine,
+    workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer, summaries, extraContext,
+    educationBlock: (conv) => {
+      const proj = conv.projectId ? ((projects.get(conv.projectId)?.settings.skills ?? {}) as Record<string, boolean>) : {};
+      const enabled = (proj.education ?? settings.get().skills.education) !== false;
+      return education.promptFor({ enabled, education: conv.options.education, educationMode: conv.options.educationMode });
+    },
+  }, providers);
+  const agent = new AgentManager({ db, contextEngine, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
   const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
   const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });
-  const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, research, summaries, kb, web, client: getClient, resetClient: () => (client = null), version: VERSION };
+  const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { contextEngine, client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, research, summaries, kb, web, education, providers, contextEngine, client: getClient, resetClient: () => (client = null), version: VERSION };
 
   // Recover messages left 'streaming' by a crash or forced shutdown.
   db.prepare("UPDATE messages SET status = CASE WHEN content = '' THEN 'error' ELSE 'interrupted' END, error = COALESCE(error, 'Server stopped during generation') WHERE status = 'streaming'").run();
@@ -209,11 +223,14 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
   await skillRoutes(app, ctx);
   await cuRoutes(app, ctx);
   await researchRoutes(app, ctx);
+  await providerRoutes(app, ctx);
+  await contextRoutes(app, ctx);
   await verifyRoutes(app, ctx);
   await intelRoutes(app, ctx);
   await backupRoutes(app, ctx);
   await storageRoutes(app, ctx);
   await intelligenceRoutes(app, ctx);
+  await educationRoutes(app, ctx);
   ctx.backups.start();
 
   const webDir = cfg.webDir ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
@@ -224,7 +241,7 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
       return reply.sendFile('index.html');
     });
   } else {
-    app.get('/', async () => ({ message: 'Nexus AI Studio API is running. Web UI not built: run `npm run build`.' }));
+    app.get('/', async () => ({ message: 'Kovrelon Studio API is running. Web UI not built: run `npm run build`.' }));
   }
 
   // Periodic cleanup of abandoned uploads (not attached to any message after 24h).
@@ -242,8 +259,9 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
     agent.stopAll();
     monitor.stopAll();
     github.stopAll();
+    education.auth.stopAll();
     ctx.terminal.stopAll();
-    ctx.cu.stop('Сервер Nexus останавливается');
+    ctx.cu.stop('Сервер Kovrelon останавливается');
     jobs.cancelAll();
     db.close();
   });

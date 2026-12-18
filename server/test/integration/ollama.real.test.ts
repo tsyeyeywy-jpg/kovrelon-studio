@@ -17,8 +17,8 @@ beforeAll(async () => {
   try {
     const { version } = await client.version();
     if (/mock/i.test(version)) {
-      // The Nexus test mock answers on this address: these tests must not count it as real Ollama.
-      console.warn(`[integration] ${url} is the Nexus mock (${version}), not real Ollama: all tests skipped.`);
+      // The Kovrelon test mock answers on this address: these tests must not count it as real Ollama.
+      console.warn(`[integration] ${url} is the Kovrelon mock (${version}), not real Ollama: all tests skipped.`);
       return;
     }
     reachable = true;

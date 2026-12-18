@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { CuAction, CuActResult, CuApp, CuHelper, CuScreen, CuSnapshot, CuWindow, SnapshotOptions } from './types.js';
+import type { CuAction, CuActResult, CuApp, CuHelper, CuPointer, CuScreen, CuSnapshot, CuWindow, SnapshotOptions } from './types.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** server/assets/cu/NexusCu.cs (same relative place in dist/ and src/). */
@@ -18,7 +18,6 @@ export class WindowsHelper implements CuHelper {
   readonly available = process.platform === 'win32';
   readonly reason = process.platform === 'win32' ? undefined : 'Computer Use работает только в Windows (нужны UI Automation и PrintWindow)';
   private proc: ChildProcess | null = null;
-  private buf = '';
   private seq = 0;
   private pending = new Map<number, { resolve(v: unknown): void; reject(e: Error): void; timer: NodeJS.Timeout }>();
   private ready: Promise<void> | null = null;
@@ -36,15 +35,16 @@ export class WindowsHelper implements CuHelper {
     this.ready = new Promise((resolve, reject) => {
       const p = spawn(exe, ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
       this.proc = p;
+      let buf = '';
       let err = '';
       const t = setTimeout(() => reject(new Error('Помощник Computer Use не запустился за 30 секунд')), 30_000);
       p.stderr!.on('data', (d: Buffer) => (err += d.toString('utf8')).length > 4000 && (err = err.slice(-4000)));
       p.stdout!.on('data', (d: Buffer) => {
-        this.buf += d.toString('utf8');
+        buf += d.toString('utf8');
         let i;
-        while ((i = this.buf.indexOf('\n')) >= 0) {
-          const line = this.buf.slice(0, i).trim();
-          this.buf = this.buf.slice(i + 1);
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
           if (!line) continue;
           let msg: { ready?: boolean; id?: number; ok?: boolean; result?: unknown; error?: string };
           try {
@@ -68,6 +68,7 @@ export class WindowsHelper implements CuHelper {
         clearTimeout(t);
         const e = new Error(`Помощник Computer Use завершился (код ${code})${err ? `: ${err.trim().split('\n').slice(-3).join(' ')}` : ''}`);
         reject(e);
+        if (this.proc !== p) return;
         for (const w of this.pending.values()) (clearTimeout(w.timer), w.reject(e));
         this.pending.clear();
         this.proc = null;
@@ -79,7 +80,9 @@ export class WindowsHelper implements CuHelper {
 
   private async call<T>(cmd: Record<string, unknown>, timeoutMs = 20_000): Promise<T> {
     if (!this.available) throw new Error(this.reason);
-    await this.start();
+    const ready = this.start();
+    await ready;
+    if (this.ready !== ready || !this.proc) throw new Error('Сеанс Computer Use завершён');
     const id = ++this.seq;
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => (this.pending.delete(id), reject(new Error('Помощник не ответил вовремя'))), timeoutMs);
@@ -100,8 +103,8 @@ export class WindowsHelper implements CuHelper {
   apps() {
     return this.call<CuApp[]>({ cmd: 'apps' }, 30_000);
   }
-  launch(kind: CuApp['kind'] | 'url' | 'settings', target: string) {
-    return this.call<CuActResult & { pid?: number }>({ cmd: 'launch', kind, target }, 15_000);
+  launch(kind: 'app' | 'steam' | 'url' | 'settings' | 'exe' | 'focus', target: string) {
+    return this.call<CuActResult & { pid?: number; hwnd?: string; focused?: boolean }>({ cmd: 'launch', kind, target }, 20_000);
   }
   screens() {
     return this.call<CuScreen[]>({ cmd: 'screens' });
@@ -113,6 +116,9 @@ export class WindowsHelper implements CuHelper {
   async alive(hwnd: string) {
     return this.call<boolean>({ cmd: 'alive', hwnd }, 5_000);
   }
+  pointer() {
+    return this.call<CuPointer>({ cmd: 'pointer' }, 5_000);
+  }
   act(hwnd: string, action: CuAction) {
     return this.call<CuActResult>({ cmd: 'act', hwnd, action });
   }
@@ -121,6 +127,11 @@ export class WindowsHelper implements CuHelper {
     this.proc = null;
     this.ready = null;
     if (!p) return;
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error('Сеанс Computer Use завершён'));
+    }
+    this.pending.clear();
     try {
       p.stdin?.end();
       p.kill();

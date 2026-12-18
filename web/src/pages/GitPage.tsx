@@ -54,7 +54,7 @@ export default function GitPage() {
   const push = async () => {
     if (!st?.branch) return;
     const remote = st.remotes[0]?.name ?? 'origin';
-    if (!(await confirmDialog({ title: `Отправить ветку ${st.branch} в ${remote}?`, body: `Это изменит удалённый репозиторий (${st.remotes[0]?.url ?? remote}). Коммитов к отправке: ${st.ahead || 'неизвестно (нет upstream)'}. Действие нельзя отменить из Nexus.`, okLabel: 'Отправить (push)' }))) return;
+    if (!(await confirmDialog({ title: `Отправить ветку ${st.branch} в ${remote}?`, body: `Это изменит удалённый репозиторий (${st.remotes[0]?.url ?? remote}). Коммитов к отправке: ${st.ahead || 'неизвестно (нет upstream)'}. Действие нельзя отменить из Kovrelon.`, okLabel: 'Отправить (push)' }))) return;
     try {
       const r = await api.gitPush(pid, remote, st.branch, !st.upstream);
       toast('ok', r.output.split('\n').slice(-1)[0] || 'Отправлено');
@@ -72,7 +72,7 @@ export default function GitPage() {
     const remote = st.remotes.find((r) => /github\.com/.test(r.url))?.name ?? 'origin';
     if (!(await confirmDialog({ title: 'Создать черновик pull request на GitHub?', body: `«${title}»: ${st.branch} → ${base} в ${st.remotes.find((r) => r.name === remote)?.url}. PR будет создан как черновик (draft). Это публичное действие в удалённом репозитории.`, okLabel: 'Создать PR' }))) return;
     try {
-      const r = await api.githubCreatePull(pid, { title, body: 'Создано в Nexus AI Studio.', head: st.branch, base, draft: true, remote });
+      const r = await api.githubCreatePull(pid, { title, body: 'Создано в Kovrelon Studio.', head: st.branch, base, draft: true, remote });
       toast('ok', `PR #${r.number}: ${r.url}`);
     } catch (e) {
       err(e);
@@ -196,7 +196,7 @@ function GitHubAuth({ gh, setGh }: { gh: GitHubStatus | null; setGh: (s: GitHubS
   );
 }
 
-/** OAuth device flow: GitHub shows a code page; no password or token is typed into Nexus. */
+/** OAuth device flow: GitHub shows a code page; no password or token is typed into Kovrelon. */
 function DeviceLogin({ gh, onDone, compact }: { gh: GitHubStatus | null; onDone: (s: GitHubStatus) => void; compact?: boolean }) {
   const toast = useApp((s) => s.toast);
   const [flow, setFlow] = useState<DeviceFlow | null>(null);

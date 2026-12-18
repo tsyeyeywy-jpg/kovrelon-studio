@@ -1,5 +1,5 @@
 // Build build/icon.png (512) and build/icon.ico (16–256, PNG-compressed entries)
-// from the Nexus logo SVG. Rendering uses headless Chrome via puppeteer-core if
+// from the Kovrelon logo SVG. Rendering uses headless Chrome via puppeteer-core if
 // available (PUPPETEER_CORE=path, CHROME=path); the committed icons are reused otherwise.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,7 @@ fs.mkdirSync(build, { recursive: true });
 const svg = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">
 <defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#6d28d9"/></linearGradient><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
 <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#b)"/><rect x="1" y="1" width="30" height="15" rx="8" fill="url(#h)"/>
-<path d="M9.5 23V9h3.2l6.8 9.1V9h3v14h-3.1l-6.9-9.2V23z" fill="#fff"/><path d="M19.5 9h3v4.2z" fill="#22d3ee" opacity=".9"/>
+<path d="M9.5 9h3.2v5.7L18.1 9h3.9l-6.2 6.5L22.5 23h-4l-4.7-5.5-1.1 1.2V23H9.5z" fill="#fff"/><circle cx="24.6" cy="21.6" r="1.5" fill="#22d3ee"/>
 </svg>`;
 
 const pp = process.env.PUPPETEER_CORE;

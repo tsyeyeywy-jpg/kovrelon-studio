@@ -6,7 +6,7 @@ import { Popover } from './composer/Popover';
 
 export const VERDICT: Record<string, { label: string; cls: string; hint: string }> = {
   reliable: { label: 'надёжно', cls: 'text-ok', hint: 'Модель вызвала инструменты штатно, файл создан и прочитан' },
-  adapter: { label: 'через адаптер', cls: 'text-cyan', hint: 'Модель пишет вызовы текстом; Nexus распознаёт их адаптером' },
+  adapter: { label: 'через адаптер', cls: 'text-cyan', hint: 'Модель пишет вызовы текстом; Kovrelon распознаёт их адаптером' },
   partial: { label: 'частично', cls: 'text-warn', hint: 'Вызовы были, но тест прошёл не полностью' },
   failed: { label: 'не прошла', cls: 'text-danger', hint: 'Файл не создан или ответ неверный: лучше ручной режим' },
   unsupported: { label: 'нет инструментов', cls: 'text-faint', hint: 'Ollama не сообщает capability "tools" для этой модели' },

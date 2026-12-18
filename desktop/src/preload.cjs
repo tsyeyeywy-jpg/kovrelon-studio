@@ -1,4 +1,4 @@
-// Narrow bridge for the Nexus page. Each call maps to one validated handler in
+// Narrow bridge for the Kovrelon page. Each call maps to one validated handler in
 // main.mjs; there is no way to run arbitrary programs or read arbitrary files from here
 // (the only launch is runInstaller: a checksum-verified file in data/updates, after a native confirm).
 const { contextBridge, ipcRenderer } = require('electron');
@@ -19,5 +19,6 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   info: () => call('nexus:info'),
   openPath: (which) => call('nexus:openPath', String(which)),
   cuArm: (on, opts) => call('nexus:cuArm', !!on, { esc: !!opts?.esc }),
+  cuOverlay: (state) => call('nexus:cuOverlay', state && typeof state === 'object' ? state : { on: false }),
   runInstaller: (file) => call('nexus:runInstaller', String(file)),
 });

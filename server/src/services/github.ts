@@ -115,8 +115,8 @@ export function scopesFor(opts: { privateRepos: boolean }): string[] {
 
 export const SCOPE_INFO: Record<string, string> = {
   'read:user': 'имя, логин и аватар вашего профиля',
-  public_repo: 'публичные репозитории: просмотр, клонирование, push и pull request (только после вашего подтверждения в Nexus)',
-  repo: 'публичные и приватные репозитории: просмотр, клонирование, push и pull request (только после вашего подтверждения в Nexus)',
+  public_repo: 'публичные репозитории: просмотр, клонирование, push и pull request (только после вашего подтверждения в Kovrelon)',
+  repo: 'публичные и приватные репозитории: просмотр, клонирование, push и pull request (только после вашего подтверждения в Kovrelon)',
 };
 
 const GH_TOKEN_RE = /^(gh[pousr]_[A-Za-z0-9_]{20,255}|github_pat_[A-Za-z0-9_]{20,255})$/;
@@ -221,7 +221,7 @@ export class GitHubService {
     let r: Response;
     try {
       r = await fetch(`${this.apiBase}/repos/${repo}/releases?per_page=30`, {
-        headers: { ...(acct?.token ? { authorization: `Bearer ${acct.token}` } : {}), accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'nexus-ai-studio' },
+        headers: { ...(acct?.token ? { authorization: `Bearer ${acct.token}` } : {}), accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'kovrelon-studio' },
         signal: AbortSignal.timeout(20_000),
       });
     } catch (e) {
@@ -248,7 +248,7 @@ export class GitHubService {
     this.ensureOnline();
     const acct = await this.active().catch(() => null);
     const r = await fetch(`${this.apiBase}/repos/${repo}/releases/assets/${assetId}`, {
-      headers: { ...(acct?.token ? { authorization: `Bearer ${acct.token}` } : {}), accept: 'application/octet-stream', 'user-agent': 'nexus-ai-studio' },
+      headers: { ...(acct?.token ? { authorization: `Bearer ${acct.token}` } : {}), accept: 'application/octet-stream', 'user-agent': 'kovrelon-studio' },
       redirect: 'follow',
       signal: AbortSignal.any([AbortSignal.timeout(30 * 60_000), ...(signal ? [signal] : [])]),
     });
@@ -280,7 +280,7 @@ export class GitHubService {
     try {
       r = await fetch(this.apiBase + p, {
         method,
-        headers: { authorization: `Bearer ${t}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'nexus-ai-studio', ...(body ? { 'content-type': 'application/json' } : {}) },
+        headers: { authorization: `Bearer ${t}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'kovrelon-studio', ...(body ? { 'content-type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(20_000),
       });
@@ -417,7 +417,7 @@ export class GitHubService {
     this.ensureOnline();
     const r = await fetch(this.webBase + p, {
       method: 'POST',
-      headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'nexus-ai-studio' },
+      headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'kovrelon-studio' },
       body: new URLSearchParams(params).toString(),
       signal: AbortSignal.timeout(20_000),
     }).catch((e: Error) => {
@@ -611,7 +611,7 @@ export class GitHubService {
   async push(ws: Workspace, remote: string, branch: string, setUpstream: boolean) {
     this.ensureOnline();
     const { env, scrub } = await this.gitEnv();
-    const r = await run('git', ['--no-pager', 'push', ...(setUpstream ? ['-u'] : []), remote, branch], { cwd: ws.root, env, timeoutMs: 120_000 });
+    const r = await run('git', ['--no-pager', 'push', ...(setUpstream ? ['-u'] : []), remote, branch], { cwd: ws.resolve('.', { mustExist: true }), env, timeoutMs: 120_000 });
     if (r.code !== 0) throw new GitHubError(scrub(r.stderr || r.stdout).trim().slice(0, 2000) || 'git push не удался');
     return { output: scrub(r.stderr + r.stdout).trim() };
   }

@@ -9,7 +9,7 @@ export async function terminalRoutes(app, ctx) {
     app.post('/api/terminal', async (req, reply) => {
         try {
             const b = z
-                .object({ kind: z.enum(['project', 'chat']), id: z.string().uuid(), shell: z.enum(['powershell', 'pwsh', 'cmd', 'sh']), command: z.string().min(1).max(4000), cwd: z.string().max(1024).optional() })
+                .object({ kind: z.enum(['project', 'chat']), id: z.string().uuid(), shell: z.enum(['powershell', 'pwsh', 'cmd', 'sh']), command: z.string().min(1).max(4000), rootId: z.string().uuid().optional(), rootName: z.string().optional(), relativePath: z.string().max(1024).optional(), cwd: z.string().max(1024).optional() })
                 .strict()
                 .parse(req.body);
             let ws;
@@ -18,8 +18,10 @@ export async function terminalRoutes(app, ctx) {
                 const p = projects.get(b.id);
                 if (!p)
                     return reply.code(404).send({ error: 'Проект не найден' });
-                ws = projects.workspace(b.id);
-                label = p.name;
+                const target = projects.workspace(b.id).target(b.relativePath ?? b.cwd ?? '.', b);
+                ws = target.ws;
+                b.cwd = target.rel;
+                label = `${p.name} [${ws.rootName}]`;
             }
             else {
                 if (!repo.get(b.id))

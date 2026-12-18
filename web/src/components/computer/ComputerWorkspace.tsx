@@ -3,6 +3,8 @@ import { Check, ChevronDown, ChevronUp, Hand, MousePointerClick, Pause, Play, Sq
 import { useApp } from '../../store';
 import { api, type CuChatAction, type CuChatEntry, type CuChatStatus } from '../../lib/api';
 import { desktop } from '../../lib/desktop';
+import { computerOverlayPhase, CU_OVERLAY_COLORS, type CuOverlayColor } from './overlayPhase';
+import { computerSessionVisible } from './sessionGate';
 
 const VERDICT: Record<CuChatAction['verdict'], { icon: typeof Check; cls: string; label: string }> = {
   changed: { icon: CheckCircle2, cls: 'text-ok', label: 'проверено: окно изменилось' },
@@ -27,9 +29,9 @@ function useElapsed(from: number | null) {
 }
 
 /**
- * Phase 114: the expandable Computer Use workspace above the composer while the AI works with the
- * computer in this chat. Everything shown comes from the server (real captures, real action log);
- * the panel itself never captures anything. Esc stops (in the desktop app: globally while active).
+ * Computer Use workspace above the composer. Shown only while a desktop session is running
+ * (the user asked for desktop control and a window or action tool has started). The setting
+ * and an ordinary streaming answer do not open it. The panel never captures the screen.
  */
 export function ComputerWorkspace() {
   const enabled = useApp((s) => !!s.settings?.computerUse?.enabled);
@@ -43,7 +45,8 @@ export function ComputerWorkspace() {
   const [open, setOpen] = useState(true);
   const [tick, setTick] = useState(0);
   const mine: CuChatEntry | undefined = st?.chats.find((c) => c.conversationId === currentId);
-  const acting = streaming && !!mine?.running;
+  const sessionOn = computerSessionVisible({ enabled, conversationId: currentId, running: !!mine?.running });
+  const acting = streaming && sessionOn;
 
   useEffect(() => {
     if (!enabled) return setSt(null);
@@ -57,20 +60,60 @@ export function ComputerWorkspace() {
     };
   }, [enabled, streaming, currentId]);
 
-  // Global emergency stop: Ctrl+Shift+F12 while Computer Use is on; Esc only while the AI is acting.
+  // Global stop only while a desktop session is running. Enabling the setting does not arm it.
   useEffect(() => {
-    void desktop()?.cuArm?.(enabled, { esc: acting })?.catch?.(() => {});
-  }, [enabled, acting]);
+    void desktop()?.cuArm?.(sessionOn, { esc: acting })?.catch?.(() => {});
+  }, [sessionOn, acting]);
+
+  useEffect(() => () => { void desktop()?.cuOverlay?.({ on: false }); }, []);
 
   const pending = useMemo(() => {
     const m = [...messages].reverse().find((x) => x.role === 'assistant');
     const s = m?.steps?.find((x) => x.kind === 'tool' && x.status === 'awaiting_approval' && x.name.startsWith('computer_'));
     return s && s.kind === 'tool' ? s : null;
   }, [messages]);
+
+  const overlayColor = useApp((s) => s.settings?.computerUse?.overlayColor);
+  const overlayThickness = useApp((s) => s.settings?.computerUse?.overlayThickness);
+  const overlayMotion = useApp((s) => s.settings?.computerUse?.overlayMotion);
+  const phaseInfo = mine ? computerOverlayPhase({
+    running: !!mine.running,
+    paused: mine.paused,
+    op: mine.op,
+    pending: !!(pending || mine.pending),
+    actions: mine.actions,
+    lastVerdict: [...mine.history].reverse().find((h) => h.tool !== 'computer_status')?.verdict ?? null,
+    hasWindow: !!(mine.current || mine.frame),
+  }) : null;
+
+  useEffect(() => {
+    const d = desktop();
+    if (!d?.cuOverlay) return;
+    if (!sessionOn || !mine || !phaseInfo) {
+      void d.cuOverlay({ on: false });
+      return;
+    }
+    const color = (overlayColor && overlayColor in CU_OVERLAY_COLORS ? overlayColor : 'amber') as CuOverlayColor;
+    void d.cuOverlay({
+      on: true,
+      conversationId: currentId ?? undefined,
+      title: mine.current ?? '',
+      op: mine.op,
+      paused: mine.paused,
+      pending: !!(pending || mine.pending),
+      phase: phaseInfo.phase,
+      label: phaseInfo.label,
+      startedAt: mine.startedAt,
+      frame: mine.frame ?? null,
+      accent: CU_OVERLAY_COLORS[color].hex,
+      thickness: overlayThickness ?? 3,
+      motion: overlayMotion ?? 'soft',
+    });
+  }, [sessionOn, mine, currentId, pending, phaseInfo?.phase, phaseInfo?.label, overlayColor, overlayThickness, overlayMotion]);
+
   const elapsed = useElapsed(acting ? mine?.startedAt ?? null : null);
 
-  if (!enabled || !st || !currentId) return null;
-  if (!mine || (!mine.running && !mine.windows.length && !streaming)) return null;
+  if (!sessionOn || !st || !mine || !currentId) return null;
 
   const stop = async () => {
     await api.cuStop().then(() => toast('ok', 'Управление компьютером остановлено')).catch((e) => toast('error', (e as Error).message));
@@ -84,7 +127,7 @@ export function ComputerWorkspace() {
     await api.decide(streamId, pending.callId, approve).catch((e) => toast('error', (e as Error).message));
   };
   const state = !mine.running ? 'idle' : mine.paused === 'user' ? 'user' : mine.paused ? 'paused' : pending || mine.pending ? 'approval' : 'running';
-  const title = { idle: `Доступ к: ${mine.windows.join(', ') || '—'}`, running: 'ИИ управляет компьютером', paused: 'Пауза — ИИ ждёт', user: 'Управление у вас — ИИ ждёт', approval: 'Ждёт вашего подтверждения' }[state];
+  const title = mine.running && phaseInfo ? phaseInfo.label : `Доступ к: ${mine.windows.join(', ') || '—'}`;
   const done = mine.history.filter((h) => h.tool !== 'computer_status');
   return (
     <div className="mx-auto mb-2 w-full max-w-[920px] px-3 sm:px-4" data-testid="cu-workspace">

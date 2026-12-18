@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { ToolDefinition } from '../ollama/types.js';
 import { IGNORED_DIRS, WorkspaceError, type Workspace } from '../projects/workspace.js';
 import { classify as classifyCommand, git, runCommand, type Risk } from '../agent/tools.js';
+import { computeMetrics } from '../agent/analysis.js';
 import { unifiedDiff } from '../lib/diff.js';
 import { redact } from '../lib/redact.js';
 import type { FileHistory } from './history.js';
@@ -55,6 +56,7 @@ export interface RunCtx {
   signal: AbortSignal;
   history: FileHistory;
   /** Max characters of output returned to the model (derived from its context window). */
+  approved?: boolean;
   outputBudget: number;
 }
 interface ToolSpec<A = Record<string, unknown>> {
@@ -108,9 +110,7 @@ async function put(ctx: RunCtx, rel: string, data: string | Buffer, label: strin
   ctx.history.snapshot(ws, rel, 'ai', label, ctx.scope.conversationId);
   await fsp.mkdir(path.dirname(abs), { recursive: true });
   ws.resolve(rel); // re-check after mkdir (a junction could have appeared)
-  const tmp = `${abs}.nexus-tmp-${process.pid}`;
-  await fsp.writeFile(tmp, data);
-  await fsp.rename(tmp, abs);
+  await ws.replace(rel, abs, data);
   const after = typeof data === 'string' ? data : null;
   return { change: { path: ws.rel(abs), before, after }, artifact: artifactFor(ws, rel, existed ? 'modify' : 'create'), created: !existed };
 }
@@ -139,7 +139,78 @@ const T = (name: string, description: string, properties: Record<string, unknown
 });
 const P = (description: string, type = 'string') => ({ type, description });
 
+const analysisOnly = new Set(['read_perf_log', 'compute_metrics', 'compare_builds', 'propose_patch', 'apply_patch', 'run_build']);
+const patchSchema = z.object({ path: relPath, old_text: z.string().min(1).max(50000), new_text: z.string().max(50000) });
+type Patch = z.infer<typeof patchSchema> & { expectedSha?: string };
+
+async function patchPreview(ws: Workspace, a: Patch) {
+  const before = await ws.read(a.path);
+  const after = applyEdits(before.content, [a]).text;
+  const diff = unifiedDiff(before.content, after, `[${ws.rootName}] ${before.path}`);
+  if (!diff || diff.length > 60000 || !diff.includes('@@ -')) throw new Error('Нужна небольшая правка с полным предпросмотром');
+  return { before, after, diff };
+}
+
 const SPECS: ToolSpec<any>[] = [
+  ...['propose_patch', 'apply_patch'].map((name): ToolSpec<Patch> => ({
+    name, group: 'write',
+    def: T(name, name === 'propose_patch' ? 'Preview an exact replacement without writing.' : 'Request approval for a single exact replacement with a diff.',
+      { path: P('File'), old_text: P('Unique text'), new_text: P('Replacement') }, ['path', 'old_text', 'new_text']),
+    schema: patchSchema,
+    risk: () => name === 'propose_patch' ? safeR : { risk: 'elevated', reason: 'Применить правку после просмотра диффа' },
+    async preview(a, scope) {
+      const { before, diff } = await patchPreview(scope.ws, a);
+      a.expectedSha = before.sha256;
+      return { diff };
+    },
+    async run(a, ctx) {
+      const { ws } = ctx.scope;
+      const { before, after, diff } = await patchPreview(ws, a);
+      if (name === 'propose_patch') return ok(diff);
+      if (!ctx.approved || !a.expectedSha || a.expectedSha !== before.sha256) throw new Error('Требуется подтверждение актуального диффа');
+      ctx.history.snapshot(ws, before.path, 'ai', name, ctx.scope.conversationId);
+      await ws.write(before.path, after, a.expectedSha);
+      return ok(`Изменён [${ws.rootName}] ${before.path}`, {
+        changes: [{ path: before.path, before: before.content, after }], artifacts: [artifactFor(ws, before.path, 'modify')],
+      });
+    },
+  })),
+  ...['read_perf_log', 'compute_metrics', 'compare_builds'].map((name): ToolSpec<any> => ({
+    name, group: 'read',
+    def: T(name, name === 'compare_builds' ? 'Compare measured before and after game frametime CSV files.' : 'Read measured game telemetry from a workspace file.',
+      { path: P('Log path (before)'), ...(name === 'compare_builds' ? { after: P('After log path'), afterRootId: P('Optional second root ID'), afterRootName: P('Optional second root name') } : {}) },
+      name === 'compare_builds' ? ['path', 'after'] : ['path']),
+    schema: name === 'compare_builds' ? z.object({ path: relPath, after: relPath, afterRootId: z.string().optional(), afterRootName: z.string().optional() }) : z.object({ path: relPath }),
+    risk: () => safeR,
+    async run(a, { scope: { ws }, outputBudget }) {
+      const f = await ws.read(a.path, 16 * 1024 * 1024);
+      const lines = f.content.split(/\r?\n/);
+      const raw = f.content.slice(0, Math.max(0, outputBudget - 200));
+      const header = `[${ws.rootName}] ${f.path} (lines 1–${name === 'read_perf_log' ? raw.split(/\r?\n/).length : lines.length})`;
+      if (name === 'read_perf_log') return ok(header + '\n' + raw);
+      const before = computeMetrics(f.content);
+      if (name === 'compute_metrics') return ok(header + '\n' + JSON.stringify(before));
+      const second = a.afterRootId || a.afterRootName ? ws.target(a.after, { rootId: a.afterRootId, rootName: a.afterRootName }) : { ws, rel: a.after };
+      const other = await second.ws.read(second.rel, 16 * 1024 * 1024);
+      const after = computeMetrics(other.content);
+      return ok(`${header}\n[${second.ws.rootName}] ${other.path} (lines 1–${other.content.split('\n').length})\n` +
+        JSON.stringify({ before, after, deltaAvgFps: Number((after.avgFps - before.avgFps).toFixed(2)), deltaP99Ms: Number((after.p99Ms - before.p99Ms).toFixed(3)) }));
+    },
+  })),
+  {
+    name: 'run_build', group: 'command',
+    def: T('run_build', 'Request approval to run one build or test command.', { command: P('Command without shell'), cwd: P('Relative directory') }, ['command']),
+    schema: z.object({ command: z.string().trim().min(1).max(500), cwd: relPath.optional() }),
+    risk: (a, s) => {
+      const r = classifyCommand('run_command', a, s.buildCommands);
+      return { ...r, risk: r.risk === 'routine' ? 'elevated' : r.risk };
+    },
+    async preview(a) { return { command: a.command }; },
+    async run(a, ctx) {
+      if (!ctx.approved || !ctx.scope.allowCommands) throw new Error('Запуск требует подтверждения');
+      return BY_NAME.get('run_command')!.run(a, ctx);
+    },
+  },
   {
     name: 'list_directory',
     group: 'read',
@@ -161,9 +232,17 @@ const SPECS: ToolSpec<any>[] = [
       const f = await scope.ws.read(a.path, 4 * 1024 * 1024);
       const lines = f.content.split('\n');
       const s = a.start_line ?? 1;
+      if (s > lines.length) throw new Error(`start_line вне файла (всего ${lines.length} строк)`);
       const e = Math.min(lines.length, a.end_line ?? lines.length);
-      const body = lines.slice(s - 1, e).map((l, i) => `${String(s + i).padStart(5)}| ${l}`).join('\n');
-      return ok(clip(`${f.path} (строки ${s}–${e} из ${lines.length}, ${f.size} байт):\n${body}`, outputBudget));
+      const name = `[${scope.ws.rootName}] ${f.path}`;
+      const room = Math.max(1, outputBudget - name.length - 110);
+      let body = '';
+      let last = s;
+      for (let i = s; i <= e && body.length < room; i++) {
+        body += `${String(i).padStart(5)}| ${lines[i - 1]}\n`;
+        last = i;
+      }
+      return ok(`${name} (lines ${s}–${last})\n${clip(body, room)}`);
     },
   },
   {
@@ -203,7 +282,7 @@ const SPECS: ToolSpec<any>[] = [
     risk: () => safeR,
     async run(a, { scope, outputBudget }) {
       const hits = await scope.ws.search(a.query, { glob: a.glob, limit: 150 });
-      return ok(clip(hits.length ? hits.map((h) => `${h.path}:${h.line}: ${h.text}`).join('\n') : 'Ничего не найдено.', outputBudget));
+      return ok(clip(hits.length ? hits.map((h) => `[${scope.ws.rootName}] ${h.path}:${h.line}: ${h.text}`).join('\n') : 'Ничего не найдено.', outputBudget));
     },
   },
   {
@@ -406,14 +485,14 @@ const SPECS: ToolSpec<any>[] = [
     schema: z.object({ path: z.string().max(1024).optional() }),
     risk: () => safeR,
     async run(a, ctx) {
-      const r = await git(ctx.scope.ws, ['diff', '--stat', '--patch', ...(a.path ? ['--', a.path] : [])], ctx.signal);
+      const r = await git(ctx.scope.ws, ['diff', '--no-ext-diff', '--no-textconv', '--stat', '--patch', '--', a.path ? ctx.scope.ws.rel(ctx.scope.ws.resolve(a.path)) : '.'], ctx.signal);
       return { ok: r.code === 0, output: r.code === 0 ? clip(r.stdout || 'Нет изменений.', ctx.outputBudget) : `git: ${r.stderr.trim()}`, artifacts: [], changes: [] };
     },
   },
 ];
 
 /** Older agent tool names keep working. */
-export const ALIASES: Record<string, string> = { list_dir: 'list_directory', search: 'search_in_files', write_file: 'create_file' };
+export const ALIASES: Record<string, string> = { search_text: 'search_in_files', list_dir: 'list_directory', search: 'search_in_files', write_file: 'create_file' };
 const BY_NAME = new Map(SPECS.map((s) => [s.name, s]));
 export const ALL_TOOL_NAMES = SPECS.map((s) => s.name);
 export type ToolGroup = ToolSpec['group'];
@@ -451,39 +530,50 @@ async function moveImpl(ctx: RunCtx, from: string, to: string) {
   if (isFile) ctx.history.snapshot(ws, from, 'ai', `move → ${to}`, ctx.scope.conversationId);
   await fsp.mkdir(path.dirname(dst), { recursive: true });
   ws.resolve(to);
-  await fsp.rename(src, dst);
+  await fsp.rename(ws.resolve(from, { mustExist: true }), dst);
   const art = artifactFor(ws, to, 'move');
   return ok(`Перемещено: ${ws.rel(src)} → ${ws.rel(dst)}`, { artifacts: isFile ? [art] : [], changes: isFile ? [{ path: ws.rel(src), before, after: null }, { path: ws.rel(dst), before: null, after: before }] : [] });
 }
 
 const ZIP_DENY = [/(^|\/)\.env(\.|$)/i, /(^|\/)id_(rsa|ed25519)/i, /\.(pem|pfx|p12|key)$/i, /\.nexus-tmp-/];
 /** ZIP of a workspace folder: skips ignored build/vendor folders, secrets and the output file itself. */
-export async function zipFolder(ws: Workspace, rel: string, outAbs?: string, maxBytes = 300 * 1024 * 1024): Promise<{ data: Buffer; count: number }> {
-  const base = ws.resolve(rel, { mustExist: true });
-  const baseRel = ws.rel(base);
-  const inner = (p: string) => (baseRel === '.' ? p : path.posix.relative(baseRel, p));
-  // Ignored folder names (build, dist, node_modules…) are skipped below the chosen folder, not when the user picks one of them.
-  const files = (await ws.list(rel, 30, 50_000)).filter((e) => e.type === 'file' && !inner(e.path).split('/').some((s) => IGNORED_DIRS.has(s)) && !ZIP_DENY.some((r) => r.test(e.path)));
+export async function zipFolder(ws: Workspace, rel: string, outAbs?: string, maxBytes = 300 * 1024 * 1024, allRoots = false): Promise<{ data: Buffer; count: number }> {
   let total = 0;
   const entries = [];
-  for (const f of files) {
-    const abs = ws.resolve(f.path);
-    if (outAbs && abs === outAbs) continue;
-    total += f.size ?? 0;
-    if (total > maxBytes) throw new Error(`Слишком много данных для архива (> ${Math.round(maxBytes / 1048576)} МБ)`);
-    const st = await fsp.stat(abs);
-    entries.push({ name: inner(f.path), data: await fsp.readFile(abs), mtime: st.mtime });
+  const roots = allRoots ? ws.roots : [ws];
+  for (const root of roots) {
+    const base = root.rel(root.resolve(rel, { mustExist: true }));
+    for (const file of await root.list(rel, 30, 50_000)) {
+      if (file.type !== 'file') continue;
+      const inner = base === '.' ? file.path : path.posix.relative(base, file.path);
+      if (inner.split('/').some((s) => IGNORED_DIRS.has(s))) continue;
+      const abs = root.resolve(file.path, { mustExist: true });
+      if (outAbs === abs || ZIP_DENY.some((re) => re.test(file.path) || re.test(root.rel(abs)))) continue;
+      const st = await fsp.stat(abs);
+      total += st.size;
+      if (total > maxBytes) throw new Error(`Слишком много данных для архива (> ${Math.round(maxBytes / 1048576)} МБ)`);
+      const name = roots.length === 1 ? inner : `${root.rootName}/${inner}`;
+      entries.push({ name, data: await fsp.readFile(root.resolve(file.path, { mustExist: true })), mtime: st.mtime });
+    }
   }
+  ws.check();
   return { data: zip(entries), count: entries.length };
 }
 
 /** Tools offered in a scope. Commands only where the user allowed them; git only where there is a repository. */
 export function toolsFor(scope: ToolScope, groups?: ToolGroup[]): string[] {
-  const hasGit = fs.existsSync(path.join(scope.ws.root, '.git'));
-  return SPECS.filter((s) => (s.group !== 'command' || scope.allowCommands) && (s.group !== 'git' || hasGit) && (!groups || groups.includes(s.group))).map((s) => s.name);
+  const hasGit = scope.ws.roots.some((w) => fs.existsSync(path.join(w.root, '.git')));
+  return SPECS.filter((s) => !analysisOnly.has(s.name) && (s.group !== 'command' || scope.allowCommands) && (s.group !== 'git' || hasGit) && (!groups || groups.includes(s.group))).map((s) => s.name);
 }
 export function definitions(names: string[]): ToolDefinition[] {
-  return names.map((n) => BY_NAME.get(n)!.def);
+  return names.map((n) => {
+    const def = BY_NAME.get(n)!.def;
+    const params = def.function.parameters;
+    const props = params.properties as Record<string, unknown>;
+    const properties = { ...props, rootId: P('Workspace folder ID'), rootName: P('Workspace folder name'),
+      ...(props.path ? { relativePath: P('Alias for path') } : {}) };
+    return { ...def, function: { ...def.function, parameters: { ...params, properties } } };
+  });
 }
 
 export type Validated = { ok: true; name: string; args: Record<string, unknown>; risk: Risk; reason: string } | { ok: false; name: string; error: string };
@@ -500,18 +590,41 @@ export function validateCall(rawName: string, rawArgs: unknown, offered: string[
       return { ok: false, name, error: 'Аргументы — не JSON-объект' };
     }
   }
-  const parsed = spec.schema.safeParse(args);
+  const ref = z.object({ rootId: z.string().min(1).optional(), rootName: z.string().min(1).optional(), relativePath: relPath.optional() }).safeParse(args);
+  if (!ref.success) return { ok: false, name, error: 'Неверные аргументы rootId, rootName или relativePath' };
+  const input = { ...(args as Record<string, unknown>) };
+  if (ref.data.relativePath) {
+    const field = spec.group === 'command' ? 'cwd' : 'path';
+    if (input[field] && input[field] !== ref.data.relativePath) return { ok: false, name, error: 'Конфликт relativePath и ' + field };
+    input[field] = ref.data.relativePath;
+  }
+  const parsed = spec.schema.safeParse(input);
   if (!parsed.success) return { ok: false, name, error: `Неверные аргументы: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'args'}: ${i.message}`).join('; ')}` };
   try {
-    const r = spec.risk(parsed.data, scope);
-    return { ok: true, name, args: parsed.data as Record<string, unknown>, ...r };
+    const data = parsed.data as Record<string, unknown>;
+    const field = spec.group === 'command' ? 'cwd' : data.source !== undefined ? 'source' : 'path';
+    const rel = String(data[field] ?? '.');
+    const all = !ref.data.rootId && !ref.data.rootName && rel === '.' && ['list_directory', 'search_files', 'search_in_files', 'project_overview'].includes(name);
+    const ws = all ? scope.ws : scope.ws.target(rel, ref.data).ws;
+    if (!all) {
+      if (data[field] !== undefined) data[field] = ws.target(rel, { rootId: ws.rootId }).rel;
+      if (ws.rootId) Object.assign(data, { rootId: ws.rootId, rootName: ws.rootName });
+      if (data[field] !== undefined) ws.resolve(String(data[field]));
+      if (data.destination !== undefined) ws.resolve(String(data.destination));
+    }
+    if (name === 'read_file' && Number(data.end_line) < Number(data.start_line ?? 1))
+      throw new Error('end_line не может быть меньше start_line');
+    const r = spec.risk(data, { ...scope, ws });
+    return { ok: true, name, args: data, ...r };
   } catch (e) {
     return { ok: false, name, error: (e as Error).message };
   }
 }
 export async function previewCall(name: string, args: Record<string, unknown>, scope: ToolScope) {
   try {
-    const p = await BY_NAME.get(name)?.preview?.(args, scope);
+    const ws = args.rootId ? scope.ws.target('.', args).ws : scope.ws;
+    const p = await BY_NAME.get(name)?.preview?.(args, { ...scope, ws });
+    if (p?.diff && ws.rootId && name !== 'apply_patch' && name !== 'propose_patch') p.diff = `[${ws.rootName}] ${args.path}\n${p.diff}`;
     return p ? { ...p, diff: p.diff ? (p.diff.length > 60_000 ? `${p.diff.slice(0, 60_000)}\n… [diff обрезан]` : p.diff) : undefined } : {};
   } catch {
     return {};
@@ -522,11 +635,23 @@ export async function executeCall(name: string, args: Record<string, unknown>, c
   const spec = BY_NAME.get(name)!;
   let timer: NodeJS.Timeout | undefined;
   try {
+    const first = ctx.scope.ws;
+    first.check();
+    if (first.multi && !args.rootId && ['list_directory', 'search_files', 'search_in_files', 'project_overview'].includes(name)) {
+      const parts = await Promise.all(first.roots.map(async (root) => {
+        const result = await executeCall(name, { ...args, rootId: root.rootId }, { ...ctx, outputBudget: Math.floor(ctx.outputBudget / first.roots.length) });
+        return { ok: result.ok, text: `[${root.rootName}]\n${clip(result.output, Math.floor(ctx.outputBudget / first.roots.length))}` };
+      }));
+      return { ok: parts.every((p) => p.ok), output: parts.map((p) => p.text).join('\n'), artifacts: [], changes: [] };
+    }
+    if (first.multi && !args.rootId) throw new WorkspaceError('conflict', 'Укажите rootId или rootName');
+    const ws = args.rootId ? first.target('.', args).ws : first;
     const r = await Promise.race([
-      spec.run(args, ctx),
-      new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`Превышено время выполнения инструмента (${Math.round(timeoutMs / 1000)} с)`)), name === 'run_command' ? 11 * 60_000 : timeoutMs))),
+      spec.run(args, { ...ctx, scope: { ...ctx.scope, ws } }),
+      new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`Превышено время выполнения инструмента (${Math.round(timeoutMs / 1000)} с)`)), name === 'run_command' || name === 'run_build' ? 11 * 60_000 : timeoutMs))),
     ]);
-    return { ok: r.ok ?? true, output: r.output, artifacts: r.artifacts, changes: r.changes };
+    const qualify = <T extends { path: string }>(item: T) => ({ ...item, ...ws.describe(item.path) });
+    return { ok: r.ok ?? true, output: ws.multi && !r.output.startsWith('[') ? `[${ws.rootName}] ${r.output}` : r.output, artifacts: r.artifacts.map(qualify), changes: r.changes.map(qualify) };
   } catch (e) {
     if (ctx.signal.aborted) throw e;
     return { ok: false, output: `Ошибка: ${e instanceof WorkspaceError ? e.message : redact((e as Error).message)}`, artifacts: [], changes: [] };

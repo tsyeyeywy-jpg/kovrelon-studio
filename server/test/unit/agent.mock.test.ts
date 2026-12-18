@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/app.js';
+import { buildMockApp as buildApp } from '../helpers/buildMockApp.js';
 import { loadConfig } from '../../src/config.js';
 import { startMockOllama } from '../helpers/mockOllama.js';
 import { classify, parseCommand, autoApproved } from '../../src/agent/tools.js';

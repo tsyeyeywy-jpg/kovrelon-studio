@@ -2,7 +2,7 @@
  * Local-first protection for the HTTP API:
  *  - Host header allow-list (defeats DNS rebinding).
  *  - Origin allow-list and Sec-Fetch-Site check (defeats cross-site requests).
- *  - Mutating /api requests must carry `X-Nexus-Client`, which a foreign page
+ *  - Mutating /api requests must carry `X-Kovrelon-Client`, which a foreign page
  *    cannot send without a CORS preflight that we never approve.
  */
 export function registerSecurity(app, cfg) {
@@ -36,7 +36,7 @@ export function registerSecurity(app, cfg) {
         }
         const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
         if (mutating && req.url.startsWith('/api/') && req.headers['x-nexus-client'] !== '1') {
-            return reply.code(403).send({ error: 'Missing X-Nexus-Client header' });
+            return reply.code(403).send({ error: 'Missing X-Kovrelon-Client header' });
         }
         if (req.method === 'OPTIONS') {
             // No CORS: we never grant cross-origin access.
@@ -49,7 +49,7 @@ export function registerSecurity(app, cfg) {
         reply.header('X-Content-Type-Options', 'nosniff');
         reply.header('Referrer-Policy', 'no-referrer');
         if (req.url.startsWith('/preview/')) {
-            // Model-generated pages: scripts allowed, but sandboxed (opaque origin, cannot reach the Nexus API) and only framable by Nexus.
+            // Model-generated pages: scripts allowed, but sandboxed (opaque origin, cannot reach the Kovrelon API) and only framable by Kovrelon.
             reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
             reply.header('Access-Control-Allow-Origin', '*');
             reply.header('Content-Security-Policy', `sandbox allow-scripts allow-pointer-lock allow-modals allow-forms; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors ${frameAncestors}`);

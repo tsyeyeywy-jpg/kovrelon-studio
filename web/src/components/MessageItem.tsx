@@ -25,7 +25,9 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
   const toggleBookmark = useApp((s) => s.toggleBookmark);
   const editAndResend = useApp((s) => s.editAndResend);
   const fork = useApp((s) => s.fork);
-  const busy = useApp((s) => !!s.stream);
+  const busy = useApp((s) => !!s.stream || s.splitting);
+  const oversized = useApp(s => s.oversizedId === m.id);
+  const sendParts = useApp(s => s.sendParts);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.content);
   const phase = useApp((s) => (streaming ? s.stream?.phase : undefined));
@@ -40,11 +42,8 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
   const hasSteps = !isUser && !!m.steps?.length;
   // Phase 138: [n] in the answer link to the web sources that were really read.
   const cites = useMemo(() => {
-    const steps = (m.workflow ?? []).filter((w) => w.phase === 'sources');
-    const src = steps.flatMap((w) => w.sources ?? []).filter((x) => x.kind === 'web' && x.fetched && x.n);
-    const weak = new Set(steps.flatMap((w) => w.research?.check?.weak ?? []).map((x) => x.n));
-    // Only sources that were really retrieved can be cited; any other [n] renders as "no such source".
-    return src.length || steps.some((w) => w.research) ? new Map<number, CiteSource>(src.map((x) => [x.n!, { n: x.n!, title: x.title, url: x.url, site: x.site, published: x.published, fetched: x.fetched, weak: weak.has(x.n!) }])) : null;
+    const src = (m.workflow ?? []).filter((w) => w.phase === 'sources').flatMap((w) => w.sources ?? []).filter((x) => x.kind === 'web' && x.fetched && x.n);
+    return src.length ? new Map<number, CiteSource>(src.map((x) => [x.n!, { n: x.n!, title: x.title, url: x.url, site: x.site, published: x.published, fetched: x.fetched }])) : null;
   }, [m.workflow]);
   const time = new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -112,6 +111,12 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
             <div className="caret text-faint">{m.thinking ? '' : 'Модель загружается / думает…'}</div>
           ) : null}
 
+          {oversized && isUser && isLast && m.content.length > 2 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button className="btn btn-primary" disabled={busy} onClick={() => void sendParts(m)}>Разбить на части</button>
+              <span className="text-xs text-muted">Части отправятся по очереди в новой ветке. Оригинал останется здесь.</span>
+            </div>
+          )}
           {!hasSteps && m.toolCalls && m.toolCalls.length > 0 && (
             <div className="mt-2 space-y-1">
               {m.toolCalls.map((tc, i) => (
@@ -122,6 +127,13 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
               ))}
             </div>
           )}
+
+          {!streaming && m.metrics?.stop_reason === 1 ? (
+            <div className="mt-2 flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
+              <AlertTriangle size={14} className="mt-px shrink-0" />
+              Генерация остановлена: один и тот же длинный фрагмент повторился. Уже написанный текст сохранён.
+            </div>
+          ) : null}
 
           {!streaming && m.metrics?.hit_num_predict ? (
             <div className="mt-2 flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">

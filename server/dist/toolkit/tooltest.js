@@ -37,7 +37,7 @@ export async function runToolTest(p) {
                 { role: 'system', content: 'You can call tools that work on real files in a test folder. Use them; do not just describe what you would do.' },
                 { role: 'user', content: `Create a file named hello.txt whose entire content is exactly: ${token}\nThen read the file back with read_file and tell me its exact content.` },
             ],
-            options: { num_ctx: numCtx, temperature: 0 },
+            options: { ...await p.contextEngine.placementFor(p.model, numCtx), temperature: 0 },
             think: profile.thinkStyle !== 'none' && profile.thinkCanDisable !== false ? false : undefined,
         });
         const ac = new AbortController();

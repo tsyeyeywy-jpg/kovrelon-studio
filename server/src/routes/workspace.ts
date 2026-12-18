@@ -13,7 +13,7 @@ import { sendWsError } from './projects.js';
 /** A random per-start token in preview URLs: a foreign page cannot guess them. */
 export const PREVIEW_TOKEN = randomBytes(16).toString('hex');
 
-/** Console/error bridge injected into previewed HTML: forwards messages to the Nexus window (postMessage only). */
+/** Console/error bridge injected into previewed HTML: forwards messages to the Kovrelon window (postMessage only). */
 const CONSOLE_BRIDGE = `<script>(function(){var P=function(t,a){try{parent.postMessage({__nexusPreview:1,type:t,args:[].slice.call(a).map(function(x){try{return typeof x==='string'?x:x instanceof Error?(x.stack||String(x)):JSON.stringify(x)}catch(e){return String(x)}}),t:Date.now()},'*')}catch(e){}};['log','info','warn','error','debug'].forEach(function(k){var o=console[k];console[k]=function(){P(k,arguments);return o&&o.apply(console,arguments)}});addEventListener('error',function(e){P('error',[e.message+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':'')])});addEventListener('unhandledrejection',function(e){P('error',['Unhandled promise rejection: '+(e.reason&&e.reason.message||e.reason)])});addEventListener('load',function(){P('ready',[location.pathname])})})();</script>`;
 
 export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -28,7 +28,10 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     throw new WorkspaceError('invalid', 'Неизвестный тип рабочей папки');
   };
+  const selected = new WeakMap<FastifyRequest, Workspace>();
   const W = (req: FastifyRequest) => {
+    const chosen = selected.get(req);
+    if (chosen) return chosen;
     const p = req.params as { kind: string; id: string };
     return wsOf(p.kind, p.id);
   };
@@ -36,6 +39,27 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
     (fn: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>) =>
     async (req: FastifyRequest, reply: FastifyReply) => {
       try {
+        const p = req.params as { kind?: string; vid?: string; cid?: string };
+        if (p.kind === 'project') {
+          const first = W(req);
+          const input = (req.body ?? req.query) as { path?: string; rootId?: string; rootName?: string };
+          if (p.vid || p.cid) {
+            const sql = p.vid ? 'SELECT ws_root FROM file_versions WHERE id = ?' : 'SELECT ws_root FROM checkpoints WHERE id = ?';
+            const row = ctx.db.prepare(sql).get((p.vid ?? p.cid)!);
+            const root = first.roots.find((w) => w.root === row?.ws_root);
+            if (!root) throw new WorkspaceError('not_found', 'Версия недоступна');
+            selected.set(req, root);
+          }
+          if (typeof input.path === 'string' && !(input.path === '.' && /\/(tree|zip)$/.test(req.routeOptions.url ?? ''))) {
+            const { ws, rel } = first.target(input.path, { ...input, rootId: selected.get(req)?.rootId ?? input.rootId });
+            selected.set(req, ws);
+            input.path = rel;
+          } else if (input.rootId || input.rootName) {
+            selected.set(req, first.target('.', input).ws);
+          }
+          delete input.rootId;
+          delete input.rootName;
+        }
         return await fn(req, reply);
       } catch (e) {
         return sendWsError(reply, e);
@@ -45,13 +69,19 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/ws/:kind/:id/info', h(async (req) => {
     const ws = W(req);
-    return { root: ws.root, name: path.basename(ws.root), previewBase: `/preview/${PREVIEW_TOKEN}/${(req.params as { kind: string }).kind}/${(req.params as { id: string }).id}/` };
+    return { root: ws.root, name: ws.roots.map((w) => w.rootName).join(' · '), roots: ws.roots.map((w) => ({ id: w.rootId, name: w.rootName })), previewBase: `/preview/${PREVIEW_TOKEN}/${(req.params as { kind: string }).kind}/${(req.params as { id: string }).id}/` };
   }));
   app.get('/api/ws/:kind/:id/tree', h(async (req) => {
     const q = z.object({ path: z.string().max(1024).default('.'), depth: z.coerce.number().int().min(1).max(12).default(2) }).parse(req.query);
     const ws = W(req);
+    if (ws.multi && !selected.has(req) && q.path === '.') {
+      const groups = await Promise.all(ws.roots.map(async (root) =>
+        (await root.list('.', q.depth, 5000)).map((e) => ({ ...e, ...root.describe(e.path) }))));
+      return { entries: groups.flat() };
+    }
     if (!fs.existsSync(ws.resolve(q.path))) return { entries: [] };
-    return { entries: await ws.list(q.path, q.depth, 5000) };
+    const entries = await ws.list(q.path, q.depth, 5000);
+    return { entries: ws.multi ? entries.map((e) => ({ ...e, ...ws.describe(e.path) })) : entries };
   }));
   app.get('/api/ws/:kind/:id/stat', h(async (req) => artifactFor(W(req), Q.parse(req.query).path, 'create')));
   app.get('/api/ws/:kind/:id/text', h(async (req) => W(req).read(Q.parse(req.query).path, 5 * 1024 * 1024)));
@@ -73,14 +103,14 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
     if (mime !== 'application/pdf') reply.header('content-security-policy', "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'self'");
     else reply.header('content-security-policy', "default-src 'none'; frame-ancestors 'self'");
     reply.header('x-frame-options', 'SAMEORIGIN');
-    return reply.send(fs.createReadStream(abs));
+    return reply.send(fs.createReadStream(ws.resolve(q.path, { mustExist: true })));
   }));
 
   app.get('/api/ws/:kind/:id/zip', h(async (req, reply) => {
     const q = z.object({ path: z.string().max(1024).default('.') }).parse(req.query);
     const ws = W(req);
-    const { data, count } = await zipFolder(ws, q.path);
-    const base = q.path === '.' ? path.basename(ws.root) : path.basename(ws.resolve(q.path));
+    const { data, count } = await zipFolder(ws, q.path, undefined, undefined, !selected.has(req) && q.path === '.');
+    const base = ws.multi && !selected.has(req) ? 'workspace' : q.path === '.' ? path.basename(ws.root) : path.basename(ws.resolve(q.path));
     reply.header('content-type', 'application/zip');
     reply.header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`${base}.zip`)}`);
     reply.header('x-nexus-files', String(count));
@@ -95,7 +125,8 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
     if (fs.existsSync(abs) && !b.overwrite) return reply.code(409).send({ error: `Файл ${b.path} уже существует`, kind: 'exists' });
     fileHistory.snapshot(ws, b.path, 'user', 'сохранено из чата');
     await ws.write(b.path, b.content);
-    return artifactFor(ws, b.path, 'create');
+    const result = artifactFor(ws, b.path, 'create');
+    return { ...result, ...ws.describe(result.path) };
   }));
   app.post('/api/ws/:kind/:id/mkdir', h(async (req) => {
     const b = z.object({ path: z.string().min(1).max(1024) }).strict().parse(req.body);
@@ -129,7 +160,8 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/ws/:kind/:id/history', h(async (req) => {
     const q = z.object({ path: z.string().max(1024).optional() }).parse(req.query);
     const ws = W(req);
-    return q.path ? { versions: fileHistory.list(ws, q.path) } : { files: fileHistory.files(ws) };
+    return q.path ? { versions: fileHistory.list(ws, q.path).map((v) => ({ ...v, ...ws.describe(v.path) })) }
+      : { files: ws.roots.flatMap((w) => fileHistory.files(w).map((f) => ({ ...f, ...w.describe(f.path) }))) };
   }));
   app.get('/api/ws/:kind/:id/history/:vid', h(async (req, reply) => {
     const v = fileHistory.content(W(req), (req.params as { vid: string }).vid);
@@ -140,7 +172,9 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/ws/:kind/:id/history/:vid/restore', h(async (req) => fileHistory.restore(W(req), (req.params as { vid: string }).vid)));
 
   // ---- Phase 100: checkpoints (one per AI answer that changed files) ----
-  app.get('/api/ws/:kind/:id/checkpoints', h(async (req) => ({ checkpoints: fileHistory.checkpoints(W(req)) })));
+  app.get('/api/ws/:kind/:id/checkpoints', h(async (req) => ({ checkpoints: W(req).roots.flatMap((w) => fileHistory.checkpoints(w).map((cp) => ({
+    ...cp, files: cp.files.map((f) => ({ ...f, ...w.describe(f.path) })),
+  }))) })));
   app.get('/api/ws/:kind/:id/checkpoints/:cid/diff', h(async (req) => {
     const q = z.object({ path: z.string().min(1).max(1024) }).parse(req.query);
     return fileHistory.checkpointDiff(W(req), (req.params as { cid: string }).cid, q.path);
@@ -169,13 +203,16 @@ export async function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
     return projects.add(dir, b.name.trim());
   }));
 
-  // ---- Preview: workspace files in a sandboxed frame (opaque origin, no access to the Nexus API) ----
+  // ---- Preview: workspace files in a sandboxed frame (opaque origin, no access to the Kovrelon API) ----
   app.get('/preview/:token/:kind/:id/*', async (req, reply) => {
     const p = req.params as { token: string; kind: string; id: string; '*': string };
     if (p.token !== PREVIEW_TOKEN) return reply.code(404).send('Not found');
     try {
-      const ws = wsOf(p.kind, p.id);
-      let rel = decodeURIComponent(p['*'] || '');
+      const first = wsOf(p.kind, p.id);
+      const raw = decodeURIComponent(p['*'] || '');
+      // A separate URL segment keeps relative HTML resources in the same root.
+      const { ws, rel: filePath } = first.target(raw.replace(/^@([a-f0-9-]{36})\//i, '$1:'));
+      let rel = filePath;
       if (!rel || rel.endsWith('/')) rel += 'index.html';
       const abs = ws.resolve(rel, { mustExist: true });
       const st = await fsp.stat(abs);

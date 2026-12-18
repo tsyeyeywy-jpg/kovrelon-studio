@@ -6,7 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/app.js';
+import { buildMockApp as buildApp } from '../helpers/buildMockApp.js';
 import { loadConfig } from '../../src/config.js';
 import { startMockOllama } from '../helpers/mockOllama.js';
 import type { CuAction, CuHelper, CuSnapshot, CuWindow } from '../../src/cu/types.js';
@@ -101,6 +101,8 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${port}`;
   ({ app } = await buildApp(loadConfig({ dataDir: path.join(dir, 'data'), ollamaUrl: mock.url, logLevel: 'silent', port }), { cuHelper: helper }));
   await app.listen({ host: '127.0.0.1', port });
+  // These tests check the tool loop itself with short messages; smart tool selection has its own tests (context-engine.mock.test.ts).
+  await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-nexus-client': '1' }, body: JSON.stringify({ contextEngine: { smartTools: false } }) });
 });
 afterAll(async () => {
   await app.close();
@@ -152,6 +154,9 @@ describe('[mock] Computer Use in the chat', () => {
     const events = await generate(id, async (ev, d) => {
       if (ev === "start") sid.v = d.streamId;
       if (ev === 'step' && d.step.status === 'awaiting_approval') {
+        const live = await api('GET', '/api/cu/status');
+        expect(live.json.chat.active).toBe(true);
+        expect(live.json.chat.chats.some((c: { conversationId: string; running: boolean }) => c.conversationId === id && c.running)).toBe(true);
         approvals.push(d.step.approval.command);
         // allow the window, reject the "Удалить" click
         await api('POST', `/api/streams/${sid.v}/decide`, { callId: d.step.callId, approve: !/Удалить/.test(d.step.approval.command) });
@@ -217,4 +222,49 @@ describe('[mock] Computer Use in the chat', () => {
     await api('POST', '/api/cu/revoke', {});
     expect((await api('GET', '/api/cu/status')).json.chat.chats.every((c: any) => c.windows.length === 0 && !c.running)).toBe(true);
   });
+
+  it('ordinary chat keeps Computer Use enabled without a running session or a capture', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    mock.state.hold = gate;
+    mock.state.toolCallsFor = () => null;
+    mock.state.replyFor = undefined;
+    mock.state.reply = ['Функция ', 'сортировки.'];
+    const snaps = helper.snapshots;
+    const before = mock.state.requests.filter((q) => q.path === '/api/chat').length;
+    const id = await chat('Напиши функцию сортировки массива чисел на TypeScript');
+    const pending = generate(id);
+    try {
+      const started = await waitFor(() => mock.state.requests.filter((q) => q.path === '/api/chat').length > before);
+      expect(started).toBe(true);
+      const live = await api('GET', '/api/cu/status');
+      expect(live.json.enabled).toBe(true);
+      expect(live.json.chat.active).toBe(false);
+      expect(live.json.chat.chats.some((c: { running: boolean }) => c.running)).toBe(false);
+      const req = mock.state.requests.filter((q) => q.path === '/api/chat').at(-1)!.body;
+      const names = (req.tools ?? []).map((t: { function: { name: string } }) => t.function.name);
+      expect(names).not.toContain('computer_status');
+      expect(names).not.toContain('computer_launch');
+    } finally {
+      release();
+      mock.state.hold = undefined;
+    }
+    const events = await pending;
+    expect(events.some((e) => e.ev === 'done')).toBe(true);
+    const after = await api('GET', '/api/cu/status');
+    expect(after.json.chat.chats.some((c: { conversationId: string; running: boolean }) => c.conversationId === id && c.running)).toBe(false);
+    expect(helper.snapshots).toBe(snaps);
+  });
 });
+
+function waitFor(pred: () => boolean, ms = 8000) {
+  const t0 = Date.now();
+  return new Promise<boolean>((resolve) => {
+    const tick = () => {
+      if (pred()) return resolve(true);
+      if (Date.now() - t0 > ms) return resolve(false);
+      setTimeout(tick, 20);
+    };
+    tick();
+  });
+}

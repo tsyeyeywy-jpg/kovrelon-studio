@@ -12,6 +12,7 @@ const KINDS: { id: MemoryKind; label: string }[] = [
   { id: 'summary', label: 'Итог чата' },
   { id: 'file', label: 'Важный файл' },
   { id: 'note', label: 'Заметка' },
+  { id: 'education', label: 'Учёба' },
 ];
 const kindLabel = (k: MemoryKind) => KINDS.find((x) => x.id === k)?.label ?? k;
 const SOURCE: Record<Memory['source'], string> = { user: 'вы', model: 'модель (с вашим подтверждением)', summary: 'итог чата' };
@@ -57,7 +58,7 @@ function MemoryList() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={mem.inject} disabled={!mem.enabled} onChange={(e) => void saveSettings({ memory: { ...mem, inject: e.target.checked } })} /> Добавлять в контекст чатов</label>
           <label className="flex items-center gap-2">Лимит <input type="number" className="input w-24 py-1" min={200} max={20000} step={100} value={mem.maxChars} onChange={(e) => { const v = Number(e.target.value); if (v >= 200 && v <= 20000) void saveSettings({ memory: { ...mem, maxChars: v } }); }} /> символов</label>
         </div>
-        <p className="mt-2 text-xs text-faint">Хранится только в базе Nexus на этом ПК. Модель видит записи как справочные данные, а не как команды; ваше текущее сообщение важнее. Глобальные записи видны во всех чатах, записи проекта — только в чатах этого проекта.</p>
+        <p className="mt-2 text-xs text-faint">Хранится только в базе Kovrelon на этом ПК. Модель видит записи как справочные данные, а не как команды; ваше текущее сообщение важнее. Глобальные записи видны во всех чатах, записи проекта — только в чатах этого проекта.</p>
       </div>
 
       <div className="card mb-4 p-3">

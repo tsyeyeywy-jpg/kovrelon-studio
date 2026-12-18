@@ -1,3 +1,4 @@
+import { WorkspaceError } from '../projects/workspace.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
@@ -65,7 +66,7 @@ class Proc extends EventEmitter {
   size = 0;
   seq = 0;
   child: ChildProcess | null = null;
-  constructor(public info: TermProcess) {
+  constructor(public info: TermProcess, readonly rootId: string) {
     super();
   }
   push(stream: Chunk['stream'], text: string) {
@@ -81,12 +82,14 @@ export class TerminalService {
   private procs = new Map<string, Proc>();
 
   run(ws: Workspace, wsLabel: string, shell: ShellKind, command: string, cwdRel = '.'): TermProcess {
-    if (!availableShells().includes(shell)) throw new Error(`Оболочка ${shell} недоступна на этой системе`);
+    // The working folder is checked first: a path outside the workspace is refused (403) whatever the shell.
     const cwd = ws.resolve(cwdRel, { mustExist: true });
+    if (!fs.statSync(cwd).isDirectory()) throw new WorkspaceError('invalid', 'Рабочий путь терминала должен быть папкой');
+    if (!availableShells().includes(shell)) throw new Error(`Оболочка ${shell} недоступна на этой системе`);
     const running = [...this.procs.values()].filter((p) => p.info.status === 'running').length;
     if (running >= 8) throw new Error('Уже запущено 8 процессов. Остановите какой-нибудь, прежде чем запускать новый.');
     const info: TermProcess = { id: newId(), shell, command, cwd: ws.rel(cwd), wsLabel, startedAt: Date.now(), endedAt: null, code: null, signal: null, status: 'running' };
-    const p = new Proc(info);
+    const p = new Proc(info, ws.rootId);
     this.procs.set(info.id, p);
     this.gc();
     const { exe, args, verbatim } = shellArgv(shell, command);
@@ -167,6 +170,9 @@ export class TerminalService {
     const p = this.procs.get(id);
     if (p?.info.status === 'running') this.stop(id);
     return this.procs.delete(id);
+  }
+  stopRoot(rootId: string) {
+    for (const p of this.procs.values()) if (p.rootId === rootId && p.info.status === 'running') this.stop(p.info.id);
   }
   stopAll() {
     for (const p of this.procs.values()) if (p.info.status === 'running') this.stop(p.info.id);

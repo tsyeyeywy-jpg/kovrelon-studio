@@ -7,5 +7,5 @@ import { listSources, MANIFEST } from './source-files.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const files = listSources(root);
-fs.writeFileSync(path.join(root, MANIFEST), `# Nexus AI Studio ${version} — source files of this release (used by scripts/clean-stale.mjs)\n${files.join('\n')}\n`);
+fs.writeFileSync(path.join(root, MANIFEST), `# Kovrelon Studio ${version} — source files of this release (used by scripts/clean-stale.mjs)\n${files.join('\n')}\n`);
 console.log(`${MANIFEST}: ${files.length} files`);

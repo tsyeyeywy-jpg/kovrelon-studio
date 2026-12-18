@@ -26,7 +26,7 @@ const RUNNABLE = new Set(['html', 'htm']);
 const TEXT = new Set(['txt', 'md', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'css', 'json', 'xml', 'yaml', 'yml', 'toml', 'py', 'c', 'h', 'cpp', 'hpp', 'cc', 'cs', 'java', 'rs', 'go', 'sh', 'ps1', 'bat', 'cmd', 'csv', 'html', 'htm', 'svg', 'ini', 'cmake', 'lua', 'glsl', 'hlsl', 'sql']);
 const IMAGE = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']);
 
-/** Isolated preview: model-generated pages run in a sandboxed frame (opaque origin) and cannot reach the Nexus API. */
+/** Isolated preview: model-generated pages run in a sandboxed frame (opaque origin) and cannot reach the Kovrelon API. */
 export function PreviewPane({ target, onClose }: { target: PreviewTarget; onClose: () => void }) {
   const toast = useApp((s) => s.toast);
   const e = ext(target.path);
@@ -67,12 +67,12 @@ export function PreviewPane({ target, onClose }: { target: PreviewTarget; onClos
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
 
-  const src = useMemo(() => (activeDev ? activeDev : base ? base + target.path.split('/').map(encodeURIComponent).join('/') : null), [base, target.path, activeDev]);
+  const src = useMemo(() => (activeDev ? activeDev : base ? base + target.path.replace(/^([a-f0-9-]{36}):/i, '@$1/').split('/').map(encodeURIComponent).join('/') : null), [base, target.path, activeDev]);
   const width = VIEWPORTS.find((v) => v.id === vp)!.w;
   const errors = logs.filter((l) => l.type === 'error').length;
 
   const viewBody = () => {
-    if (IMAGE.has(e)) return <div className="grid h-full place-items-center overflow-auto bg-[repeating-conic-gradient(#222_0_25%,#2a2a2a_0_50%)] bg-[length:20px_20px] p-4"><img src={wsRaw(target.ws, target.path)} alt={name} className="max-h-full max-w-full object-contain" /></div>;
+    if (IMAGE.has(e)) return <div className="grid h-full place-items-center overflow-auto bg-[repeating-conic-gradient(var(--panel)_0_25%,var(--hover)_0_50%)] bg-[length:20px_20px] p-4"><img src={wsRaw(target.ws, target.path)} alt={name} className="max-h-full max-w-full object-contain" /></div>;
     if (e === 'pdf') return <iframe title={name} src={wsRaw(target.ws, target.path)} className="h-full w-full border-0 bg-white" />;
     if (e === 'md' && text !== null) return <div className="h-full overflow-auto p-6"><Markdown text={text} /></div>;
     if (TEXT.has(e)) {
@@ -128,7 +128,7 @@ export function PreviewPane({ target, onClose }: { target: PreviewTarget; onClos
               <button className="btn !py-0.5 text-xs" disabled={!/^http:\/\/(127\.0\.0\.1|localhost):\d+(\/.*)?$/.test(devUrl.trim())} onClick={() => (setActiveDev(devUrl.trim()), setLogs([]))}>Открыть</button>
               {activeDev && <button className="btn !py-0.5 text-xs" onClick={() => setActiveDev(null)}>Файл</button>}
             </div>
-            <div className="min-h-0 flex-1 overflow-auto bg-[#0b0d12]">
+            <div className="min-h-0 flex-1 overflow-auto bg-code">
               {err && <div className="p-4 text-sm text-danger">{err}</div>}
               {src && (
                 <iframe
@@ -136,7 +136,7 @@ export function PreviewPane({ target, onClose }: { target: PreviewTarget; onClos
                   ref={frame}
                   title={`Предпросмотр ${name}`}
                   src={src}
-                  // No allow-same-origin: the page gets an opaque origin and cannot use the Nexus API or storage.
+                  // No allow-same-origin: the page gets an opaque origin and cannot use the Kovrelon API or storage.
                   sandbox={activeDev ? 'allow-scripts allow-forms allow-modals allow-pointer-lock allow-same-origin' : 'allow-scripts allow-forms allow-modals allow-pointer-lock'}
                   className="mx-auto block h-full border-0 bg-white"
                   style={{ width: width ? `${width}px` : '100%', minHeight: 300 }}

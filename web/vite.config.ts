@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
-    // Dev only: forward API calls to the Nexus server. Start it with NEXUS_DEV_ORIGINS=http://127.0.0.1:5173
+    // Dev only: forward API calls to the Kovrelon server. Start it with NEXUS_DEV_ORIGINS=http://127.0.0.1:5173
     proxy: { '/api': { target: 'http://127.0.0.1:3210', changeOrigin: false } },
   },
   build: {

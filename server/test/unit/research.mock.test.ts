@@ -13,7 +13,7 @@ import { research, verifyCitations, wantsSearch } from '../../src/research/resea
 import { assess, docSitesFor } from '../../src/research/quality.js';
 import { searchProvider } from '../../src/research/providers.js';
 import { extractHtml, bestPassages } from '../../src/research/extract.js';
-import { buildApp } from '../../src/app.js';
+import { buildMockApp as buildApp } from '../helpers/buildMockApp.js';
 import { loadConfig } from '../../src/config.js';
 import { startMockOllama } from '../helpers/mockOllama.js';
 
@@ -94,7 +94,7 @@ describe('[mock] research pipeline', () => {
     calls.length = 0;
     const r = await research('Ollama latest version', 'google', 'quick', { provider: 'google', config: {}, fetchImpl: fakeFetch }, new AbortController().signal);
     expect(r.sources).toHaveLength(0);
-    expect(r.notes.join(' ')).toMatch(/не задан ключ Gemini API/);
+    expect(r.notes.join(' ')).toMatch(/не задан API-ключ/);
     expect(calls).toHaveLength(0);
     await expect(searchProvider('brave', 'x', { key: 'wrong' }, new AbortController().signal, { fetchImpl: fakeFetch })).rejects.toThrow(/401/);
   });

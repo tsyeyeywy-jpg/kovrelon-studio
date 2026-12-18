@@ -154,6 +154,7 @@ function SkillCard({ s, scoped, overridden, onToggle, onReset }: { s: SkillInfo;
     <div className={`card p-4 ${s.enabled ? '' : 'opacity-70'}`}>
       <div className="flex items-center gap-2">
         <span className="font-medium">{s.name}</span>
+        {s.id === 'education' && <button className="text-[11px] text-cyan underline" onClick={() => useApp.getState().setView('education')}>Открыть Учёбу</button>}
         <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${st.cls}`}><st.Icon size={12} /> {st.label}</span>
         <div className="flex-1" />
         {scoped && overridden && <button className="text-[11px] text-faint underline" onClick={() => onReset(s.id)}>как у всех</button>}
@@ -247,7 +248,7 @@ function ExtensionReview({ ext, onClose, onInstalled }: { ext: { text: string; f
         {m.permissions.map((p) => (
           <label key={p} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={grant.includes(p)} onChange={(e) => setGrant(e.target.checked ? [...grant, p] : grant.filter((x) => x !== p))} /> <code>{p}</code></label>
         ))}
-        {m.unknownPermissions.map((p) => <div key={p} className="text-xs text-faint line-through">{p} — нет в Nexus, не выдаётся</div>)}
+        {m.unknownPermissions.map((p) => <div key={p} className="text-xs text-faint line-through">{p} — нет в Kovrelon, не выдаётся</div>)}
       </div>
       <details className="text-xs"><summary className="cursor-pointer text-muted">Инструкции расширения ({m.instructions.length} симв.)</summary><pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded border border-line-soft p-2 text-faint">{m.instructions}</pre></details>
       <p className="text-xs text-faint">Расширение не может запускать свой код, добавлять инструменты или менять настройки. Даже с разрешением удаление файлов и команды каждый раз требуют вашего подтверждения.</p>

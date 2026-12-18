@@ -5,7 +5,7 @@ import { desktop, isDesktop } from '../../lib/desktop';
 import { relTime } from '../../lib/format';
 import { GhIcon } from '../icons';
 
-const VIEW_TITLES: Record<string, string> = { models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', memory: 'Память', knowledge: 'База знаний', arena: 'Арена моделей', prompts: 'Библиотека промптов', computer: 'Computer Use' };
+const VIEW_TITLES: Record<string, string> = { models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', memory: 'Память', knowledge: 'База знаний', arena: 'Арена моделей', prompts: 'Библиотека промптов', computer: 'Computer Use', education: 'Учёба' };
 
 /**
  * 0.9 top bar (concept): chat tabs on the left, GitHub / preview / notifications / settings /
@@ -13,7 +13,7 @@ const VIEW_TITLES: Record<string, string> = { models: 'Модели', settings: 
  * buttons are drawn over its right end (titleBarOverlay), so that space is left free.
  */
 export function TopBar() {
-  const { tabs, conversations, currentId, view, openConversation, closeTab, newConversation, setView, panels, togglePanel, notices, unread, readNotices, preview } = useApp();
+  const { tabs, conversations, currentId, view, openConversation, closeTab, newConversation, setView, panels, togglePanel, notices, unread, readNotices, preview, closePreview } = useApp();
   const [bell, setBell] = useState(false);
   const mock = useApp((s) => s.status?.mock);
   const desk = isDesktop();
@@ -45,7 +45,7 @@ export function TopBar() {
           </span>
         )}
         <button className="top-icon" title="GitHub" aria-pressed={view === 'github'} onClick={() => setView('github')}><GhIcon size={18} /></button>
-        <button className="top-icon" title={preview ? 'Предпросмотр открыт' : 'Предпросмотр артефактов: откройте файл из ответа или рабочей области'} aria-pressed={!!preview} disabled={!preview}><Eye size={18} /></button>
+        <button className="top-icon" title={preview ? 'Закрыть предпросмотр' : 'Предпросмотр артефактов: откройте файл из ответа или рабочей области'} aria-pressed={!!preview} disabled={!preview} onClick={closePreview}><Eye size={18} /></button>
         <div className="relative">
           <button className="top-icon" title="Уведомления" aria-expanded={bell} onClick={() => (setBell(!bell), readNotices())}>
             <Bell size={18} />

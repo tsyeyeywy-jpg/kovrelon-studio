@@ -6,7 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/app.js';
+import { buildMockApp as buildApp } from '../helpers/buildMockApp.js';
 import { loadConfig } from '../../src/config.js';
 import { startMockOllama } from '../helpers/mockOllama.js';
 import { classifyAction, needsConfirmation } from '../../src/cu/policy.js';
@@ -108,6 +108,8 @@ describe('Computer Use policy (pure)', () => {
     expect(classifyAction('task', sh, { type: 'type', text: 'dir' }).risk).toBe('sensitive');
     expect(classifyAction('task', np, { type: 'type', text: 'a\nb' }).risk).toBe('sensitive');
     expect(classifyAction('task', np, { type: 'click', x: 5, y: 5 }).risk).toBe('sensitive');
+    expect(classifyAction('task', np, { type: 'drag', x: 1, y: 1, x2: 2, y2: 2 }).risk).toBe('sensitive');
+    expect(classifyAction('observe', np, { type: 'drag', x: 1, y: 1, x2: 2, y2: 2 }).risk).toBe('blocked');
     expect(classifyAction('task', { ...np, protected: true }, { type: 'focus' }).risk).toBe('blocked');
     expect(needsConfirmation('assist', 'routine')).toBe(true);
     expect(needsConfirmation('task', 'routine')).toBe(false);

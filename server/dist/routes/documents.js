@@ -19,6 +19,7 @@ export async function loadExtract(uploadsDir, fileName) {
 const MIME = {
     pdf: 'application/pdf',
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 export async function documentRoutes(app, ctx) {
     const { repo, cfg } = ctx;

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -29,18 +29,57 @@ export function isInside(root, p) {
     return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 export class Workspace {
+    rootId;
+    group;
+    current;
     root;
-    constructor(root) {
+    rootName;
+    constructor(root, rootId = '', label, group, current = () => true) {
+        this.rootId = rootId;
+        this.group = group;
+        this.current = current;
         const real = fs.realpathSync.native(root);
         if (!fs.statSync(real).isDirectory())
             throw new WorkspaceError('invalid', 'Корень проекта не является папкой');
+        if (rootId && norm(real) !== norm(root))
+            throw new WorkspaceError('denied', 'Путь рабочей папки изменился');
         this.root = real;
+        this.rootName = label || path.basename(real);
+    }
+    get roots() { return this.group ?? [this]; }
+    get multi() { return this.roots.length > 1; }
+    check() {
+        if (!this.current())
+            throw new WorkspaceError('denied', 'Состав рабочей области изменился. Выберите включённую папку заново.');
+    }
+    key(rel) { return this.rootId ? `${this.rootId}:${rel}` : rel; }
+    describe(rel) { return { rootId: this.rootId, rootName: this.rootName, relativePath: rel, path: this.multi ? this.key(rel) : rel }; }
+    /** Resolve a qualified editor key or a tool's explicit root. Never guess between matches. */
+    target(input, ref = {}) {
+        this.check();
+        const key = /^([a-f0-9-]{36}):(.*)$/is.exec(input);
+        const rel = key?.[2] ?? input;
+        const candidates = this.roots.filter((r) => (!key || key[1] === r.rootId) &&
+            (ref.rootId === undefined || ref.rootId === r.rootId) && (ref.rootName === undefined || ref.rootName === r.rootName));
+        if (!candidates.length)
+            throw new WorkspaceError('denied', 'Рабочая папка отключена или не найдена');
+        if (candidates.length === 1)
+            return { ws: candidates[0], rel };
+        const matches = candidates.filter((w) => fs.existsSync(w.resolve(rel)));
+        if (matches.length === 1)
+            return { ws: matches[0], rel };
+        throw new WorkspaceError('conflict', `Неоднозначный путь «${rel}». Укажите rootId или rootName (${candidates.map((w) => w.rootName).join(', ')}).`);
     }
     /** Resolve a user/model supplied path. Throws unless it stays inside the root after following links. */
     resolve(rel, opts = {}) {
+        this.check();
         if (typeof rel !== 'string' || rel.length > 1024 || rel.includes('\0'))
             throw new WorkspaceError('invalid', 'Недопустимый путь');
         const cleaned = rel.replace(/\\/g, '/').trim();
+        if (cleaned.split('/').includes('..'))
+            throw new WorkspaceError('outside', 'Путь вне рабочей папки или содержит ..');
+        if (isWin && cleaned.replace(/^[a-zA-Z]:\//, '').includes(':'))
+            throw new WorkspaceError('outside', 'Недопустимый путь Windows');
         if (/^[a-zA-Z]:/.test(cleaned) || cleaned.startsWith('//') || cleaned.startsWith('/')) {
             // Absolute paths are accepted only if they point inside the workspace.
             const abs = path.resolve(cleaned);
@@ -54,6 +93,8 @@ export class Workspace {
         let probe = abs;
         const tail = [];
         while (!fs.existsSync(probe)) {
+            if (fs.lstatSync(probe, { throwIfNoEntry: false })?.isSymbolicLink())
+                throw new WorkspaceError('outside', 'Недоступная ссылка');
             if (opts.mustExist)
                 throw new WorkspaceError('not_found', `Не найдено: ${rel}`);
             tail.unshift(path.basename(probe));
@@ -70,12 +111,15 @@ export class Workspace {
     rel(abs) {
         return path.relative(this.root, abs).split(path.sep).join('/') || '.';
     }
-    async list(rel = '.', depth = 1, limit = 2000) {
+    async list(rel = '.', depth = 1, limit = 2000, scan) {
         const start = this.resolve(rel, { mustExist: true });
         const out = [];
         const walk = async (dir, d) => {
             if (out.length >= limit)
                 return;
+            this.check();
+            scan?.signal.throwIfAborted();
+            dir = this.resolve(this.rel(dir), { mustExist: true });
             let entries;
             try {
                 entries = await fsp.readdir(dir, { withFileTypes: true });
@@ -87,6 +131,12 @@ export class Workspace {
             for (const e of entries) {
                 if (out.length >= limit)
                     return;
+                if (out.length % 128 === 0) {
+                    await new Promise((resolve) => setImmediate(resolve));
+                    this.check();
+                    scan?.signal.throwIfAborted();
+                    scan?.progress(out.length);
+                }
                 const abs = path.join(dir, e.name);
                 if (e.isSymbolicLink()) {
                     // Show links only when they resolve inside the root.
@@ -111,7 +161,8 @@ export class Workspace {
                 }
             }
         };
-        await walk(start, Math.max(1, Math.min(depth, 12)));
+        await walk(start, scan ? depth : Math.max(1, Math.min(depth, 12)));
+        this.check();
         return out;
     }
     async read(rel, maxBytes = 2 * 1024 * 1024) {
@@ -124,6 +175,7 @@ export class Workspace {
         const buf = await fsp.readFile(abs);
         if (buf.subarray(0, 8192).includes(0))
             throw new WorkspaceError('binary', `Файл ${rel} двоичный`);
+        this.check();
         return { path: this.rel(abs), size: st.size, mtimeMs: st.mtimeMs, sha256: sha(buf), content: buf.toString('utf8') };
     }
     async info(rel) {
@@ -135,7 +187,7 @@ export class Workspace {
         return { path: this.rel(abs), size: st.size, mtimeMs: st.mtimeMs, sha256: sha(buf) };
     }
     assertWritable(rel) {
-        const r = rel.replace(/\\/g, '/').replace(/^\.\//, '');
+        const r = this.rel(this.resolve(rel)).replace(/\\/g, '/').replace(/^\.\//, '');
         if (WRITE_DENY.some((re) => re.test(r)))
             throw new WorkspaceError('denied', `Запись в ${rel} запрещена политикой (служебные файлы, ключи и .env)`);
     }
@@ -153,11 +205,25 @@ export class Workspace {
         await fsp.mkdir(path.dirname(abs), { recursive: true });
         // Re-check after mkdir: a racing junction could have appeared.
         this.resolve(rel);
-        const tmp = `${abs}.nexus-tmp-${process.pid}`;
-        await fsp.writeFile(tmp, content, 'utf8');
-        await fsp.rename(tmp, abs);
+        await this.replace(rel, abs, content);
         const st = await fsp.stat(abs);
         return { path: this.rel(abs), size: st.size, mtimeMs: st.mtimeMs, sha256: sha(Buffer.from(content, 'utf8')), created: !exists, before: before ? before.toString('utf8') : null };
+    }
+    async replace(rel, abs, content) {
+        const tmp = `${abs}.nexus-tmp-${randomUUID()}`;
+        if (this.resolve(rel) !== abs)
+            throw new WorkspaceError('outside', 'Путь изменился');
+        await fsp.writeFile(tmp, content, { flag: 'wx' });
+        try {
+            if (this.resolve(rel) !== abs)
+                throw new WorkspaceError('outside', 'Путь изменился');
+            await fsp.rename(tmp, abs);
+        }
+        catch (e) {
+            if (isInside(this.root, fs.realpathSync.native(tmp)))
+                await fsp.unlink(tmp);
+            throw e;
+        }
     }
     async remove(rel) {
         this.assertWritable(rel);
@@ -168,7 +234,7 @@ export class Workspace {
         if (st.isDirectory())
             throw new WorkspaceError('denied', 'Удаление папок агентом не поддерживается');
         const before = await fsp.readFile(abs, 'utf8');
-        await fsp.rm(abs);
+        await fsp.rm(this.resolve(rel, { mustExist: true }));
         return { before };
     }
     /** Plain-text search (case-insensitive) over text files, skipping ignored and large files. */
@@ -179,13 +245,22 @@ export class Workspace {
         const limit = opts.limit ?? 200;
         const ext = opts.glob?.match(/^\*\.([\w]+)$/)?.[1]?.toLowerCase();
         const hits = [];
-        const files = (await this.list('.', 12, 20000)).filter((f) => f.type === 'file' && (f.size ?? 0) <= (opts.maxFileBytes ?? 1024 * 1024) && !f.path.split('/').some((s) => IGNORED_DIRS.has(s)));
+        const files = (await this.list('.', 12, 20000)).filter((f) => f.type === 'file' && !f.path.split('/').some((s) => IGNORED_DIRS.has(s)));
         for (const f of files) {
             if (ext && !f.path.toLowerCase().endsWith(`.${ext}`))
                 continue;
+            this.check();
+            opts.signal?.throwIfAborted();
+            if (opts.names && f.path.toLowerCase().includes(q)) {
+                hits.push({ path: f.path, line: 0, text: 'Имя файла' });
+                if (hits.length >= limit)
+                    break;
+            }
+            if ((f.size ?? 0) > (opts.maxFileBytes ?? 1024 * 1024))
+                continue;
             let text;
             try {
-                const buf = await fsp.readFile(path.join(this.root, f.path));
+                const buf = await fsp.readFile(this.resolve(f.path, { mustExist: true }));
                 if (buf.subarray(0, 4096).includes(0))
                     continue;
                 text = buf.toString('utf8');

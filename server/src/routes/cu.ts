@@ -59,7 +59,7 @@ export async function cuRoutes(app: FastifyInstance, ctx: AppContext) {
     }
   });
 
-  /** Last image of the approved window, only while the session runs (shown in the Nexus UI). */
+  /** Last image of the approved window, only while the session runs (shown in the Kovrelon UI). */
   app.get('/api/cu/image', async (_req, reply) => {
     const png = cu.image();
     if (!png) return reply.code(404).send({ error: 'Нет активного снимка' });

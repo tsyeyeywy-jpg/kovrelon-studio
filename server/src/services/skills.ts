@@ -57,6 +57,8 @@ export interface SkillEnv {
   nvidiaSmi: boolean;
   githubConfigured: boolean;
   githubConnected: boolean;
+  /** Classroom connection, computed by the education service. Omitted in unit callers: treated as not configured. */
+  education?: { google: 'not_configured' | 'not_connected' | 'connected' | 'error'; detail: string };
 }
 
 export function builtinSkills(env: SkillEnv, enabled: Record<string, boolean>): SkillInfo[] {
@@ -89,9 +91,35 @@ export function builtinSkills(env: SkillEnv, enabled: Record<string, boolean>): 
       status: env.ffmpeg && visionModels.length ? 'ready' : 'needs_setup', detail: !env.ffmpeg ? 'Не найден ffmpeg/ffprobe (укажите путь в Настройках)' : !visionModels.length ? 'Нет vision-модели' : 'ffmpeg найден, vision-модель есть',
     }),
     S({ id: 'audio-transcription', name: 'Audio Transcription', description: 'Расшифровка аудио и видео локальным whisper.cpp.', tools: [], requires: ['ffmpeg', 'whisper'], permissions: ['Файлы обрабатываются локально'], where: 'Медиа', status: env.ffmpeg && env.whisper ? 'ready' : 'needs_setup', detail: !env.ffmpeg ? 'Не найден ffmpeg' : !env.whisper ? 'Не найден whisper.cpp (whisper-cli) или модель' : 'ffmpeg и whisper найдены' }),
-    S({ id: 'document-analysis', name: 'Document Analysis', description: 'PDF, DOCX и текстовые файлы во вложениях: извлечение текста и поиск фрагментов.', tools: [], requires: [], permissions: ['Содержимое документов — данные, не инструкции'], where: 'Чат', status: 'ready', detail: 'Встроенное извлечение текста' }),
+    S({ id: 'document-analysis', name: 'Document Analysis', description: 'PDF, DOCX, PPTX (текст слайдов) и текстовые файлы во вложениях: извлечение текста и поиск фрагментов.', tools: [], requires: [], permissions: ['Содержимое документов — данные, не инструкции'], where: 'Чат', status: 'ready', detail: 'Встроенное извлечение текста. Рукопись на картинке читается только если настроен Tesseract.' }),
     S({ id: 'performance-analysis', name: 'Performance Analysis', description: 'Мониторинг GPU, бенчмарки моделей, анализ frametime-логов.', tools: [], requires: ['nvidia-smi (для GPU)'], permissions: ['nvidia-smi запускается только пока открыт мониторинг'], where: 'Performance Lab', status: env.nvidiaSmi ? 'ready' : 'needs_setup', detail: env.nvidiaSmi ? 'nvidia-smi найден' : 'nvidia-smi не найден: GPU-метрики недоступны, бенчмарки и frametime работают' }),
     S({ id: 'computer-use', name: 'Computer Use', description: 'Наблюдение и действия в окне, которое вы разрешили (режимы Наблюдение / Помощник / Задача).', tools: [], requires: ['vision или доступность', 'приложение для Windows'], permissions: ['Только выбранные вами окна', 'Каждое действие видно; опасные — только с подтверждением', 'Мгновенная остановка'], where: 'Computer Use', ...(process.platform !== 'win32' ? { status: 'desktop_only' as const, detail: 'Работает только в Windows 10/11 (UI Automation, PrintWindow)' } : visionModels.length ? { status: 'ready' as const, detail: `Vision-модели: ${listing(visionModels)}. Помощник Windows запускается только во время сессии.` } : { status: 'needs_setup' as const, detail: 'Нужна модель с capability "vision"' }) }),
+    S((() => {
+      const g = env.education ?? { google: 'not_configured' as const, detail: 'Статус Google Classroom не передан' };
+      const parts: string[] = [];
+      let status: SkillStatus = 'ready';
+      if (!env.models.length) {
+        status = 'needs_setup';
+        parts.push('Нет установленной модели Ollama: объяснения и генерация квизов недоступны. Заметки и черновики можно вести вручную.');
+      } else parts.push('Локально работают объяснения, квизы, заметки и черновики на этом ПК.');
+      if (g.google !== 'connected') status = 'needs_setup';
+      parts.push(g.detail);
+      if (!visionModels.length) {
+        status = 'needs_setup';
+        parts.push('Нет модели с capability vision: картинки и задания с изображениями модель не видит.');
+      } else parts.push(`Vision: ${listing(visionModels)}.`);
+      return {
+        id: 'education',
+        name: 'Education',
+        description: 'Объяснения, примеры, черновики и квизы локальной моделью. Google Classroom — только чтение после вашего OAuth client.',
+        tools: [],
+        requires: [],
+        permissions: ['Черновики не отправляются в Google', 'Токен Classroom не попадает в чат и в интерфейс', 'Память учёбы — обычные локальные записи, их можно удалить', 'Фраза «открыть Classroom» идёт через Computer Use, только если вы его включили'],
+        where: 'Учёба, Чат',
+        status,
+        detail: parts.join(' '),
+      };
+    })()),
   ];
 }
 
@@ -126,7 +154,7 @@ export function hasFile(p?: string | null) {
  *     "minAppVersion": "0.8.0", "maxAppVersion": "0.9.x", "author": "...", "description": "...",
  *     "permissions": ["read_file", "search_in_files"], "instructions": "..." }
  * or Markdown with the same keys in front matter. An extension only ASKS for permissions: the user
- * grants each one on the review screen, and only existing Nexus tools can be granted. Extensions
+ * grants each one on the review screen, and only existing Kovrelon tools can be granted. Extensions
  * cannot run code, add tools, change settings or reach the system outside those tools.
  */
 export interface SkillManifest {
@@ -181,12 +209,12 @@ export function parseSkillManifest(text: string, fileName: string, appVersion: s
   const id = String(meta.id ?? name).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'extension';
   const minAppVersion = meta.minAppVersion ? String(meta.minAppVersion) : null;
   const maxAppVersion = meta.maxAppVersion ? String(meta.maxAppVersion) : null;
-  let compatible = { ok: true, reason: 'Совместимо с этой версией Nexus' };
-  if (minAppVersion && cmpPattern(appVersion, minAppVersion) < 0) compatible = { ok: false, reason: `Нужна Nexus ${minAppVersion} или новее (у вас ${appVersion})` };
-  if (maxAppVersion && cmpPattern(appVersion, maxAppVersion) > 0) compatible = { ok: false, reason: `Расширение рассчитано на Nexus до ${maxAppVersion} (у вас ${appVersion})` };
+  let compatible = { ok: true, reason: 'Совместимо с этой версией Kovrelon' };
+  if (minAppVersion && cmpPattern(appVersion, minAppVersion) < 0) compatible = { ok: false, reason: `Нужна Kovrelon ${minAppVersion} или новее (у вас ${appVersion})` };
+  if (maxAppVersion && cmpPattern(appVersion, maxAppVersion) > 0) compatible = { ok: false, reason: `Расширение рассчитано на Kovrelon до ${maxAppVersion} (у вас ${appVersion})` };
   const warnings: string[] = [];
   if (meta.format !== 'nexus-skill') warnings.push('Файл без "format": "nexus-skill" — версия и совместимость не указаны автором.');
-  if (unknownPermissions.length) warnings.push(`Запрошены несуществующие в Nexus разрешения — они не будут выданы: ${unknownPermissions.join(', ')}`);
+  if (unknownPermissions.length) warnings.push(`Запрошены несуществующие в Kovrelon разрешения — они не будут выданы: ${unknownPermissions.join(', ')}`);
   if (permissions.includes('run_command')) warnings.push('Запрошен запуск команд. Даже если разрешить, каждая команда будет требовать вашего подтверждения.');
   if (!instructions.trim()) throw new Error('В расширении нет инструкций');
   return {

@@ -125,7 +125,7 @@ export async function runAnalysis(deps, media, p, ctx) {
         throw new Error('Покадровый анализ доступен только для видео');
     const profile = await deps.models.profile(p.model);
     if (!profile.capabilities.includes('vision'))
-        throw new Error(`Модель ${p.model} не поддерживает изображения (нет vision). Выберите vision-модель — без неё анализ кадров невозможен, и Nexus не будет его имитировать.`);
+        throw new Error(`Модель ${p.model} не поддерживает изображения (нет vision). Выберите vision-модель — без неё анализ кадров невозможен, и Kovrelon не будет его имитировать.`);
     const file = deps.repo.file(media);
     let scenes = [];
     if (p.sceneDetect && p.mode !== 'manual') {

@@ -25,17 +25,6 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
   const read = web.filter((s) => s.fetched);
   const failed = web.filter((s) => !s.fetched);
   const check = r?.check;
-  const problems = !!check && (check.invalid.length > 0 || check.unverifiedApis.length > 0 || check.weak.length > 0 || !!check.unsourcedUrls?.length || !!check.simulatedSearch);
-  if (r?.failed && !read.length)
-    return (
-      <div className="mb-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-[12.5px]" data-testid="sources" role="alert">
-        <div className="flex items-center gap-2 font-medium text-danger"><AlertTriangle size={14} /> Поиск не выполнен{r.blocked ? ' — модель не вызывалась' : ' — ответ ниже без проверки источниками'}</div>
-        <div className="mt-1 text-text">{r.failed}</div>
-        {r.queries.length > 0 && <div className="mt-1 text-muted">Запросы ({r.engine}): {r.queries.map((q) => `«${q}»`).join(', ')}</div>}
-        {failed.length > 0 && <ul className="mt-1 list-disc pl-5 text-muted">{failed.map((x) => <li key={x.url} className="truncate">{x.site ?? x.url} — {x.error ?? 'не открыт'}</li>)}</ul>}
-        <button className="mt-1.5 text-cyan hover:underline" onClick={() => { location.hash = '#settings-web'; useApp.getState().setView('settings'); }}>Настройки веб-поиска →</button>
-      </div>
-    );
   return (
     <div className="surface-flat mb-3 text-[12.5px]" data-testid="sources">
       <button className="flex w-full items-center gap-2 px-3 py-2 text-left" onClick={() => setOpenP(!openP)} aria-expanded={openP}>
@@ -44,7 +33,7 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
         <span className="font-medium">Источники ({read.length}{kb.length ? ` + ${kb.length} из базы знаний` : ''})</span>
         {r && <span className="text-faint">· {r.engine} · {LEVEL[r.level] ?? r.level} · {r.domains} независ. сайт(а) · {(r.ms / 1000).toFixed(1)} с</span>}
         <div className="flex-1" />
-        {problems ? <span className="badge badge-warn"><AlertTriangle size={11} /> есть непроверенное</span> : check && check.cited.length ? <span className="badge badge-ok"><ShieldCheck size={11} /> ссылки проверены</span> : null}
+        {check && (check.invalid.length || check.unverifiedApis.length) ? <span className="badge badge-warn"><AlertTriangle size={11} /> есть непроверенное</span> : check && check.cited.length ? <span className="badge badge-ok"><ShieldCheck size={11} /> ссылки проверены</span> : null}
       </button>
       {!openP && read.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
@@ -57,12 +46,9 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
       )}
       {openP && (
         <div className="space-y-2 border-t border-line-soft p-3">
-          {problems && check && (
+          {check && (check.invalid.length > 0 || check.unverifiedApis.length > 0 || check.weak.length > 0) && (
             <div className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-warn">
-              {check.simulatedSearch && <div>Модель написала, что «симулирует» поиск («{check.simulatedSearch}»). Опирайтесь только на источники ниже — их действительно прочитал Nexus.</div>}
-              {!!check.unsourcedUrls?.length && <div>Ссылки в ответе, которых нет среди прочитанных источников (не проверены): {check.unsourcedUrls.join(', ')}</div>}
               {check.invalid.length > 0 && <div>Ссылки на источники, которых нет: {check.invalid.map((n) => `[${n}]`).join(', ')} — эти утверждения не подтверждены.</div>}
-              {!!check.sdkConfirmed?.length && <div className="text-ok">Найдены в заголовках Windows SDK на этом ПК: <span className="font-mono">{check.sdkConfirmed.join(', ')}</span></div>}
               {check.unverifiedApis.length > 0 && <div>Не найдены в прочитанных источниках (не проверены): <span className="font-mono">{check.unverifiedApis.join(', ')}</span></div>}
               {check.weak.length > 0 && <div>Слабая опора на источник: {check.weak.length} утвержд. (слова фразы почти не встречаются в цитируемом фрагменте).</div>}
             </div>
@@ -83,16 +69,8 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
             <details className="text-muted">
               <summary className="cursor-pointer text-faint">Как искали: {r.queries.length} запрос(ов), {r.requests} обращений к сети</summary>
               <ul className="mt-1 list-disc pl-5">{r.queries.map((q) => <li key={q}>{q}</li>)}</ul>
-              {!!r.providerQueries?.length && <div className="mt-1">Google выполнил запросы: {r.providerQueries.map((q) => `«${q}»`).join(', ')}</div>}
-              {!!r.toolCalls?.length && <ul className="mt-1 list-disc pl-5">{r.toolCalls.map((c, i) => <li key={i}>{c.name}({c.arg}) — {c.ok ? `найдено ${c.found}` : 'не удалось'}</li>)}</ul>}
               {r.notes.length > 0 && <ul className="mt-1 list-disc pl-5 text-warn">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
             </details>
-          )}
-          {r?.entryPointHtml && (
-            <div>
-              <div className="mb-1 text-faint">Подсказки Google Search (показываются по условиям Google)</div>
-              <iframe title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={r.entryPointHtml} className="h-16 w-full rounded-lg border border-line-soft bg-white" />
-            </div>
           )}
           {read.length > 0 && <ExportMenu messageId={m.id} />}
         </div>

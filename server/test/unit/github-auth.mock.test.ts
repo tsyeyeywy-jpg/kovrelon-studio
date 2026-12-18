@@ -161,7 +161,7 @@ describe('[mock github.com] Sign in with GitHub (device flow)', () => {
     expect((await api('POST', '/api/github/clone', { owner: 'acme', repo: 'engine', parent })).status).toBe(400);
     const r = await api('POST', '/api/github/clone', { owner: 'acme', repo: 'engine', parent, confirm: true });
     expect(r.status).toBe(200);
-    expect(fs.readFileSync(path.join(parent, 'engine', 'README.md'), 'utf8')).toBe('# engine\n');
+    expect(fs.readFileSync(path.join(parent, 'engine', 'README.md'), 'utf8').replace(/\r\n/g, '\n')).toBe('# engine\n');
     expect(r.json.project.name).toBe('engine');
     expect(r.text).not.toContain(TOKEN);
     expect((await api('POST', '/api/github/clone', { owner: 'acme', repo: 'engine', parent, confirm: true })).status).toBe(409);

@@ -69,10 +69,11 @@ export async function intelligenceRoutes(app: FastifyInstance, ctx: AppContext) 
   /** Add a file from an approved workspace (chat folder or a project the user opened). Paths are confined to it. */
   app.post('/api/kb/from-workspace', async (req, reply) => {
     const b = z.object({ kind: z.enum(['project', 'chat']), id: z.string().max(64), path: z.string().min(1).max(1024), model: z.string().max(200).optional() }).strict().parse(req.body);
-    const ws = b.kind === 'project' ? ctx.projects.workspace(b.id) : ctx.workspaces.scopeFor({ id: b.id, projectId: null }).ws;
+    const first = b.kind === 'project' ? ctx.projects.workspace(b.id) : ctx.workspaces.scopeFor({ id: b.id, projectId: null }).ws;
+    const { ws, rel } = first.target(b.path);
     let abs: string;
     try {
-      abs = ws.resolve(b.path);
+      abs = ws.resolve(rel);
     } catch (e) {
       return reply.code(403).send({ error: (e as Error).message });
     }
@@ -81,7 +82,7 @@ export async function intelligenceRoutes(app: FastifyInstance, ctx: AppContext) 
     const st = fs.statSync(abs);
     if (st.size > MAX_DOC_BYTES) return reply.code(413).send({ error: 'Файл слишком большой' });
     const model = await pickModel(b.model);
-    const buf = await fsp.readFile(abs);
+    const buf = await fsp.readFile(ws.resolve(rel, { mustExist: true }));
     const doc = await extractDocument(buf, path.basename(abs), {});
     return kb.add({ name: ws.rel(abs), source: `${b.kind}:${b.id}`, bytes: buf.length, doc, model });
   });
@@ -134,7 +135,7 @@ export async function intelligenceRoutes(app: FastifyInstance, ctx: AppContext) 
   app.delete('/api/prompts/:id', async (req) => (db.prepare('DELETE FROM prompt_library WHERE id = ?').run(P(req)), { ok: true }));
   app.get('/api/prompts/export', async (_req, reply) => {
     const items = (db.prepare('SELECT title, category, body FROM prompt_library ORDER BY category, title').all() as Record<string, unknown>[]).map((r) => ({ title: r.title, category: r.category, body: r.body }));
-    reply.header('content-disposition', 'attachment; filename="nexus-prompts.json"');
+    reply.header('content-disposition', 'attachment; filename="kovrelon-prompts.json"');
     return { format: 'nexus-prompts', version: 1, items };
   });
   /** Import: prompts are plain text templates; they never carry permissions or settings. */
@@ -196,7 +197,7 @@ export async function intelligenceRoutes(app: FastifyInstance, ctx: AppContext) 
         let text = '';
         let first = 0;
         const m: Record<string, number> = {};
-        for await (const ch of ctx.client().chat({ model, messages: [{ role: 'user', content: b.prompt }], options: { num_ctx: b.numCtx, num_predict: b.numPredict }, stream: true }, sse.signal)) {
+        for await (const ch of ctx.client().chat({ model, messages: [{ role: 'user', content: b.prompt }], options: { ...await ctx.contextEngine.placementFor(model, b.numCtx), num_predict: b.numPredict }, stream: true }, sse.signal)) {
           const c = ch.message?.content ?? '';
           if (c && !first) first = Date.now();
           text += c;

@@ -1,9 +1,13 @@
 import path from 'node:path';
 import { run, which } from '../lib/proc.js';
-export const AGENT_MODES = ['ask', 'plan', 'code', 'build', 'agent', 'bypass'];
+export const AGENT_MODES = ['code_analysis', 'perf_analysis', 'patch_review', 'log_analysis', 'ask', 'plan', 'code', 'build', 'agent', 'bypass'];
 export const TOOL_NAMES = ['list_dir', 'read_file', 'search', 'write_file', 'edit_file', 'delete_file', 'run_command', 'git_status', 'git_diff'];
 /** Which tools each mode offers to the model. */
 export const MODE_TOOLS = {
+    code_analysis: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
+    perf_analysis: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
+    patch_review: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
+    log_analysis: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
     ask: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
     plan: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
     code: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff', 'write_file', 'edit_file'],
@@ -117,7 +121,7 @@ export async function runCommand(ws, command, cwdRel, signal, timeoutMs = 10 * 6
     const argv = parseCommand(command);
     if (!argv)
         throw new Error('Синтаксис оболочки не поддерживается: одна программа и её аргументы.');
-    const cwd = ws.resolve(cwdRel ?? '.', { mustExist: true });
+    const dir = cwdRel ?? '.';
     let exe = argv[0];
     let args = argv.slice(1);
     if (process.platform === 'win32') {
@@ -132,6 +136,7 @@ export async function runCommand(ws, command, cwdRel, signal, timeoutMs = 10 * 6
         else
             exe = found;
     }
+    const cwd = ws.resolve(dir, { mustExist: true });
     const t0 = Date.now();
     const r = await run(exe, args, { cwd, signal, timeoutMs, maxOutput: 400_000, env: safeEnv() });
     return { ...r, ms: Date.now() - t0, cwd: ws.rel(cwd) };
@@ -140,6 +145,7 @@ export async function git(ws, args, signal) {
     const g = await which('git');
     if (!g)
         throw new Error('git не найден в PATH');
-    return run(g, ['-c', 'core.quotepath=off', '--no-pager', ...args], { cwd: ws.root, signal, timeoutMs: 30_000, maxOutput: 400_000, env: { ...safeEnv(), GIT_TERMINAL_PROMPT: '0' } });
+    ws.resolve('.git');
+    return run(g, ['-c', 'core.quotepath=off', '--no-pager', ...args], { cwd: ws.resolve('.', { mustExist: true }), signal, timeoutMs: 30_000, maxOutput: 400_000, env: { ...safeEnv(), GIT_TERMINAL_PROMPT: '0', GIT_CEILING_DIRECTORIES: path.dirname(ws.root) } });
 }
 //# sourceMappingURL=tools.js.map

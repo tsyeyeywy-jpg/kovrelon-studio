@@ -17,7 +17,7 @@ export const PROVIDERS: Record<WebProvider, string> = {
   mslearn: 'Microsoft Learn (Windows, C++, .NET, DirectX)',
 };
 
-const UA = 'NexusAIStudio/0.8 (+local desktop app)';
+const UA = 'KovrelonStudio/0.8 (+local desktop app)';
 const MAX_PAGE_BYTES = 1_500_000;
 
 export function htmlToText(html: string): string {

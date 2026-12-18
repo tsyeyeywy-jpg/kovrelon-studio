@@ -3,7 +3,7 @@ import type { ToolDefinition } from '../ollama/types.js';
 import { run, which } from '../lib/proc.js';
 import type { Workspace } from '../projects/workspace.js';
 
-export const AGENT_MODES = ['ask', 'plan', 'code', 'build', 'agent', 'bypass'] as const;
+export const AGENT_MODES = ['code_analysis', 'perf_analysis', 'patch_review', 'log_analysis', 'ask', 'plan', 'code', 'build', 'agent', 'bypass'] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
 export type Risk = 'safe' | 'routine' | 'elevated' | 'destructive' | 'external';
 
@@ -12,6 +12,10 @@ export type ToolName = (typeof TOOL_NAMES)[number];
 
 /** Which tools each mode offers to the model. */
 export const MODE_TOOLS: Record<AgentMode, ToolName[]> = {
+  code_analysis: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
+  perf_analysis: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
+  patch_review: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
+  log_analysis: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
   ask: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
   plan: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
   code: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff', 'write_file', 'edit_file'],
@@ -113,7 +117,7 @@ export function safeEnv(): NodeJS.ProcessEnv {
 export async function runCommand(ws: Workspace, command: string, cwdRel: string | undefined, signal: AbortSignal, timeoutMs = 10 * 60_000) {
   const argv = parseCommand(command);
   if (!argv) throw new Error('Синтаксис оболочки не поддерживается: одна программа и её аргументы.');
-  const cwd = ws.resolve(cwdRel ?? '.', { mustExist: true });
+  const dir = cwdRel ?? '.';
   let exe = argv[0]!;
   let args = argv.slice(1);
   if (process.platform === 'win32') {
@@ -125,6 +129,7 @@ export async function runCommand(ws: Workspace, command: string, cwdRel: string 
       exe = process.env.ComSpec ?? 'cmd.exe';
     } else exe = found;
   }
+  const cwd = ws.resolve(dir, { mustExist: true });
   const t0 = Date.now();
   const r = await run(exe, args, { cwd, signal, timeoutMs, maxOutput: 400_000, env: safeEnv() });
   return { ...r, ms: Date.now() - t0, cwd: ws.rel(cwd) };
@@ -133,5 +138,6 @@ export async function runCommand(ws: Workspace, command: string, cwdRel: string 
 export async function git(ws: Workspace, args: string[], signal?: AbortSignal) {
   const g = await which('git');
   if (!g) throw new Error('git не найден в PATH');
-  return run(g, ['-c', 'core.quotepath=off', '--no-pager', ...args], { cwd: ws.root, signal, timeoutMs: 30_000, maxOutput: 400_000, env: { ...safeEnv(), GIT_TERMINAL_PROMPT: '0' } });
+  ws.resolve('.git');
+  return run(g, ['-c', 'core.quotepath=off', '--no-pager', ...args], { cwd: ws.resolve('.', { mustExist: true }), signal, timeoutMs: 30_000, maxOutput: 400_000, env: { ...safeEnv(), GIT_TERMINAL_PROMPT: '0', GIT_CEILING_DIRECTORIES: path.dirname(ws.root) } });
 }

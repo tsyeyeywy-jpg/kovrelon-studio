@@ -1,4 +1,4 @@
-/** Nexus mark (0.9): a monogram "N" on a violet rounded square, as in the approved concepts. */
+/** Kovrelon mark (0.9): a monogram "K" on a violet rounded square, as in the approved concepts. */
 export function Logo({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
@@ -14,8 +14,8 @@ export function Logo({ size = 26 }: { size?: number }) {
       </defs>
       <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#nx-bg)" />
       <rect x="1" y="1" width="30" height="15" rx="8" fill="url(#nx-hi)" />
-      <path d="M9.5 23V9h3.2l6.8 9.1V9h3v14h-3.1l-6.9-9.2V23z" fill="#fff" />
-      <path d="M19.5 9h3v4.2z" fill="#22d3ee" opacity=".9" />
+      <path d="M9.5 9h3.2v5.7L18.1 9h3.9l-6.2 6.5L22.5 23h-4l-4.7-5.5-1.1 1.2V23H9.5z" fill="#fff" />
+      <circle cx="24.6" cy="21.6" r="1.5" fill="#22d3ee" />
     </svg>
   );
 }

@@ -3,13 +3,13 @@ setlocal EnableExtensions
 chcp 65001 >nul
 cd /d "%~dp0"
 rem Builds the Windows desktop app on this PC:
-rem   desktop\release\NexusAIStudio-Setup.exe     (installer, NSIS)
-rem   desktop\release\NexusAIStudio-Portable.exe  (no installation)
+rem   desktop\release\KovrelonStudio-Setup.exe     (installer, NSIS)
+rem   desktop\release\KovrelonStudio-Portable.exe  (no installation)
 rem Needs Node.js 22+ and internet access to npm and GitHub (Electron and NSIS downloads).
 rem The result is NOT code-signed: Windows SmartScreen will warn on first start.
 
 where node >nul 2>&1 || (echo  Node.js не найден. Установите Node.js 22 LTS: https://nodejs.org & pause & exit /b 1)
-rem INSTALL_NEXUS_AI.cmd installs only runtime packages (--omit=dev). Building also needs
+rem INSTALL_KOVRELON.cmd installs only runtime packages (--omit=dev). Building also needs
 rem the compilers (typescript, vite), so check for them too, not only for fastify.
 set NEED_CI=
 if not exist "node_modules\fastify" set NEED_CI=1

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { z } from 'zod';
 /**
  * Phase 82: where Ollama keeps its models.
- * Nexus only reads the folder size and free space. Changing the folder is an explicit,
+ * Kovrelon only reads the folder size and free space. Changing the folder is an explicit,
  * confirmed `setx OLLAMA_MODELS` for the current Windows user; models are not moved and
  * Ollama must be restarted by the user. Nothing here runs without that confirmation.
  */
@@ -84,7 +84,7 @@ export async function storageRoutes(app, _ctx) {
             freeBytes: free(dir),
             canChange: process.platform === 'win32',
             // The value Ollama reads is the one in its own environment; this server only sees its own.
-            note: 'Путь определяется по переменной OLLAMA_MODELS процесса Nexus. Если Ollama запущена с другим окружением, её путь может отличаться.',
+            note: 'Путь определяется по переменной OLLAMA_MODELS процесса Kovrelon. Если Ollama запущена с другим окружением, её путь может отличаться.',
         };
     });
     app.post('/api/models/storage', async (req, reply) => {
@@ -92,7 +92,7 @@ export async function storageRoutes(app, _ctx) {
         if (!b.success)
             return reply.code(400).send({ error: 'Нужны путь и подтверждение' });
         if (process.platform !== 'win32')
-            return reply.code(400).send({ error: 'Смена папки моделей из Nexus доступна только в Windows. В Linux и macOS задайте OLLAMA_MODELS в окружении службы Ollama.' });
+            return reply.code(400).send({ error: 'Смена папки моделей из Kovrelon доступна только в Windows. В Linux и macOS задайте OLLAMA_MODELS в окружении службы Ollama.' });
         const p = b.data.path.trim();
         if (!/^[A-Za-z]:\\/.test(p) || /["%^&|<>]/.test(p) || p.split(/[\\/]/).includes('..'))
             return reply.code(400).send({ error: 'Укажите абсолютный путь вида D:\\Ollama\\Models без кавычек и спецсимволов' });

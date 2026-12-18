@@ -100,7 +100,7 @@ export function inferCapabilities(show) {
 function dedupe(a) {
     return [...new Set(a)];
 }
-export const SUPPORTED_OPTION_KEYS = ['temperature', 'top_p', 'top_k', 'num_ctx', 'num_predict', 'repeat_penalty', 'seed', 'stop'];
+export const SUPPORTED_OPTION_KEYS = ['temperature', 'top_p', 'top_k', 'num_ctx', 'num_predict', 'repeat_penalty', 'seed', 'stop', 'num_gpu', 'num_batch'];
 /**
  * Build a chat request that only uses features the model supports.
  * Throws if the *current* user turn needs a capability the model lacks,

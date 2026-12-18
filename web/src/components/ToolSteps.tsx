@@ -112,7 +112,7 @@ export const ToolCard = memo(function ToolCard({ s, streamId }: { s: ToolStep; s
         {s.status === 'running' ? <Loader2 size={13} className="shrink-0 animate-spin text-cyan" /> : <Icon size={13} className="shrink-0 text-accent" />}
         <span className="shrink-0 font-medium text-text">{meta.label}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-muted" title={argSummary(s)}>{argSummary(s)}</span>
-        {s.source === 'text' && <span className="chip shrink-0" title="Модель записала вызов текстом; Nexus распознал его и выполнил после проверки">из текста</span>}
+        {s.source === 'text' && <span className="chip shrink-0" title="Модель записала вызов текстом; Kovrelon распознал его и выполнил после проверки">из текста</span>}
         <span className={`shrink-0 ${st.cls}`}>{st.label}</span>
         {s.ms !== undefined && <span className="shrink-0 text-faint">{s.ms < 1000 ? `${s.ms} мс` : `${(s.ms / 1000).toFixed(1)} с`}</span>}
       </button>
@@ -121,7 +121,7 @@ export const ToolCard = memo(function ToolCard({ s, streamId }: { s: ToolStep; s
           {s.risk && s.risk !== 'safe' && (
             <div className="flex items-center gap-1.5 text-faint"><ShieldAlert size={12} className={s.risk === 'routine' ? 'text-muted' : 'text-warn'} /> {RISK[s.risk] ?? s.risk}{s.reason ? `: ${s.reason}` : ''}</div>
           )}
-          {s.approval?.command && <pre className="rounded border border-line-soft bg-black/30 p-1.5 font-mono text-[11px]">{s.approval.command}</pre>}
+          {s.approval?.command && <pre className="rounded border border-line-soft bg-code p-1.5 font-mono text-[11px]">{s.approval.command}</pre>}
           {s.approval?.diff && <DiffText diff={s.approval.diff} max={waiting ? 420 : 240} />}
           {waiting && (
             <div className="space-y-1.5">
@@ -194,8 +194,8 @@ export function ArtifactCards({ artifacts, ws }: { artifacts: Artifact[]; ws: Ws
               <div className="flex min-w-0 items-center gap-2">
                 <div className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-accent/15 text-accent"><Icon size={16} /></div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-medium" title={a.path}>{a.name}</div>
-                  <div className="truncate text-[11px] text-faint" title={a.path}>{a.ext.toUpperCase() || KIND_LABEL[a.kind]} · {bytes(a.size)} · {a.op === 'modify' ? 'изменён' : a.op === 'move' ? 'перемещён' : 'создан'}{a.path.includes('/') ? ` · ${a.path.slice(0, a.path.lastIndexOf('/'))}` : ''}</div>
+                  <div className="truncate text-[13px] font-medium" title={a.path}>{a.rootName && `[${a.rootName}] `}{a.name}</div>
+                  <div className="truncate text-[11px] text-faint" title={a.path}>{a.ext.toUpperCase() || KIND_LABEL[a.kind]} · {bytes(a.size)} · {a.op === 'modify' ? 'изменён' : a.op === 'move' ? 'перемещён' : 'создан'}{a.relativePath ? ` · ${a.relativePath}` : a.path.includes('/') ? ` · ${a.path.slice(0, a.path.lastIndexOf('/'))}` : ''}</div>
                 </div>
               </div>
               <div className="flex flex-wrap gap-0.5">

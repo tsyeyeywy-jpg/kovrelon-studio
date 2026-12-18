@@ -1,5 +1,6 @@
-// Nexus 0.8 (Phases 98–110). MOCK model / embeddings / web / GitHub; REAL server, DB, filesystem, SSE, checksums.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+// Kovrelon 0.8 (Phases 98–110). MOCK model / embeddings / web / GitHub; REAL server, DB, filesystem, SSE, checksums.
+import { HardwareMonitor } from '../../src/services/monitor.js';
+import { vi, describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -7,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/app.js';
+import { buildMockApp as buildApp } from '../helpers/buildMockApp.js';
 import { loadConfig } from '../../src/config.js';
 import { startMockOllama } from '../helpers/mockOllama.js';
 
@@ -89,9 +90,9 @@ beforeAll(async () => {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(
         JSON.stringify([
-          { tag_name: 'v0.9.5', name: '0.9.0', prerelease: false, draft: false, published_at: '2026-12-01T00:00:00Z', body: 'Новое', html_url: 'https://github.com/o/r/releases/v0.9.5', assets: [{ id: 1, name: 'NexusAIStudio-Setup-0.9.5.exe', size: ASSET.length, digest: `sha256:${ASSET_SHA}` }, { id: 2, name: 'bad.exe', size: 3, digest: `sha256:${'0'.repeat(64)}` }, { id: 3, name: 'nosum.exe', size: 3, digest: null }] },
-          { tag_name: 'v0.10.0-beta', name: '0.10.0-beta', prerelease: true, draft: false, published_at: '2026-12-10T00:00:00Z', body: 'beta', html_url: '', assets: [] },
-          { tag_name: 'v1.0.0', name: 'draft', prerelease: false, draft: true, assets: [] },
+          { tag_name: 'v1.1.0', name: '1.1.0', prerelease: false, draft: false, published_at: '2026-12-01T00:00:00Z', body: 'Новое', html_url: 'https://github.com/o/r/releases/v1.1.0', assets: [{ id: 1, name: 'KovrelonStudio-Setup-1.1.0.exe', size: ASSET.length, digest: `sha256:${ASSET_SHA}` }, { id: 2, name: 'bad.exe', size: 3, digest: `sha256:${'0'.repeat(64)}` }, { id: 3, name: 'nosum.exe', size: 3, digest: null }] },
+          { tag_name: 'v1.2.0-beta', name: '1.2.0-beta', prerelease: true, draft: false, published_at: '2026-12-10T00:00:00Z', body: 'beta', html_url: '', assets: [] },
+          { tag_name: 'v2.0.0', name: 'draft', prerelease: false, draft: true, assets: [] },
         ]),
       );
     }
@@ -107,8 +108,11 @@ beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-v08-'));
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
-  ({ app } = await buildApp(loadConfig({ dataDir: path.join(dir, 'data'), ollamaUrl: mock.url, logLevel: 'silent', port }), { webBases: { duckduckgo: sideUrl }, researchBases: { duckduckgo: sideUrl } }));
+  const built = await buildApp(loadConfig({ dataDir: path.join(dir, 'data'), ollamaUrl: mock.url, logLevel: 'silent', port }), { webBases: { duckduckgo: sideUrl }, researchBases: { duckduckgo: sideUrl } });
+  app = built.app;
   await app.listen({ host: '127.0.0.1', port });
+  // These tests check the tool loop itself with short messages; smart tool selection has its own tests (context-engine.mock.test.ts).
+  await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-nexus-client': '1' }, body: JSON.stringify({ contextEngine: { smartTools: false } }) });
 });
 afterAll(async () => {
   await app.close();
@@ -304,7 +308,9 @@ describe('[mock] 105 voice · 106 tuning · 107 extensions', () => {
   });
 
   it('tuning: recommendations from model size, honest warnings, profile apply', async () => {
+    const gpu = vi.spyOn(HardwareMonitor.prototype, 'queryGpus').mockResolvedValueOnce({ gpus: [], error: null });
     const t = (await api('GET', '/api/tuning')).json;
+    gpu.mockRestore();
     expect(t.recommendations.find((r: any) => r.model === 'qwen3:8b')).toBeTruthy();
     expect(t.note).toMatch(/не бывает нулевой/);
     expect(t.warnings.join(' ')).toMatch(/GPU NVIDIA не найден|nvidia-smi/);
@@ -344,20 +350,20 @@ describe('[mock] 110 updates', () => {
     expect((await api('GET', '/api/updates/check')).status).toBe(403);
     await api('PATCH', '/api/settings', { network: { github: true, modelLibrary: true, web: false, webProvider: 'duckduckgo', updates: true }, updateRepo: 'o/r', updateChannel: 'stable' });
     let c = (await api('GET', '/api/updates/check')).json;
-    expect(c).toMatchObject({ newer: true, latest: { tag: 'v0.9.5' } });
+    expect(c).toMatchObject({ newer: true, latest: { tag: 'v1.1.0' } });
     const pr = await api('PATCH', '/api/settings', { updateChannel: 'beta' });
     expect(pr.status, JSON.stringify(pr.json)).toBe(200);
     c = (await api('GET', '/api/updates/check')).json;
     expect(c.latest, JSON.stringify(c)).toBeTruthy();
-    expect(c.latest.tag).toBe('v0.10.0-beta');
-    expect((await api('POST', '/api/updates/download', { tag: 'v0.9.5', asset: 'NexusAIStudio-Setup-0.9.5.exe' })).status).toBe(400);
-    const d = (await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.5', asset: 'NexusAIStudio-Setup-0.9.5.exe' })).json;
+    expect(c.latest.tag).toBe('v1.2.0-beta');
+    expect((await api('POST', '/api/updates/download', { tag: 'v1.1.0', asset: 'KovrelonStudio-Setup-1.1.0.exe' })).status).toBe(400);
+    const d = (await api('POST', '/api/updates/download', { confirm: true, tag: 'v1.1.0', asset: 'KovrelonStudio-Setup-1.1.0.exe' })).json;
     expect(d).toMatchObject({ verified: true, sha256: ASSET_SHA });
     expect(fs.readFileSync(d.path)).toEqual(ASSET);
     expect(d.backup).toMatch(/\.db$/);
-    const bad = await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.5', asset: 'bad.exe' });
+    const bad = await api('POST', '/api/updates/download', { confirm: true, tag: 'v1.1.0', asset: 'bad.exe' });
     expect(bad.status).toBe(422);
     expect(fs.existsSync(path.join(path.dirname(d.path), 'bad.exe'))).toBe(false);
-    expect((await api('POST', '/api/updates/download', { confirm: true, tag: 'v0.9.5', asset: 'nosum.exe' })).status).toBe(422);
+    expect((await api('POST', '/api/updates/download', { confirm: true, tag: 'v1.1.0', asset: 'nosum.exe' })).status).toBe(422);
   });
 });

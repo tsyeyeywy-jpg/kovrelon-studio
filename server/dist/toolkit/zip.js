@@ -64,6 +64,58 @@ export function zip(entries) {
     end.writeUInt32LE(offset, 16);
     return Buffer.concat([...parts, cenBuf, end]);
 }
+/**
+ * Read ZIP entries (store or deflate). Enough for PPTX/DOCX packages this app writes
+ * and for typical Office files. ZIP64 is rejected instead of being misread.
+ */
+export function readZip(buf) {
+    if (buf.length < 22)
+        throw new Error('Не ZIP-архив');
+    let eocd = -1;
+    const scan = Math.max(0, buf.length - 22 - 0xffff);
+    for (let i = buf.length - 22; i >= scan; i--) {
+        if (buf.readUInt32LE(i) === 0x06054b50) {
+            eocd = i;
+            break;
+        }
+    }
+    if (eocd < 0)
+        throw new Error('Не ZIP-архив');
+    const count = buf.readUInt16LE(eocd + 10);
+    if (count === 0xffff)
+        throw new Error('ZIP64 не поддерживается');
+    let p = buf.readUInt32LE(eocd + 16);
+    const out = new Map();
+    for (let i = 0; i < count; i++) {
+        if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50)
+            throw new Error('Повреждённый каталог ZIP');
+        const method = buf.readUInt16LE(p + 10);
+        const compSize = buf.readUInt32LE(p + 20);
+        const nameLen = buf.readUInt16LE(p + 28);
+        const extraLen = buf.readUInt16LE(p + 30);
+        const commentLen = buf.readUInt16LE(p + 32);
+        const localOff = buf.readUInt32LE(p + 42);
+        const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+        p += 46 + nameLen + extraLen + commentLen;
+        if (!name || name.endsWith('/'))
+            continue;
+        if (compSize === 0xffffffff || localOff === 0xffffffff)
+            throw new Error('ZIP64 не поддерживается');
+        if (localOff + 30 > buf.length || buf.readUInt32LE(localOff) !== 0x04034b50)
+            throw new Error('Повреждённый локальный заголовок ZIP');
+        const ln = buf.readUInt16LE(localOff + 26);
+        const lx = buf.readUInt16LE(localOff + 28);
+        const dataOff = localOff + 30 + ln + lx;
+        if (dataOff + compSize > buf.length)
+            throw new Error('Обрезанный ZIP');
+        const comp = buf.subarray(dataOff, dataOff + compSize);
+        const raw = method === 0 ? Buffer.from(comp) : method === 8 ? zlib.inflateRawSync(comp) : null;
+        if (!raw)
+            throw new Error(`Метод сжатия ZIP ${method} не поддерживается`);
+        out.set(name, raw);
+    }
+    return out;
+}
 /** Read the names in a ZIP (central directory). Used by tests and the preview of .zip artifacts. */
 export function zipNames(buf) {
     let eocd = -1;

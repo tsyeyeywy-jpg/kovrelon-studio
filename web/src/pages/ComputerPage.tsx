@@ -28,7 +28,7 @@ export default function ComputerPage() {
             <button className="btn h-8 text-xs" onClick={async () => setSt(await api.cuChatHistoryClear())}><Trash2 size={12} /> Очистить</button>
             <button className="btn h-8 text-xs" onClick={async () => setSt(await api.cuRevoke())}>Отозвать все разрешения</button>
           </div>
-          <p className="mb-3 text-[12px] text-faint">История хранится только в памяти сервера Nexus до перезапуска. Снимки экрана не сохраняются.</p>
+          <p className="mb-3 text-[12px] text-faint">История хранится только в памяти сервера Kovrelon до перезапуска. Снимки экрана не сохраняются.</p>
           {chats.length === 0 && <div className="text-[13px] text-faint">Пока ИИ ничего не делал на компьютере.</div>}
           {chats.map((c) => (
             <div key={c.conversationId} className="mb-3">

@@ -138,10 +138,18 @@ export class ProjectIndexer {
     }
     async run(projectId, root) {
         const t0 = Date.now();
-        const ws = new Workspace(root);
-        const listed = (await ws.list('.', 12, MAX_FILES + 1)).filter((e) => e.type === 'file' && !e.path.split('/').some((s) => IGNORED_DIRS.has(s)));
-        const truncated = listed.length > MAX_FILES;
-        const files = listed.slice(0, MAX_FILES);
+        const first = typeof root === 'string' ? new Workspace(root) : root;
+        let truncated = false;
+        const files = [];
+        for (const ws of first.roots) {
+            const listed = await ws.list('.', 12, MAX_FILES + 1);
+            if (listed.length > MAX_FILES)
+                truncated = true;
+            for (const f of listed.slice(0, MAX_FILES)) {
+                if (f.type === 'file' && !f.path.split('/').some((s) => IGNORED_DIRS.has(s)))
+                    files.push({ ...f, ws, ...ws.describe(f.path) });
+            }
+        }
         const known = new Map(this.db.prepare('SELECT path, size, mtime FROM index_files WHERE project_id = ?').all(projectId).map((r) => [r.path, r]));
         const stats = { files: 0, indexed: 0, unchanged: 0, removed: 0, skipped: 0, symbols: 0, ms: 0, truncated };
         const seen = new Set();
@@ -153,12 +161,15 @@ export class ProjectIndexer {
         };
         const batch = [];
         const flush = () => {
+            first.check();
             if (!batch.length)
                 return;
             tx(this.db, () => batch.splice(0).forEach((f) => f()));
         };
         for (const f of files) {
-            const base = path.basename(f.path).toLowerCase();
+            const { ws, relativePath } = f;
+            ws.check();
+            const base = path.basename(relativePath).toLowerCase();
             const lang = SPECIAL[base] ?? LANG[path.extname(base)];
             if (!lang || (f.size ?? 0) > MAX_FILE) {
                 stats.skipped++;
@@ -166,7 +177,7 @@ export class ProjectIndexer {
             }
             let abs;
             try {
-                abs = ws.resolve(f.path, { mustExist: true });
+                abs = ws.resolve(relativePath, { mustExist: true });
             }
             catch {
                 stats.skipped++;
@@ -202,7 +213,7 @@ export class ProjectIndexer {
                     iS.run(projectId, rel, s.name, s.kind, s.line, s.signature);
                 const iD = this.db.prepare('INSERT INTO index_deps (project_id, path, target, resolved) VALUES (?, ?, ?, ?)');
                 for (const d of deps)
-                    iD.run(projectId, rel, d, resolveDep(ws.root, rel, d));
+                    iD.run(projectId, rel, d, resolveDep(ws, relativePath, d));
                 const iC = this.db.prepare('INSERT INTO index_chunks (project_id, path, start_line, content) VALUES (?, ?, ?, ?)');
                 for (let i = 0; i < lines.length; i += CHUNK_LINES)
                     iC.run(projectId, rel, i + 1, lines.slice(i, i + CHUNK_LINES).join('\n'));
@@ -262,7 +273,7 @@ export class ProjectIndexer {
     }
 }
 /** Resolves a relative include/import to a project file when it exists; external ones stay null. */
-function resolveDep(root, from, target) {
+function resolveDep(ws, from, target) {
     if (!/^[.\w]/.test(target) || target.includes('\0'))
         return null;
     const dir = path.posix.dirname(from);
@@ -274,8 +285,8 @@ function resolveDep(root, from, target) {
             if (rel.startsWith('..'))
                 continue;
             try {
-                if (fs.statSync(path.join(root, rel)).isFile())
-                    return rel;
+                if (fs.statSync(ws.resolve(rel, { mustExist: true })).isFile())
+                    return ws.describe(rel).path;
             }
             catch {
                 /* next */

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { run, which } from '../lib/proc.js';
 /**
  * Optional local speech-to-text via whisper.cpp (https://github.com/ggml-org/whisper.cpp).
- * Nexus never claims a transcript exists unless this binary actually produced it.
+ * Kovrelon never claims a transcript exists unless this binary actually produced it.
  */
 export async function findWhisper(configured) {
     if (configured && fs.existsSync(configured))

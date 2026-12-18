@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Folder, FolderOpen, FileText, ChevronRight, Plus, X, Search, Save, RefreshCw, Trash2, ArrowUp, HardDrive, Brain, History, TerminalSquare, Eye, GitCompare, RotateCcw, FolderPlus, ExternalLink, Network } from 'lucide-react';
-import { api, type FileData, type FileVersion, type IndexSummary, type Project, type SymbolHit, type TreeEntry, type WsRef } from '../lib/api';
+import { api, type ProjectRoot, type Job, type FileHit, type FileData, type FileVersion, type IndexSummary, type Project, type SymbolHit, type TreeEntry, type WsRef } from '../lib/api';
 import { desktop } from '../lib/desktop';
 import { TerminalPanel } from '../components/TerminalPanel';
 import { useApp } from '../store';
@@ -29,7 +29,6 @@ export default function ProjectsPage() {
     api.openProject(target.projectId).then((p) => { setInitialFile(target.path); setCur(p); }).catch((e) => toast('error', (e as Error).message));
   }, [target, openInProject, toast]);
   const open = async (p: Project) => {
-    if (!p.exists) return toast('error', `Папка не найдена: ${p.root}`);
     setCur(await api.openProject(p.id));
   };
   const add = async (path: string) => {
@@ -56,7 +55,7 @@ export default function ProjectsPage() {
             else setPicker(true);
           }}><Plus size={14} /> Открыть папку</button>
         </div>
-        <p className="mb-4 text-sm text-muted">Проект — это локальная папка. Агент и редактор работают только внутри неё: выйти за её пределы через «..», абсолютные пути или ссылки нельзя.</p>
+        <p className="mb-4 text-sm text-muted">Откройте проект и добавьте нужные папки. Редактор и агент работают во включённых папках.</p>
         {list.length === 0 && <div className="card p-6 text-center text-sm text-faint">Нет проектов. Откройте папку с кодом, например D:\Projects\CognacEngine.</div>}
         <div className="space-y-1.5">
           {list.map((p) => (
@@ -65,7 +64,7 @@ export default function ProjectsPage() {
                 <FolderOpen size={18} className={p.exists ? 'text-accent' : 'text-faint'} />
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{p.name}</span>
-                  <span className="block truncate text-xs text-faint">{p.root}{p.exists ? '' : ' · папка не найдена'}</span>
+                  <span className="block truncate text-xs text-faint">{p.roots.map((r) => r.name).join(' · ') || 'Нет папок'} · {p.roots.filter((r) => r.enabled).length} в работе</span>
                 </span>
               </button>
               <span className="text-xs text-faint">{relTime(p.openedAt, 'ru')}</span>
@@ -107,13 +106,17 @@ function FolderPicker({ onPick, onClose }: { onPick: (p: string) => void; onClos
             <input className="input flex-1" placeholder="или вставьте путь: D:\Projects\MyGame" value={manual} onChange={(e) => setManual(e.target.value)} />
             <button className="btn" disabled={!manual.trim()} onClick={() => onPick(manual.trim())}>Открыть</button>
           </div>
-          <button className="btn btn-primary w-full justify-center" disabled={!d?.path} onClick={() => d?.path && onPick(d.path)}>Открыть эту папку как проект</button>
+          <button className="btn btn-primary w-full justify-center" disabled={!d?.path} onClick={() => d?.path && onPick(d.path)}>Выбрать папку</button>
         </div>
       </div>
     </div>
   );
 }
 
+function label(project: Project, key: string) {
+  const root = project.roots.find((r) => key.startsWith(r.id + ':'));
+  return root ? `[${root.name}] ${key.slice(root.id.length + 1)}` : key;
+}
 interface Tab {
   path: string;
   content: string;
@@ -133,14 +136,56 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
   const [treeNonce, setTreeNonce] = useState(0);
   const [leftW, setLeftW] = usePanelWidth('proj-left', 260, 180, 480);
   const [rightW, setRightW] = usePanelWidth('proj-right', 400, 300, 720);
+  const [picker, setPicker] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [job, setJob] = useState<Job | null>(null);
+  const enabled = project.roots.filter((r) => r.enabled);
+  const busy = job?.status === 'queued' || job?.status === 'running';
+  const fail = (e: Error) => toast('error', e.message);
+  useEffect(() => {
+    if (!busy || !job) return;
+    const timer = setTimeout(() => void api.job(job.id).then(async (next) => {
+      setJob(next);
+      if (next.status === 'done') {
+        onUpdate(await api.openProject(project.id));
+        toast('ok', 'Анализ сохранён в памяти проекта');
+      } else if (next.error) toast('error', next.error);
+    }).catch((e) => { setJob(null); fail(e); }), 350);
+    return () => clearTimeout(timer);
+  }, [job, busy, project.id]);
+  useEffect(() => { void api.activeFile(project.id, active).catch(() => {}); }, [project.id, active, project.roots]);
+  const add = (path: string) => {
+    setPicker(false);
+    void api.addRoot(project.id, path).then(onUpdate).catch(fail);
+  };
+  const changeRoot = async (root: ProjectRoot, remove: boolean) => {
+    const belongs = (key: string) => key.startsWith(root.id + ':');
+    const closing = tabs.filter((t) => belongs(t.path));
+    const dirty = closing.some((t) => t.saved.content !== t.content);
+    if ((remove || dirty) && !await confirmDialog({
+      title: `${remove ? 'Удалить из проекта' : 'Отключить'} «${root.name}»?`,
+      body: 'Файлы на диске сохранятся.' + (dirty ? ' Несохранённые правки в открытых вкладках будут потеряны.' : ''),
+      danger: true, okLabel: remove ? 'Убрать папку' : 'Отключить',
+    })) return;
+    try {
+      const next = await (remove ? api.removeRoot(project.id, root.id) : api.toggleRoot(project.id, root.id, !root.enabled));
+      onUpdate(next);
+      setSelected((items) => items.filter((p) => !belongs(p)));
+      setTabs((items) => items.filter((t) => !belongs(t.path)));
+      if (active && belongs(active)) setActive(null);
+      if (closing.length) void import('../components/editor/CodeEditor').then((m) => closing.forEach((t) => m.disposeModel(t.path)));
+      setTreeNonce((n) => n + 1);
+    } catch (e) { fail(e as Error); }
+  };
   const tab = tabs.find((t) => t.path === active) ?? null;
 
   const openFile = async (path: string) => {
     if (tabs.some((t) => t.path === path)) return setActive(path);
     try {
       const f = await api.readFile(project.id, path);
-      setTabs((t) => [...t, { path: f.path, content: f.content, saved: f }]);
-      setActive(f.path);
+      const key = `${f.rootId}:${f.relativePath}`;
+      setTabs((t) => t.some((x) => x.path === key) ? t : [...t, { path: key, content: f.content, saved: f }]);
+      setActive(key);
     } catch (e) {
       toast('error', (e as Error).message);
     }
@@ -150,11 +195,11 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
     try {
       const r = await api.writeFile(project.id, t.path, t.content, t.saved.sha256);
       setTabs((ts) => ts.map((x) => (x.path === t.path ? { ...x, saved: { ...r, content: t.content } } : x)));
-      toast('ok', `Сохранено: ${t.path}`);
+      toast('ok', `Сохранено: ${label(project, t.path)}`);
     } catch (e) {
       const err = e as Error & { status?: number };
       if (err.status === 409) {
-        const reload = await confirmDialog({ title: 'Файл изменён на диске', body: `${t.path} изменился после открытия (возможно, агентом или другой программой). Загрузить версию с диска? Ваши несохранённые правки будут потеряны. «Отмена» — оставить ваши правки, ничего не сохраняя.`, okLabel: 'Загрузить с диска' });
+        const reload = await confirmDialog({ title: 'Файл изменён на диске', body: `${label(project, t.path)} изменился после открытия (возможно, агентом или другой программой). Загрузить версию с диска? Ваши несохранённые правки будут потеряны. «Отмена» — оставить ваши правки, ничего не сохраняя.`, okLabel: 'Загрузить с диска' });
         if (reload) await reloadTab(t.path);
       } else toast('error', err.message);
     }
@@ -166,7 +211,7 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
   };
   const closeTab = async (path: string) => {
     const t = tabs.find((x) => x.path === path);
-    if (t && t.content !== t.saved.content && !(await confirmDialog({ title: `Закрыть ${path}?`, body: 'Несохранённые изменения будут потеряны.', danger: true, okLabel: 'Закрыть' }))) return;
+    if (t && t.content !== t.saved.content && !(await confirmDialog({ title: `Закрыть ${label(project, path)}?`, body: 'Несохранённые изменения будут потеряны.', danger: true, okLabel: 'Закрыть' }))) return;
     const rest = tabs.filter((x) => x.path !== path);
     setTabs(rest);
     if (active === path) setActive(rest.at(-1)?.path ?? null);
@@ -178,6 +223,7 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
   }, [initialFile]);
   /** Open the file (if needed) and compare it with an earlier version. */
   const compareWith = async (v: FileVersion) => {
+    if (enabled.length === 1 && !v.path.startsWith(enabled[0].id + ':')) v = { ...v, path: `${enabled[0].id}:${v.path}` };
     try {
       const ver = await api.wsVersion(ws, v.id);
       if (ver.binary) return toast('error', 'Двоичный файл: сравнение недоступно');
@@ -193,7 +239,7 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
     (paths: string[]) => {
       setTreeNonce((n) => n + 1);
       setTabs((ts) => {
-        for (const t of ts) if (paths.includes(t.path) && t.content === t.saved.content) void reloadTab(t.path);
+        for (const t of ts) if ((paths.includes(t.path) || paths.includes(t.saved.relativePath ?? '')) && t.content === t.saved.content) void reloadTab(t.path);
         return ts;
       });
     },
@@ -203,6 +249,7 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
 
   return (
     <div className="flex min-w-0 flex-1">
+      {picker && <FolderPicker onPick={add} onClose={() => setPicker(false)} />}
       <aside style={{ width: leftW }} className="flex shrink-0 flex-col border-r border-line bg-panel">
         <div className="flex items-center gap-1 border-b border-line px-2 py-2">
           <button className="icon-btn" onClick={onClose} title="Все проекты"><ArrowUp size={14} /></button>
@@ -214,11 +261,37 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
           <button className={`icon-btn ${side === 'memory' ? 'text-accent' : ''}`} onClick={() => setSide('memory')} title="Память проекта"><Brain size={14} /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-1 text-[12.5px]">
-          {side === 'files' && <Tree key={treeNonce} projectId={project.id} path="." depth={0} onOpen={openFile} active={active} />}
-          {side === 'search' && <SearchPane projectId={project.id} onOpen={openFile} />}
-          {side === 'index' && <IndexPane projectId={project.id} active={active} onOpen={openFile} />}
+          {side === 'files' && <>
+            <div className="mb-2 space-y-1 border-b border-line-soft p-1.5">
+              <button className="btn w-full justify-center text-xs" disabled={busy} onClick={async () => {
+                const d = desktop();
+                if (!d) return setPicker(true);
+                const path = await d.pickFolder().catch(fail);
+                if (path) add(path);
+              }}><FolderPlus size={13} /> Добавить папку</button>
+              {busy && job ? <div role="status">
+                <progress className="w-full" value={job.progress} max={1} />
+                <div className="break-words text-xs">{job.message}</div>
+                <button className="btn btn-ghost" onClick={() => api.cancelJob(job.id).catch(fail)}>Отменить</button>
+              </div> : <button className="btn btn-ghost w-full justify-center text-xs" disabled={!enabled.length} onClick={() => api.analyzeWorkspace(project.id).then(setJob).catch(fail)}><Network size={13} /> Анализ рабочей области</button>}
+              <div className="text-[11px] text-muted">Отметьте файлы, логи или папки для контекста · {selected.length}</div>
+            </div>
+            {project.roots.map((r) => (
+              <div key={r.id} className="mb-1 border-b border-line-soft pb-1">
+                <div className="flex items-center gap-1.5 rounded bg-raised px-1.5">
+                  <input type="checkbox" aria-label={`Включить ${r.name}`} checked={r.enabled} disabled={busy} onChange={() => changeRoot(r, false)} />
+                  <span className="min-w-0 flex-1 truncate font-medium" title={r.path}>{r.name}</span>
+                  <button className="icon-btn" title="Убрать папку из проекта" disabled={busy} onClick={() => changeRoot(r, true)}><X size={13} /></button>
+                </div>
+                {r.enabled && <Tree key={treeNonce} projectId={project.id} path={`${r.id}:.`} depth={0} onOpen={openFile} active={active}
+                  selected={selected} toggle={(p) => setSelected((xs) => xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p].slice(0, 64))} />}
+              </div>
+            ))}
+          </>}
+          {side === 'search' && <SearchPane key={treeNonce} projectId={project.id} onOpen={openFile} />}
+          {side === 'index' && <IndexPane key={treeNonce} project={project} projectId={project.id} active={enabled.length === 1 ? tab?.saved.relativePath ?? null : active} onOpen={openFile} />}
           {side === 'memory' && <MemoryPane project={project} onUpdate={onUpdate} />}
-          {side === 'history' && <HistoryPane ws={ws} active={active} nonce={treeNonce} onOpen={openFile} onCompare={compareWith} onRestored={(p) => (setTreeNonce((n) => n + 1), void reloadTab(p))} />}
+          {side === 'history' && <HistoryPane key={treeNonce} project={project} ws={ws} active={active} nonce={treeNonce} onOpen={openFile} onCompare={compareWith} onRestored={(p) => (setTreeNonce((n) => n + 1), void reloadTab(p))} />}
         </div>
       </aside>
       <Resizer side="left" width={leftW} setWidth={setLeftW} label="Ширина дерева файлов" />
@@ -226,7 +299,7 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
         <div className="flex h-9 shrink-0 items-end gap-px overflow-x-auto border-b border-line bg-panel px-1">
           {tabs.map((t) => (
             <div key={t.path} className={`group flex h-8 items-center gap-1.5 rounded-t-md px-3 text-xs ${t.path === active ? 'bg-bg text-text' : 'text-muted hover:text-text'}`}>
-              <button onClick={() => setActive(t.path)} title={t.path} className="max-w-[200px] truncate">{t.path.split('/').pop()}</button>
+              <button onClick={() => setActive(t.path)} title={label(project, t.path)} className="max-w-[200px] truncate">[{t.saved.rootName}] {t.saved.relativePath?.split('/').pop()}</button>
               {t.content !== t.saved.content && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Не сохранено" />}
               <button className="opacity-50 hover:opacity-100" onClick={() => closeTab(t.path)} aria-label="Закрыть"><X size={11} /></button>
             </div>
@@ -266,12 +339,12 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
             <div className="grid h-full place-items-center text-sm text-faint">Откройте файл слева или дайте задачу агенту справа</div>
           )}
         </div>
-        {term && <TerminalPanel ws={ws} />}
+        {term && <TerminalPanel ws={{ ...ws, rootId: tab?.saved.rootId ?? enabled[0]?.id }} roots={enabled} />}
       </section>
       <Resizer side="right" width={rightW} setWidth={setRightW} label="Ширина панели агента" />
       <aside style={{ width: rightW }} className="flex shrink-0 flex-col border-l border-line bg-panel">
         <Suspense fallback={null}>
-          <AgentPanel project={project} onUpdate={onUpdate} onChanged={onAgentChanged} onOpenFile={openFile} />
+          <AgentPanel project={project} selected={selected} openFiles={[...(active ? [active] : []), ...tabs.filter((t) => t.path !== active).map((t) => t.path)].slice(0, 64)} onUpdate={onUpdate} onChanged={onAgentChanged} onOpenFile={openFile} />
         </Suspense>
       </aside>
     </div>
@@ -279,31 +352,34 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
 }
 const tabsRef = (tabs: Tab[], p: string) => tabs.find((t) => t.path === p) ?? null;
 
-function Tree({ projectId, path, depth, onOpen, active }: { projectId: string; path: string; depth: number; onOpen: (p: string) => void; active: string | null }) {
+function Tree({ projectId, path, depth, onOpen, active, selected, toggle }: { selected: string[]; toggle: (p: string) => void; projectId: string; path: string; depth: number; onOpen: (p: string) => void; active: string | null }) {
   const [entries, setEntries] = useState<TreeEntry[] | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   useEffect(() => {
-    api.tree(projectId, path, 1).then((r) => setEntries(r.entries), () => setEntries([]));
+    api.tree(projectId, path, 1).then((r) => setEntries(r.entries.map((e) => ({ ...e, path: `${e.rootId}:${e.relativePath}` }))), () => setEntries([]));
   }, [projectId, path]);
   if (!entries) return <div className="px-2 py-1 text-faint" style={{ paddingLeft: 8 + depth * 12 }}>…</div>;
   return (
     <>
       {entries.map((e) => {
-        const name = e.path.split('/').pop();
+        const name = e.relativePath?.split('/').pop();
         const isOpen = open.has(e.path);
         return (
           <div key={e.path}>
+            <div className="flex items-center gap-1">
+            <input className="ml-1 h-3 w-3" type="checkbox" aria-label={`В контекст [${e.rootName}] ${e.relativePath}`} checked={selected.includes(e.path)} onChange={() => toggle(e.path)} />
             <button
               className={`flex w-full items-center gap-1 truncate rounded px-1 py-0.5 text-left hover:bg-hover ${active === e.path ? 'bg-hover text-text' : 'text-muted'}`}
               style={{ paddingLeft: 4 + depth * 12 }}
               onClick={() => (e.type === 'dir' ? setOpen((s) => (s.has(e.path) ? (s.delete(e.path), new Set(s)) : new Set(s.add(e.path)))) : onOpen(e.path))}
-              title={e.path}
+              title={`[${e.rootName}] ${e.relativePath}`}
             >
               {e.type === 'dir' ? <ChevronRight size={12} className={`shrink-0 ${isOpen ? 'rotate-90' : ''}`} /> : <span className="w-3 shrink-0" />}
               {e.type === 'dir' ? <Folder size={13} className="shrink-0 text-accent/80" /> : <FileText size={13} className="shrink-0 text-faint" />}
               <span className="truncate">{name}</span>
             </button>
-            {e.type === 'dir' && isOpen && <Tree projectId={projectId} path={e.path} depth={depth + 1} onOpen={onOpen} active={active} />}
+            </div>
+            {e.type === 'dir' && isOpen && <Tree selected={selected} toggle={toggle} projectId={projectId} path={e.path} depth={depth + 1} onOpen={onOpen} active={active} />}
           </div>
         );
       })}
@@ -314,7 +390,7 @@ function Tree({ projectId, path, depth, onOpen, active }: { projectId: string; p
 function SearchPane({ projectId, onOpen }: { projectId: string; onOpen: (p: string) => void }) {
   const [q, setQ] = useState('');
   const [glob, setGlob] = useState('');
-  const [hits, setHits] = useState<{ path: string; line: number; text: string }[] | null>(null);
+  const [hits, setHits] = useState<FileHit[] | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async () => {
     if (!q.trim()) return;
@@ -323,22 +399,22 @@ function SearchPane({ projectId, onOpen }: { projectId: string; onOpen: (p: stri
     setBusy(false);
   };
   const grouped = useMemo(() => {
-    const m = new Map<string, { line: number; text: string }[]>();
+    const m = new Map<string, FileHit[]>();
     for (const h of hits ?? []) m.set(h.path, [...(m.get(h.path) ?? []), h]);
     return [...m];
   }, [hits]);
   return (
     <div className="space-y-1.5 p-1">
-      <input className="input w-full" placeholder="Текст для поиска" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && run()} />
+      <input className="input w-full" placeholder="Имя файла или текст" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && run()} />
       <input className="input w-full" placeholder="Фильтр, например *.cpp" value={glob} onChange={(e) => setGlob(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && run()} />
       {busy && <div className="text-faint">Поиск…</div>}
       {hits && !busy && <div className="text-faint">{hits.length ? `${hits.length} совпадений` : 'Ничего не найдено'}</div>}
       {grouped.map(([p, hs]) => (
         <div key={p}>
-          <div className="truncate font-medium text-muted" title={p}>{p}</div>
+          <div className="truncate font-medium text-muted" title={hs[0].relativePath}>[{hs[0].rootName}] {hs[0].relativePath}</div>
           {hs.map((h) => (
             <button key={h.line} className="block w-full truncate rounded px-2 py-0.5 text-left text-faint hover:bg-hover" onClick={() => onOpen(p)}>
-              <span className="text-accent">{h.line}</span> {h.text.trim()}
+              <span className="text-accent">{h.line || ''}</span> {h.text.trim()}
             </button>
           ))}
         </div>
@@ -353,7 +429,16 @@ function MemoryPane({ project, onUpdate }: { project: Project; onUpdate: (p: Pro
   const dirty = text !== (project.settings.memory ?? '');
   return (
     <div className="flex h-full flex-col gap-2 p-1">
-      <p className="text-[11px] text-faint">Заметки проекта: соглашения, архитектура, команды сборки. Агент видит их в начале каждой задачи (если «Память» включена). Хранятся локально в базе Nexus.</p>
+      <label className="text-xs text-muted">Лимит контекста проекта в чате
+        <input type="number" className="input mt-1 w-full" min={512} max={64000} defaultValue={project.settings.contextLimit ?? 8000}
+          onBlur={(e) => {
+            const contextLimit = Math.max(512, Math.min(64000, Math.floor(Number(e.target.value) || 8000)));
+            e.target.value = String(contextLimit);
+            void api.updateProject(project.id, { settings: { ...project.settings, contextLimit } }).then(onUpdate).catch((err) => toast('error', err.message));
+          }} />
+      </label>
+      <p className="text-[11px] text-faint">Заметки проекта: соглашения, архитектура, команды сборки. Агент видит их в начале каждой задачи (если «Память» включена). Хранятся локально в базе Kovrelon.</p>
+      {project.analysis && <details open className="max-h-[45%] overflow-y-auto rounded border border-line p-2"><summary className="cursor-pointer font-medium">Анализ рабочей области</summary><pre className="mt-2 whitespace-pre-wrap break-words text-xs text-muted">{project.analysis}</pre></details>}
       <textarea className="input min-h-0 flex-1 font-mono text-[12px]" value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} placeholder={'Например:\n- C++20, DirectX 12, CMake\n- Сборка: cmake --build build --config Release\n- Не трогать ThirdParty/'} />
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={!dirty} onClick={async () => { onUpdate(await api.updateProject(project.id, { settings: { ...project.settings, memory: text } })); toast('ok', 'Память проекта сохранена'); }}><Save size={13} /> Сохранить</button>
@@ -369,7 +454,7 @@ function versionLabel(v: FileVersion) {
 }
 
 /** File history: every version saved before an AI edit, an editor save or a restore. */
-function HistoryPane({ ws, active, nonce, onOpen, onCompare, onRestored }: { ws: WsRef; active: string | null; nonce: number; onOpen: (p: string) => void; onCompare: (v: FileVersion) => void; onRestored: (p: string) => void }) {
+function HistoryPane({ project, ws, active, nonce, onOpen, onCompare, onRestored }: { project: Project; ws: WsRef; active: string | null; nonce: number; onOpen: (p: string) => void; onCompare: (v: FileVersion) => void; onRestored: (p: string) => void }) {
   const toast = useApp((s) => s.toast);
   const [files, setFiles] = useState<{ path: string; versions: number; lastAt: number }[]>([]);
   const [sel, setSel] = useState<string | null>(active);
@@ -385,7 +470,8 @@ function HistoryPane({ ws, active, nonce, onOpen, onCompare, onRestored }: { ws:
     try {
       const r = await api.wsRestore(ws, v.id);
       toast('ok', r.deleted ? `${v.path}: удалён (в той версии файла не было)` : `${v.path}: восстановлен`);
-      onRestored(v.path);
+      const only = project.roots.filter((r) => r.enabled);
+      onRestored(only.length === 1 ? `${only[0].id}:${v.path}` : v.path);
     } catch (e) {
       toast('error', (e as Error).message);
     }
@@ -397,13 +483,13 @@ function HistoryPane({ ws, active, nonce, onOpen, onCompare, onRestored }: { ws:
       <div className="space-y-0.5">
         {files.map((f) => (
           <button key={f.path} onClick={() => setSel(f.path)} className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left ${sel === f.path ? 'bg-hover text-text' : 'text-muted hover:bg-hover/60'}`}>
-            <FileText size={12} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{f.path}</span><span className="text-[10px] text-faint">{f.versions}</span>
+            <FileText size={12} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{label(project, f.path)}</span><span className="text-[10px] text-faint">{f.versions}</span>
           </button>
         ))}
       </div>
       {sel && (
         <div className="border-t border-line pt-2">
-          <div className="mb-1 flex items-center gap-1 text-xs font-medium"><span className="min-w-0 flex-1 truncate">{sel}</span><button className="icon-btn" onClick={() => onOpen(sel)} title="Открыть"><FileText size={12} /></button></div>
+          <div className="mb-1 flex items-center gap-1 text-xs font-medium"><span className="min-w-0 flex-1 truncate">{label(project, sel)}</span><button className="icon-btn" onClick={() => onOpen(sel)} title="Открыть"><FileText size={12} /></button></div>
           {!versions.length && <div className="text-[11px] text-faint">Для этого файла версий нет.</div>}
           {versions.map((v) => (
             <div key={v.id} className="mb-1 rounded border border-line-soft p-1.5 text-[11px]">
@@ -469,7 +555,7 @@ function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; onCreat
 }
 
 /** Phase 72: local project index (symbols, includes/imports), stored in SQLite. */
-function IndexPane({ projectId, active, onOpen }: { projectId: string; active: string | null; onOpen: (p: string) => void }) {
+function IndexPane({ project, projectId, active, onOpen }: { project: Project; projectId: string; active: string | null; onOpen: (p: string) => void }) {
   const toast = useApp((s) => s.toast);
   const [sum, setSum] = useState<IndexSummary | null>(null);
   const [busy, setBusy] = useState(false);
@@ -507,10 +593,10 @@ function IndexPane({ projectId, active, onOpen }: { projectId: string; active: s
     void load();
   };
   const Row = ({ h }: { h: SymbolHit }) => (
-    <button className="flex w-full items-baseline gap-1.5 rounded px-2 py-1 text-left hover:bg-hover" onClick={() => onOpen(h.path)} title={`${h.path}:${h.line}\n${h.signature}`}>
+    <button className="flex w-full items-baseline gap-1.5 rounded px-2 py-1 text-left hover:bg-hover" onClick={() => onOpen(h.path)} title={`${label(project, h.path)}:${h.line}\n${h.signature}`}>
       <span className="shrink-0 rounded bg-hover px-1 text-[10px] text-faint">{h.kind}</span>
       <span className="truncate font-mono">{h.name}</span>
-      <span className="ml-auto shrink-0 truncate text-[10.5px] text-faint">{h.path.split('/').pop()}:{h.line}</span>
+      <span className="ml-auto shrink-0 truncate text-[10.5px] text-faint">{label(project, h.path)}:{h.line}</span>
     </button>
   );
   return (

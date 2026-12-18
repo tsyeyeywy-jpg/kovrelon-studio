@@ -24,7 +24,7 @@ export function classifyAction(mode: CuMode, win: CuWindow, action: CuAction, el
   if (win.protected) return { risk: 'blocked', reason: 'Окно защищено от захвата: работа с ним запрещена' };
   if ('element' in action && action.element !== undefined && !el) return { risk: 'blocked', reason: `Элемента #${action.element} нет в последнем снимке окна` };
   if (action.type === 'type') {
-    if (el?.password) return { risk: 'blocked', reason: 'Поле пароля: вводите пароли сами, Nexus их не набирает' };
+    if (el?.password) return { risk: 'blocked', reason: 'Поле пароля: вводите пароли сами, Kovrelon их не набирает' };
     if (action.text.length > 4000) return { risk: 'blocked', reason: 'Слишком длинный текст для ввода (больше 4000 символов)' };
     if (SHELLS.test(win.process)) return { risk: 'sensitive', reason: `Ввод в ${win.process}: текст может выполниться как команда` };
     if (/[\r\n]/.test(action.text)) return { risk: 'sensitive', reason: 'Текст содержит перевод строки (может отправить форму)' };
@@ -44,6 +44,10 @@ export function classifyAction(mode: CuMode, win: CuWindow, action: CuAction, el
     if (!el) return { risk: 'sensitive', reason: 'Клик по координатам: неизвестно, что под курсором' };
     if (action.button === 'right' || action.double) return { risk: 'routine', reason: `Клик по ${label.trim()}` };
     return { risk: 'routine', reason: `Клик по ${label.trim() || 'элементу'}` };
+  }
+  if (action.type === 'drag') {
+    if (el && !el.enabled) return { risk: 'blocked', reason: 'Элемент недоступен (disabled)' };
+    return { risk: 'sensitive', reason: 'Перетаскивание может переместить файл или изменить интерфейс' };
   }
   if (action.type === 'scroll') return { risk: 'routine', reason: 'Прокрутка' };
   return { risk: 'routine', reason: 'Фокус на окне' };
@@ -69,7 +73,7 @@ const SHELL_NAMES = /(command prompt|командн|cmd|powershell|terminal|те
  * Task mode: https addresses and applications from the user's approved list start without a question;
  * everything else is confirmed. Assist confirms everything (needsConfirmation). Observe never starts anything.
  */
-export function classifyLaunch(mode: CuMode, kind: 'app' | 'steam' | 'url' | 'settings', what: string, approvedApps: string[]): CuVerdict {
+export function classifyLaunch(mode: CuMode, kind: 'app' | 'steam' | 'url' | 'settings' | 'exe' | 'focus', what: string, approvedApps: string[]): CuVerdict {
   if (mode === 'observe') return { risk: 'blocked', reason: 'Режим «Наблюдение»: запуск выключен' };
   const low = what.toLowerCase();
   if (kind === 'url') {

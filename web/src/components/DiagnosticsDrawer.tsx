@@ -64,7 +64,7 @@ export function DiagnosticsDrawer({ onClose, embedded }: { onClose: () => void; 
             <Row k="Загрузка модели" v={sec(m.load_duration)} />
             <Row k="Токены промпта / ответа" v={`${m.prompt_eval_count ?? '—'} / ${m.eval_count ?? '—'}`} />
             <Row k="Всего" v={sec(m.total_duration)} />
-            <div className="mt-1 text-[11px] text-faint">Измерено Ollama; время до первого токена — Nexus.</div>
+            <div className="mt-1 text-[11px] text-faint">Измерено Ollama; время до первого токена — Kovrelon.</div>
           </>
         ) : <div className="text-xs text-faint">Нет данных — отправьте сообщение.</div>}
       </Collapsible>

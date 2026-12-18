@@ -8,10 +8,11 @@ async function collect(ctx, model, messages, numPredict) {
     if (ctx.previous.model && ctx.previous.model !== model)
         await ctx.client.unload(ctx.previous.model).catch(() => { });
     ctx.previous.model = model;
+    const placement = await ctx.contextEngine?.placementFor(model, ctx.numCtx) ?? { num_ctx: ctx.numCtx };
     const t0 = Date.now();
     let text = '';
     const metrics = {};
-    for await (const ch of ctx.client.chat({ model, messages, options: { num_ctx: ctx.numCtx, num_predict: numPredict }, stream: true }, ctx.signal)) {
+    for await (const ch of ctx.client.chat({ model, messages, options: { ...placement, num_predict: numPredict }, stream: true }, ctx.signal)) {
         text += ch.message?.content ?? '';
         if (!metrics.ttft_ms && ch.message?.content)
             metrics.ttft_ms = Date.now() - t0;
@@ -31,7 +32,7 @@ export async function planStage(ctx, model, history, vision) {
     return { phase: 'stage', stage: 'plan', model, status: r.text ? 'done' : 'error', content: r.text || 'Модель не вернула план.', metrics: r.metrics };
 }
 export async function reviewStage(ctx, model, request, result, changed) {
-    const body = `Запрос пользователя:\n${request.slice(0, 4000)}\n\nРезультат${changed.length ? ` (изменены файлы: ${changed.join(', ')})` : ''}:\n${result.slice(-Math.max(3000, (ctx.numCtx - 1200) * 3))}`;
+    const body = `Запрос пользователя:\n${request}\n\nРезультат${changed.length ? ` (изменены файлы: ${changed.join(', ')})` : ''}:\n${result.slice(-Math.max(3000, (ctx.numCtx - 1200) * 3))}`;
     const r = await collect(ctx, model, [{ role: 'system', content: REVIEW_PROMPT }, { role: 'user', content: body }], 700);
     return { phase: 'stage', stage: 'review', model, status: r.text ? 'done' : 'error', content: r.text || 'Модель не вернула замечаний.', metrics: r.metrics };
 }

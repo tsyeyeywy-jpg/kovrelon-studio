@@ -20,8 +20,8 @@ if (fs.existsSync(unpacked)) {
     fs.rmSync(unpacked, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
   } catch (e) {
     console.error(`\n  Папка ${unpacked} занята (${e.code ?? e.message}).`);
-    console.error('  Скорее всего, запущена прошлая сборка Nexus AI Studio из этой папки.');
-    console.error('  Закройте Nexus AI Studio (и значок в трее: правый клик → Выход),');
+    console.error('  Скорее всего, запущена прошлая сборка Kovrelon Studio из этой папки.');
+    console.error('  Закройте Kovrelon Studio (и значок в трее: правый клик → Выход),');
     console.error('  закройте окна Проводника с этой папкой и запустите сборку снова.\n');
     process.exit(1);
   }

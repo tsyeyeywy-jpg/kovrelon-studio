@@ -1,4 +1,4 @@
-; Nexus AI Studio — Windows installer (NSIS 3, Modern UI 2).
+; Kovrelon Studio — Windows installer (NSIS 3, Modern UI 2).
 ; Built by scripts/installer.mjs from release/win-unpacked. Per-user install,
 ; no administrator rights. NOT code-signed: SmartScreen warns on first start.
 Unicode true
@@ -16,14 +16,14 @@ RequestExecutionLevel user
   !error "OUTFILE is not defined"
 !endif
 
-!define APPNAME "Nexus AI Studio"
-!define APPEXE "Nexus AI Studio.exe"
-!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NexusAIStudio"
+!define APPNAME "Kovrelon Studio"
+!define APPEXE "Kovrelon Studio.exe"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\KovrelonStudio"
 
 Name "${APPNAME}"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
-InstallDirRegKey HKCU "Software\NexusAIStudio" "InstallDir"
+InstallDirRegKey HKCU "Software\KovrelonStudio" "InstallDir"
 BrandingText "${APPNAME} ${VERSION}"
 VIProductVersion "${VERNUM}.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${APPNAME}"
@@ -56,16 +56,16 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "MIT License"
 !insertmacro MUI_LANGUAGE "Russian"
 !insertmacro MUI_LANGUAGE "English"
 
-LangString RunApp ${LANG_RUSSIAN} "Запустить Nexus AI Studio"
-LangString RunApp ${LANG_ENGLISH} "Run Nexus AI Studio"
-LangString SecApp ${LANG_RUSSIAN} "Nexus AI Studio (обязательно)"
-LangString SecApp ${LANG_ENGLISH} "Nexus AI Studio (required)"
+LangString RunApp ${LANG_RUSSIAN} "Запустить Kovrelon Studio"
+LangString RunApp ${LANG_ENGLISH} "Run Kovrelon Studio"
+LangString SecApp ${LANG_RUSSIAN} "Kovrelon Studio (обязательно)"
+LangString SecApp ${LANG_ENGLISH} "Kovrelon Studio (required)"
 LangString SecDesk ${LANG_RUSSIAN} "Ярлык на рабочем столе"
 LangString SecDesk ${LANG_ENGLISH} "Desktop shortcut"
-LangString SecUnData ${LANG_RUSSIAN} "Удалить мои чаты, проекты Nexus и настройки"
-LangString SecUnData ${LANG_ENGLISH} "Delete my chats, Nexus projects and settings"
-LangString Running ${LANG_RUSSIAN} "Nexus AI Studio запущен. Закройте приложение (в том числе из области уведомлений) и нажмите «Повтор»."
-LangString Running ${LANG_ENGLISH} "Nexus AI Studio is running. Close it (including the tray icon) and press Retry."
+LangString SecUnData ${LANG_RUSSIAN} "Удалить мои чаты, проекты Kovrelon и настройки"
+LangString SecUnData ${LANG_ENGLISH} "Delete my chats, Kovrelon projects and settings"
+LangString Running ${LANG_RUSSIAN} "Kovrelon Studio запущен. Закройте приложение (в том числе из области уведомлений) и нажмите «Повтор»."
+LangString Running ${LANG_ENGLISH} "Kovrelon Studio is running. Close it (including the tray icon) and press Retry."
 
 !macro CheckRunning
   retry:
@@ -89,9 +89,20 @@ Section "$(SecApp)" SEC_APP
   SectionIn RO
   !insertmacro CheckRunning
   SetOutPath "$INSTDIR"
-  ; Remove the files of a previous version first (user data lives in %APPDATA%, not here).
-  RMDir /r "$INSTDIR\resources"
-  RMDir /r "$INSTDIR\locales"
+  ${IfNot} ${FileExists} "$INSTDIR\${APPEXE}"
+    ; A wildcard can match "." and ".." even in an empty directory.
+    FindFirst $0 $1 "$INSTDIR\*"
+    ${DoWhile} $1 != ""
+      ${If} $1 != "."
+      ${AndIf} $1 != ".."
+        FindClose $0
+        MessageBox MB_ICONSTOP|MB_OK "Выберите пустую папку для установки Kovrelon Studio."
+        Abort
+      ${EndIf}
+      FindNext $0 $1
+    ${Loop}
+    FindClose $0
+  ${EndIf}
   File /r "${SRCDIR}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -99,10 +110,10 @@ Section "$(SecApp)" SEC_APP
   CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${APPEXE}" "" "$INSTDIR\${APPEXE}" 0
   CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
 
-  WriteRegStr HKCU "Software\NexusAIStudio" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "Software\KovrelonStudio" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "Nexus AI Studio"
+  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "Kovrelon Studio"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\${APPEXE}"
   WriteRegStr HKCU "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -123,9 +134,11 @@ Section "un.${APPNAME}" UNSEC_APP
   !insertmacro CheckRunning
   Delete "$DESKTOP\${APPNAME}.lnk"
   RMDir /r "$SMPROGRAMS\${APPNAME}"
-  RMDir /r "$INSTDIR"
+  !include "${UNINSTALL_LIST}"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
   DeleteRegKey HKCU "${UNINSTKEY}"
-  DeleteRegKey HKCU "Software\NexusAIStudio"
+  DeleteRegKey HKCU "Software\KovrelonStudio"
 SectionEnd
 
 ; Off by default: chats, projects index, memory and settings are kept.

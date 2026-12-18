@@ -1,18 +1,18 @@
 # Вход через GitHub
 
-Nexus использует **OAuth device flow**: вы вводите короткий код на github.com, пароль и токены не вводятся в Nexus.
+Kovrelon использует **OAuth device flow**: вы вводите короткий код на github.com, пароль и токены не вводятся в Kovrelon.
 
 ## Почему нужен свой Client ID
 
-У приложения с открытым кодом нельзя безопасно хранить секрет OAuth (client secret), поэтому Nexus его не содержит. Device flow работает без секрета, но GitHub требует Client ID зарегистрированного OAuth App. Nexus не выдумывает и не встраивает чужой Client ID.
+У приложения с открытым кодом нельзя безопасно хранить секрет OAuth (client secret), поэтому Kovrelon его не содержит. Device flow работает без секрета, но GitHub требует Client ID зарегистрированного OAuth App. Kovrelon не выдумывает и не встраивает чужой Client ID.
 
 ## Настройка (один раз, 2 минуты)
 
 1. github.com → Settings → Developer settings → OAuth Apps → **New OAuth App**.
-2. Название — любое (например «Nexus AI Studio»), Homepage URL — `http://127.0.0.1:3210`, Callback URL — `http://127.0.0.1:3210` (для device flow не используется).
+2. Название — любое (например «Kovrelon Studio»), Homepage URL — `http://127.0.0.1:3210`, Callback URL — `http://127.0.0.1:3210` (для device flow не используется).
 3. Создайте приложение, на его странице отметьте **Enable Device Flow** и сохраните.
-4. Скопируйте **Client ID** (не секрет!) в Nexus: страница GitHub → «Войти через GitHub» → поле Client ID → «Сохранить». Или задайте переменную `NEXUS_GITHUB_CLIENT_ID`.
-5. Там же «Получить код входа» → «Открыть github.com/login/device» → введите код и подтвердите. Nexus сам увидит, что вход завершён.
+4. Скопируйте **Client ID** (не секрет!) в Kovrelon: страница GitHub → «Войти через GitHub» → поле Client ID → «Сохранить». Или задайте переменную `NEXUS_GITHUB_CLIENT_ID`.
+5. Там же «Получить код входа» → «Открыть github.com/login/device» → введите код и подтвердите. Kovrelon сам увидит, что вход завершён.
 
 ## Какие права запрашиваются
 
@@ -20,7 +20,7 @@ Nexus использует **OAuth device flow**: вы вводите корот
 - `public_repo` — публичные репозитории: список, клонирование, push и pull request.
 - `repo` — только если вы включили работу с приватными репозиториями.
 
-Push и создание pull request выполняются **только после вашего подтверждения** в Nexus.
+Push и создание pull request выполняются **только после вашего подтверждения** в Kovrelon.
 
 ## Где хранится токен
 

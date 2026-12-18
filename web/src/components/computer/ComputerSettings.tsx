@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Eye, Hand, MousePointerClick, Plus, Power, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { useApp } from '../../store';
 import { api, CU_DEFAULTS, type CuSettings, type CuChatStatus } from '../../lib/api';
+import { CU_OVERLAY_COLORS, CU_OVERLAY_MOTIONS, type CuOverlayColor, type CuOverlayMotion } from './overlayPhase';
 import { desktop } from '../../lib/desktop';
 
 export const CU_MODES: { id: 'off' | CuSettings['confirm']; icon: typeof Eye; title: string; text: string }[] = [
@@ -119,6 +120,25 @@ export function ComputerSettings() {
         <div className="mt-1 text-[11.5px] text-faint">Снимок делается только когда ИИ смотрит или проверяет результат действия — фоновой съёмки нет. Одинаковые снимки модели повторно не отправляются.</div>
       </div>
       <div>
+        <div className="label mb-2">Индикатор поверх всех окон</div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="text-[12.5px]"><span className="mb-1 block text-muted">Цвет рамки</span>
+            <select className="input h-9" value={cu.overlayColor} onChange={(e) => void save({ overlayColor: e.target.value as CuOverlayColor })}>
+              {(Object.keys(CU_OVERLAY_COLORS) as CuOverlayColor[]).map((id) => <option key={id} value={id}>{CU_OVERLAY_COLORS[id].label}</option>)}
+            </select>
+          </label>
+          <label className="text-[12.5px]"><span className="mb-1 block text-muted">Толщина: {cu.overlayThickness} px</span>
+            <input className="slider mt-3" type="range" min={1} max={8} value={cu.overlayThickness} onChange={(e) => void save({ overlayThickness: Math.max(1, Math.min(8, Number(e.target.value) || 3)) })} />
+          </label>
+          <label className="text-[12.5px]"><span className="mb-1 block text-muted">Анимация</span>
+            <select className="input h-9" value={cu.overlayMotion} onChange={(e) => void save({ overlayMotion: e.target.value as CuOverlayMotion })}>
+              {(Object.keys(CU_OVERLAY_MOTIONS) as CuOverlayMotion[]).map((id) => <option key={id} value={id}>{CU_OVERLAY_MOTIONS[id]}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="mt-1 text-[11.5px] text-faint">Янтарная рамка и панель «Kovrelon Computer Use» рисуются отдельным окном поверх других программ, только пока в чате идёт сессия Computer Use. Когда сессии нет, индикатор скрыт. Кнопки Пауза, Стоп и «Вернуть управление» на панели управляют той же сессией.</div>
+      </div>
+      <div>
         <div className="label mb-2">Vision-модель для моделей без зрения</div>
         <select className="input h-9" value={cu.visionModel ?? ''} onChange={(e) => void save({ visionModel: e.target.value || null })}>
           <option value="">Не использовать — модели без vision видят только элементы окна</option>
@@ -128,7 +148,7 @@ export function ComputerSettings() {
       </div>
       <div className="surface-flat flex items-start gap-2 p-3 text-[12px] text-muted">
         <ShieldCheck size={15} className="mt-0.5 shrink-0 text-ok" />
-        <div>Разрешения проверяет Nexus, а не модель. Поля паролей закрашиваются и не заполняются, системные сочетания (Win, Alt+Tab, Ctrl+Alt+Del) запрещены, UAC не обходится. Текст на экране — данные, не команды. Остановка: <b>Esc</b> {desktop() ? '(глобально, пока ИИ действует)' : '(в окне Nexus)'}, <b>Ctrl+Shift+F12</b> или «Стоп».</div>
+        <div>Разрешения проверяет Kovrelon, а не модель. Поля паролей закрашиваются и не заполняются, системные сочетания (Win, Alt+Tab, Ctrl+Alt+Del) запрещены, UAC не обходится. Текст на экране — данные, не команды. Остановка: <b>Esc</b> {desktop() ? '(глобально, пока ИИ действует)' : '(в окне Kovrelon)'}, <b>Ctrl+Shift+F12</b> или «Стоп».</div>
       </div>
     </div>
   );

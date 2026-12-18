@@ -1,5 +1,5 @@
 // Types for the native Ollama REST API (https://github.com/ollama/ollama/blob/main/docs/api.md).
-// Only fields that Nexus uses are typed; unknown fields are preserved as-is.
+// Only fields that Kovrelon uses are typed; unknown fields are preserved as-is.
 
 export type Capability = 'completion' | 'vision' | 'tools' | 'thinking' | 'embedding' | 'insert' | 'audio';
 export const KNOWN_CAPABILITIES: Capability[] = ['completion', 'vision', 'tools', 'thinking', 'embedding', 'insert', 'audio'];
@@ -75,6 +75,9 @@ export interface ModelOptions {
   repeat_penalty?: number;
   seed?: number;
   stop?: string[];
+  /** Layers placed on the GPU (set by the Context Engine only when the model does not fit VRAM). */
+  num_gpu?: number;
+  num_batch?: number;
 }
 
 export interface ChatRequest {
@@ -95,6 +98,8 @@ export interface GenerationMetrics {
   prompt_eval_duration?: number;
   eval_count?: number;
   eval_duration?: number;
+  /** Newer Ollama: prompt tokens served from the cache (not re-evaluated). */
+  prompt_eval_cached_count?: number;
 }
 
 export interface ChatChunk extends GenerationMetrics {

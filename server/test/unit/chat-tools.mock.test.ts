@@ -5,7 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/app.js';
+import { buildMockApp as buildApp } from '../helpers/buildMockApp.js';
 import { loadConfig } from '../../src/config.js';
 import { startMockOllama } from '../helpers/mockOllama.js';
 import { zipNames } from '../../src/toolkit/zip.js';
@@ -90,6 +90,8 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${port}`;
   ({ app } = await buildApp(cfg));
   await app.listen({ host: '127.0.0.1', port });
+  // These tests check the tool loop itself with short messages; smart tool selection has its own tests (context-engine.mock.test.ts).
+  await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-nexus-client': '1' }, body: JSON.stringify({ contextEngine: { smartTools: false } }) });
 });
 afterAll(async () => {
   await app.close();
@@ -320,7 +322,7 @@ describe('[mock model + real fs] tool calling in chat', () => {
     const sk = (await api('GET', '/api/skills')).json;
     const fc = sk.skills.find((s: any) => s.id === 'file-creator');
     expect(fc.status).toBe('ready');
-    expect(sk.skills.find((s: any) => s.id === 'computer-use').status).toBe('desktop_only');
+    expect(sk.skills.find((s: any) => s.id === 'computer-use').status).toBe(process.platform === 'win32' ? 'ready' : 'desktop_only');
     expect((await api('PUT', '/api/skills/document-generator', { enabled: false })).status).toBe(200);
     const id = await newChat();
     await say(id, 'x');

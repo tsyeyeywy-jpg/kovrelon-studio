@@ -89,7 +89,7 @@ export async function runDiagnostics(client, dataDir) {
         id: 'ollama_models',
         status: 'info',
         title: modelsDir ? `OLLAMA_MODELS = ${modelsDir}` : 'OLLAMA_MODELS не задана (Ollama использует путь по умолчанию)',
-        detail: 'Nexus не меняет настройки Ollama.',
+        detail: 'Kovrelon не меняет настройки Ollama.',
     });
     for (const tool of ['ffmpeg', 'ffprobe', 'git', 'nvidia-smi']) {
         const p = await which(tool);

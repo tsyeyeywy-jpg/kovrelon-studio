@@ -1,6 +1,6 @@
 # Third-party licenses
 
-Nexus AI Studio itself is MIT-licensed. This file lists third-party packages that ship with it. Generated from installed `package.json` metadata; review before each public release.
+Kovrelon Studio itself is MIT-licensed. This file lists third-party packages that ship with it. Generated from installed `package.json` metadata; review before each public release.
 
 ## Server runtime (installed by `npm ci --omit=dev`)
 

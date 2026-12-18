@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Square, Trash2, TerminalSquare } from 'lucide-react';
-import { api, type TermProcess, type WsRef } from '../lib/api';
+import { api, type ProjectRoot, type TermProcess, type WsRef } from '../lib/api';
 import { useApp } from '../store';
 
 interface Run { info: TermProcess; out: { stream: string; text: string }[] }
@@ -10,10 +10,12 @@ interface Run { info: TermProcess; out: { stream: string; text: string }[] }
  * Not a full PTY: each line is one command with its real output, exit code and time.
  * Commands proposed by the model never run from here; they go through the approval card in chat.
  */
-export function TerminalPanel({ ws, height = 240 }: { ws: WsRef; height?: number }) {
+export function TerminalPanel({ ws, roots, height = 240 }: { ws: WsRef; roots?: ProjectRoot[]; height?: number }) {
   const toast = useApp((s) => s.toast);
   const [shells, setShells] = useState<TermProcess['shell'][]>([]);
   const [shell, setShell] = useState<TermProcess['shell'] | ''>('');
+  const [rootId, setRootId] = useState(ws.rootId);
+  const root = roots?.find((r) => r.id === rootId) ?? roots?.[0];
   const [cmd, setCmd] = useState('');
   const [runs, setRuns] = useState<Run[]>([]);
   const [hist, setHist] = useState<string[]>([]);
@@ -51,7 +53,7 @@ export function TerminalPanel({ ws, height = 240 }: { ws: WsRef; height?: number
     const c = cmd.trim();
     if (!c || !shell) return;
     try {
-      const info = await api.termRun(ws, shell, c);
+      const info = await api.termRun({ ...ws, rootId: root?.id ?? ws.rootId }, shell, c);
       setRuns((rs) => [...rs.slice(-19), { info, out: [] }]);
       setHist((h) => [c, ...h.filter((x) => x !== c)].slice(0, 50));
       setHi(-1);
@@ -66,7 +68,9 @@ export function TerminalPanel({ ws, height = 240 }: { ws: WsRef; height?: number
     <div className="flex flex-col border-t border-line bg-panel" style={{ height }}>
       <div className="flex items-center gap-2 border-b border-line px-2 py-1 text-xs">
         <TerminalSquare size={13} className="text-cyan" />
-        <span className="font-medium">Терминал</span>
+        {roots ? <select aria-label="Рабочая папка терминала" className="input min-w-0 truncate py-0.5 text-xs" value={root?.id ?? ''} onChange={(e) => setRootId(e.target.value)}>
+          {roots.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select> : <span className="font-medium">Терминал</span>}
         <select className="input w-auto py-0.5 text-xs" value={shell} onChange={(e) => setShell(e.target.value as TermProcess['shell'])} aria-label="Оболочка">
           {shells.map((s) => <option key={s} value={s}>{s === 'powershell' ? 'Windows PowerShell' : s === 'pwsh' ? 'PowerShell 7' : s === 'cmd' ? 'CMD' : 'sh'}</option>)}
         </select>

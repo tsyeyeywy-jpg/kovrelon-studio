@@ -1,7 +1,7 @@
 /**
  * REAL smoke test for the user's own PC: talks to the actual Ollama server and
- * to an in-process Nexus server. Nothing here is mocked. Run with
- * SMOKE_TEST_NEXUS_AI.cmd (or `node server/dist/tools/smoke.js`).
+ * to an in-process Kovrelon server. Nothing here is mocked. Run with
+ * SMOKE_TEST_KOVRELON.cmd (or `node server/dist/tools/smoke.js`).
  *
  * Every check reports PASS, FAIL, WARN (ran, result questionable) or SKIP
  * (precondition missing). The report is written to data/smoke-report.md.
@@ -24,7 +24,7 @@ const url = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
 const client = new OllamaClient({ baseUrl: url, timeoutMs: 60_000 });
 const tps = (c) => (c.eval_count && c.eval_duration ? (c.eval_count / (c.eval_duration / 1e9)).toFixed(1) : '?');
 async function main() {
-    console.log(`Nexus AI Studio smoke test — Ollama at ${url}\n`);
+    console.log(`Kovrelon Studio smoke test — Ollama at ${url}\n`);
     let version;
     try {
         version = (await client.version()).version;
@@ -154,7 +154,7 @@ async function main() {
             log('Model unload/load', 'FAIL', e.message);
         }
     }
-    // End-to-end through the Nexus HTTP API (in-process server, temp data dir).
+    // End-to-end through the Kovrelon HTTP API (in-process server, temp data dir).
     if (chatModel) {
         const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-smoke-'));
         const port = 3290 + Math.floor(Math.random() * 9);
@@ -170,10 +170,10 @@ async function main() {
             const body = await r.text();
             const events = [...body.matchAll(/^event: (\w+)/gm)].map((m) => m[1]);
             const ok = events[0] === 'start' && events.at(-1) === 'done';
-            log('Nexus API end-to-end (SSE)', ok ? 'PASS' : 'FAIL', `события: ${[...new Set(events)].join(', ')}`);
+            log('Kovrelon API end-to-end (SSE)', ok ? 'PASS' : 'FAIL', `события: ${[...new Set(events)].join(', ')}`);
         }
         catch (e) {
-            log('Nexus API end-to-end (SSE)', 'FAIL', e.message);
+            log('Kovrelon API end-to-end (SSE)', 'FAIL', e.message);
         }
         finally {
             await app.close();
@@ -186,7 +186,7 @@ main()
     .catch((e) => log('smoke test', 'FAIL', e.stack ?? String(e)))
     .finally(() => {
     const lines = [
-        `# Nexus AI Studio — smoke test report`,
+        `# Kovrelon Studio — smoke test report`,
         '',
         `- Дата: ${new Date().toISOString()}`,
         `- ПК: ${os.hostname()} · ${os.cpus()[0]?.model ?? ''} · RAM ${(os.totalmem() / 1024 ** 3).toFixed(0)} ГБ · ${os.platform()} ${os.release()}`,

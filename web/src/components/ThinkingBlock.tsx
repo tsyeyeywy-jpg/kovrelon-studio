@@ -139,7 +139,7 @@ export function WorkflowBlock({ m, phaseLabel }: { m: Message; phaseLabel?: stri
     {extra}
     <div className="mb-2 rounded-lg border border-line-soft bg-raised/30 text-xs">
       <div className="flex items-center gap-1.5 px-3 py-1.5 text-muted">
-        <ListChecks size={13} className="text-cyan" /> Проверка приложением Nexus
+        <ListChecks size={13} className="text-cyan" /> Проверка приложением Kovrelon
         <span className="text-faint">· {m.metrics?.app_passes ?? steps.length} доп. проход(а){m.metrics?.total_wall_ms ? ` · всего ${fmtMs(m.metrics.total_wall_ms)}` : ''}</span>
         {phaseLabel && <span className="ml-auto animate-pulse text-accent">{phaseLabel}…</span>}
       </div>

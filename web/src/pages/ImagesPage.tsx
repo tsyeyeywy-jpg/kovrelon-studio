@@ -30,7 +30,7 @@ export default function ImagesPage() {
           <span className="text-xs text-faint">Выберите два изображения для сравнения</span>
           <button className="btn" disabled={sel.length !== 2} onClick={() => setCompare(true)}><Columns2 size={14} /> Сравнить</button>
         </div>
-        <p className="mb-4 text-xs text-faint">Чтобы проанализировать изображение, прикрепите его в чате с vision-моделью (Ctrl+V, перетаскивание или кнопка). Модель без vision не получит изображение — Nexus сообщит об этом.</p>
+        <p className="mb-4 text-xs text-faint">Чтобы проанализировать изображение, прикрепите его в чате с vision-моделью (Ctrl+V, перетаскивание или кнопка). Модель без vision не получит изображение — Kovrelon сообщит об этом.</p>
         {imgs.length === 0 && <div className="card p-8 text-center text-faint">Пока нет изображений.</div>}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
           {imgs.map((i) => (

@@ -7,7 +7,7 @@ import { makeDocx, makePdf } from '../helpers/docFixtures.js';
 describe('[real] document extraction', () => {
   it('extracts text per page from a real PDF', async () => {
     const pdf = makePdf([
-      ['Nexus manual', 'Chapter one: installation on drive D.'],
+      ['Kovrelon manual', 'Chapter one: installation on drive D.'],
       ['Chapter two: the render pipeline', 'Shadow maps use cascaded splits.'],
       ['Appendix: troubleshooting VRAM'],
     ]);

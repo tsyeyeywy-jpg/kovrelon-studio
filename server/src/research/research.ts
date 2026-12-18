@@ -10,7 +10,7 @@
  */
 import { extractDocument } from '../docs/extract.js';
 import { bestPassages, extractHtml, normDate, tokens, type PageMeta } from './extract.js';
-import { PROVIDER_INFO, searchProvider, type ProviderConfig, type ProviderMeta, type SearchHit, type SearchProviderId } from './providers.js';
+import { PROVIDER_INFO, searchProvider, type ProviderConfig, type SearchHit, type SearchProviderId } from './providers.js';
 import { assess, docSitesFor, domainOf, type Quality } from './quality.js';
 
 export type ResearchMode = 'auto' | 'google' | 'deep' | 'docs';
@@ -55,11 +55,6 @@ export interface ResearchResult {
   domains: number;
   /** Evidence block for the model (sources are DATA, not instructions). */
   text: string;
-  /** Queries the provider itself ran (Google grounding) and its Search Suggestions HTML. */
-  providerQueries: string[];
-  entryPointHtml?: string;
-  /** Hard failure of the provider (configuration, quota, access): no results were possible. */
-  failed?: string;
 }
 export interface ResearchDeps {
   provider: SearchProviderId;
@@ -72,7 +67,7 @@ export interface ResearchDeps {
   allowLocal?: boolean;
 }
 
-const UA = 'NexusAIStudio/0.9 (+local desktop app; research)';
+const UA = 'KovrelonStudio/0.9 (+local desktop app; research)';
 const MAX_BYTES = 4_000_000;
 
 const PRIVATE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1\]?$|\[?f[cd][0-9a-f]{2}:|\[?fe80:)/i;
@@ -103,7 +98,7 @@ async function robotsAllow(f: typeof fetch, url: URL, signal: AbortSignal): Prom
           const line = raw.replace(/#.*/, '').trim();
           const m = /^(user-agent|disallow)\s*:\s*(.*)$/i.exec(line);
           if (!m) continue;
-          if (m[1]!.toLowerCase() === 'user-agent') applies = m[2] === '*' || /nexus/i.test(m[2]!);
+          if (m[1]!.toLowerCase() === 'user-agent') applies = m[2] === '*' || /kovrelon|nexus/i.test(m[2]!);
           else if (applies && m[2]) rules.push(m[2]);
         }
       }
@@ -116,24 +111,8 @@ async function robotsAllow(f: typeof fetch, url: URL, signal: AbortSignal): Prom
   return !c.rules.some((p) => p !== '/' ? url.pathname.startsWith(p) : true);
 }
 
-/**
- * Google grounding returns redirect links (vertexaisearch.cloud.google.com/grounding-api-redirect/…).
- * Resolve them to the publisher's own URL first, so robots.txt, quality and the citation use the real site.
- */
-export async function resolveRedirect(url: string, f: typeof fetch, signal: AbortSignal): Promise<string> {
-  let u = url;
-  for (let i = 0; i < 4 && /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//.test(u); i++) {
-    const r = await f(u, { method: 'GET', redirect: 'manual', headers: { 'user-agent': UA }, signal: AbortSignal.any([AbortSignal.timeout(10_000), signal]) });
-    const loc = r.headers.get('location');
-    if (!loc) throw new Error(`Ссылка Google не раскрылась (HTTP ${r.status})`);
-    u = new URL(loc, u).toString();
-  }
-  return u;
-}
-
 export async function readPage(url: string, deps: Pick<ResearchDeps, 'fetchImpl' | 'allowLocal'>, signal: AbortSignal): Promise<PageMeta> {
   const f = deps.fetchImpl ?? fetch;
-  url = await resolveRedirect(url, f, signal);
   const u = new URL(url);
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Только http(s)');
   if (PRIVATE.test(u.hostname) && !deps.allowLocal) throw new Error('Адреса локальной сети не открываются');
@@ -156,7 +135,7 @@ export async function readPage(url: string, deps: Pick<ResearchDeps, 'fetchImpl'
   const html = buf.toString('utf8');
   if (/html|xml/.test(type) || /<html/i.test(html.slice(0, 600))) {
     const m = extractHtml(html, final);
-    if (/captcha|are you a robot|подтвердите, что вы не робот/i.test(m.text.slice(0, 2000)) && m.text.length < 3000) throw new Error('Сайт показал проверку на робота; Nexus её не обходит');
+    if (/captcha|are you a robot|подтвердите, что вы не робот/i.test(m.text.slice(0, 2000)) && m.text.length < 3000) throw new Error('Сайт показал проверку на робота; Kovrelon её не обходит');
     return m;
   }
   return { url: final, title: final, site: new URL(final).hostname, text: html, kind: 'text' };
@@ -216,13 +195,6 @@ export async function research(question: string, mode: ResearchMode, level: Rese
   else if (mode === 'docs') notes.push('Технической области вопроса нет в списке официальной документации: ищу без ограничения сайтами.');
 
   const seen = new Map<string, { hit: SearchHit; query: string }>();
-  const providerQueries: string[] = [];
-  let entryPointHtml: string | undefined;
-  let failed: string | undefined;
-  const onMeta = (m: ProviderMeta) => {
-    for (const q of m.queries ?? []) if (!providerQueries.includes(q)) providerQueries.push(q);
-    if (m.entryPointHtml && !entryPointHtml) entryPointHtml = m.entryPointHtml;
-  };
   const sources: ResearchSource[] = [];
   const allQueries: string[] = [];
 
@@ -237,7 +209,7 @@ export async function research(question: string, mode: ResearchMode, level: Rese
       allQueries.push(q);
       requests++;
       try {
-        const hits = await searchProvider(deps.provider, q, deps.config, limit, { n: L.results, fetchImpl: deps.fetchImpl, bases: deps.bases, onMeta });
+        const hits = await searchProvider(deps.provider, q, deps.config, limit, { n: L.results, fetchImpl: deps.fetchImpl, bases: deps.bases });
         for (const h of hits) {
           const k = normalizeUrl(h.url);
           if (!seen.has(k)) seen.set(k, { hit: h, query: q });
@@ -247,10 +219,7 @@ export async function research(question: string, mode: ResearchMode, level: Rese
         if (signal.aborted) throw e;
         notes.push(`Поиск «${q}» не удался: ${(e as Error).message}`);
         // A configuration error repeats for every query: stop instead of failing N times.
-        if (/не задан|отказал|неверный ключ|квота|недоступна|HTTP 4\d\d/.test((e as Error).message)) {
-          failed = (e as Error).message;
-          break;
-        }
+        if (/не задан|отказал в доступе|HTTP 4\d\d/.test((e as Error).message)) break;
       }
     }
   };
@@ -344,18 +313,17 @@ export async function research(question: string, mode: ResearchMode, level: Rese
   // 7. Compare: keep read sources (best first), number them, count independent domains.
   progress({ stage: 'compare', label: 'Сравниваю источники' });
   const read = sources.filter((s) => s.fetched && s.passages.length).sort((a, b) => b.quality.tier - a.quality.tier);
-  const notRead = sources.filter((s) => !s.fetched);
-  const final = [...read, ...notRead].map((s, i) => ({ ...s, n: i + 1 }));
+  const failed = sources.filter((s) => !s.fetched);
+  const final = [...read, ...failed].map((s, i) => ({ ...s, n: i + 1 }));
   const domains = new Set(read.map((s) => domainOf(s.url))).size;
   if (!seen.size && !notes.length) notes.push('Провайдер не вернул результатов.');
-  if (!seen.size && !failed) failed = notes.find((n) => /не удался/.test(n)) ?? 'Поиск не дал ни одного результата.';
   if (seen.size && !read.length) notes.push('Ни одну страницу прочитать не удалось: ответ без проверенных источников.');
   else if (read.length && domains < 2) notes.push('Все прочитанные источники с одного сайта: независимого подтверждения нет.');
   if (read.some((s) => s.outdated)) notes.push('Часть источников старше трёх лет и может быть устаревшей.');
   if (read.length && !read.some((s) => s.quality.tier >= 4)) notes.push('Среди прочитанных нет официальной документации, государственных или научных источников.');
 
-  const text = final.length ? evidenceBlock(q0, final.filter((s) => s.fetched), notRead.length, info.engine, domains) : '';
-  return { provider: deps.provider, engine: info.engine, mode, level, queries: allQueries, sources: final, notes, requests, ms: Date.now() - t0, domains, text, providerQueries, entryPointHtml, failed: read.length ? undefined : failed ?? 'Ни одну найденную страницу прочитать не удалось.' };
+  const text = final.length ? evidenceBlock(q0, final.filter((s) => s.fetched), failed.length, info.engine, domains) : '';
+  return { provider: deps.provider, engine: info.engine, mode, level, queries: allQueries, sources: final, notes, requests, ms: Date.now() - t0, domains, text };
 }
 
 function evidenceBlock(question: string, read: ResearchSource[], failed: number, engine: string, domains: number) {

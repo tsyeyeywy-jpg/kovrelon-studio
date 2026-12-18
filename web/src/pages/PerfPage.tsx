@@ -69,7 +69,7 @@ function MonitorTab() {
         <Info size={13} className="mt-0.5 shrink-0" />
         Замеры идут только пока открыта эта вкладка: nvidia-smi запускается по запросу и останавливается, когда вы уходите. Ничего не меняется в настройках драйвера или Ollama.
       </p>
-      {lost && <div className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">Связь с сервером Nexus прервалась, переподключаюсь…</div>}
+      {lost && <div className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">Связь с сервером Kovrelon прервалась, переподключаюсь…</div>}
       {last?.gpuError && (
         <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />

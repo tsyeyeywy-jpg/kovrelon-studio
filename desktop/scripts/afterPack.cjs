@@ -20,12 +20,12 @@ exports.default = async function afterPack(ctx) {
     vi.setFileVersion(nums[0], nums[1], nums[2], 0, 1033);
     vi.setProductVersion(nums[0], nums[1], nums[2], 0, 1033);
     vi.setStringValues({ lang: 1033, codepage: 1200 }, {
-      FileDescription: 'Nexus AI Studio',
-      ProductName: 'Nexus AI Studio',
-      CompanyName: 'Nexus AI Studio',
+      FileDescription: 'Kovrelon Studio',
+      ProductName: 'Kovrelon Studio',
+      CompanyName: 'Kovrelon Studio',
       LegalCopyright: 'MIT License',
-      OriginalFilename: 'Nexus AI Studio.exe',
-      InternalName: 'Nexus AI Studio',
+      OriginalFilename: 'Kovrelon Studio.exe',
+      InternalName: 'Kovrelon Studio',
       FileVersion: version,
       ProductVersion: version,
     });

@@ -27,6 +27,13 @@ export const OptionsSchema = z
     /** 0.9: research mode for this chat (globe menu). `web: true` without a mode means automatic. */
     webMode: z.enum(['off', 'auto', 'google', 'deep', 'docs']).optional(),
     researchLevel: z.enum(['quick', 'standard', 'deep', 'maximum']).optional(),
+    /** Education skill for this chat. Omitted follows the global skill switch. */
+    education: z.boolean().optional(),
+    educationMode: z.enum(['short', 'lesson', 'steps']).optional(),
+    /** Per-chat privacy. Omitted follows Settings → AI providers. */
+    privacy: z.enum(['local_only', 'hybrid', 'cloud']).optional(),
+    /** Context Engine performance profile for this chat; omitted follows the model's own (Models page) or Settings. */
+    contextProfile: z.enum(['auto', 'eco', 'fast', 'balanced', 'deep', 'long']).optional(),
 })
     .strict();
 const j = (s, d) => {
@@ -244,6 +251,7 @@ export class ConversationRepo {
     /** Delete all messages after `seq` (used for edit and regenerate). Returns orphaned attachment file names. */
     truncateAfter(conversationId, seq) {
         const files = this.db.prepare('SELECT a.file_name FROM attachments a JOIN messages m ON m.id = a.message_id WHERE m.conversation_id = ? AND m.seq > ?').all(conversationId, seq).map((r) => r.file_name);
+        this.db.prepare('DELETE FROM conversation_summaries WHERE conversation_id = ?').run(conversationId);
         this.db.prepare('DELETE FROM messages WHERE conversation_id = ? AND seq > ?').run(conversationId, seq);
         return files;
     }

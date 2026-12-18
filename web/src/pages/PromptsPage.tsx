@@ -27,7 +27,7 @@ export default function PromptsPage() {
     }
   };
   const exportAll = async () => {
-    await saveAs('/api/prompts/export', 'nexus-prompts.json', 'application/json').catch((e) => toast('error', (e as Error).message));
+    await saveAs('/api/prompts/export', 'kovrelon-prompts.json', 'application/json').catch((e) => toast('error', (e as Error).message));
   };
   const importFile = async (f: File) => {
     try {

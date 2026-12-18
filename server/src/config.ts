@@ -30,7 +30,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     try {
       fileCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
     } catch (e) {
-      console.error(`[nexus] config.json is not valid JSON, ignoring: ${(e as Error).message}`);
+      console.error(`[Kovrelon] config.json is not valid JSON, ignoring: ${(e as Error).message}`);
     }
   }
   const env: Record<string, unknown> = {};

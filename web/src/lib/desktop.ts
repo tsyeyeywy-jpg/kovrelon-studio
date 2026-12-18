@@ -22,6 +22,8 @@ export interface NexusDesktop {
   openPath(which: 'data' | 'logs'): Promise<void>;
   /** Arms or disarms the global emergency stop: Ctrl+Shift+F12 while Computer Use is on, Esc (0.9) only while the AI is acting. */
   cuArm?(on: boolean, opts?: { esc?: boolean }): Promise<unknown>;
+  /** Desktop overlay around the approved window. Absent in a plain browser. */
+  cuOverlay?(state: { on: boolean; conversationId?: string | null; title?: string; op?: string | null; paused?: false | 'pause' | 'user' | boolean; pending?: boolean; phase?: string; label?: string; startedAt?: number | null; accent?: string; thickness?: number; motion?: 'off' | 'soft' | 'strong'; frame?: { x: number; y: number; width: number; height: number; dpi?: number } | null }): Promise<{ shown: boolean }>;
   /** 0.8: run a downloaded, checksum-verified installer from data/updates (asks first). */
   runInstaller?(path: string): Promise<{ started: boolean; error?: string }>;
 }

@@ -58,7 +58,7 @@ export async function agentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/agent/runs/:id/changes', async (req, reply) => {
     const r = R(req);
     if (!r) return reply.code(404).send({ error: 'Not found' });
-    return { changes: r.changes.map((c) => ({ ...c, diff: c.before !== null || c.after !== null ? unifiedDiff(c.before ?? '', c.after ?? '', c.path) : null })) };
+    return { changes: r.changes.map((c) => ({ ...c, diff: c.before !== null || c.after !== null ? unifiedDiff(c.before ?? '', c.after ?? '', c.rootName ? `[${c.rootName}] ${c.path.replace(/^[a-f0-9-]{36}:/i, '')}` : c.path) : null })) };
   });
   app.post('/api/agent/runs/:id/rollback', async (req, reply) => {
     const r = R(req);

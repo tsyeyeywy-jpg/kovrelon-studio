@@ -13,13 +13,13 @@ process.on('warning', (w) => {
 async function main() {
     const cfg = loadConfig();
     if (!isLoopbackHost(cfg.host) && process.env.NEXUS_ALLOW_LAN !== '1') {
-        console.error(`[nexus] Refusing to bind to ${cfg.host}. Nexus is local-only; set NEXUS_ALLOW_LAN=1 only if you understand the risk.`);
+        console.error(`[Kovrelon] Refusing to bind to ${cfg.host}. Kovrelon is local-only; set NEXUS_ALLOW_LAN=1 only if you understand the risk.`);
         process.exit(1);
     }
     const { app } = await buildApp(cfg);
     const pidFile = path.join(cfg.dataDir, 'nexus.pid');
     const tokenFile = path.join(cfg.dataDir, 'shutdown.token');
-    // Graceful stop for STOP_NEXUS_AI.cmd: the token lives in the user's data dir only.
+    // Graceful stop for STOP_KOVRELON.cmd: the token lives in the user's data dir only.
     const token = randomBytes(24).toString('hex');
     app.post('/api/system/shutdown', async (req, reply) => {
         const got = Buffer.from(String(req.headers['x-nexus-shutdown-token'] ?? ''));
@@ -35,17 +35,17 @@ async function main() {
     catch (e) {
         const code = e.code;
         if (code === 'EADDRINUSE')
-            console.error(`[nexus] Port ${cfg.port} is already in use. Is Nexus already running? Use STOP_NEXUS_AI.cmd or set NEXUS_PORT.`);
+            console.error(`[Kovrelon] Port ${cfg.port} is already in use. Is Kovrelon already running? Use STOP_KOVRELON.cmd or set NEXUS_PORT.`);
         else
-            console.error('[nexus] failed to start:', e.message);
+            console.error('[Kovrelon] failed to start:', e.message);
         process.exit(1);
     }
     fs.writeFileSync(pidFile, String(process.pid));
     fs.writeFileSync(tokenFile, token, { mode: 0o600 });
-    console.log(`Nexus AI Studio ${VERSION} — http://${cfg.host === '::1' ? '[::1]' : cfg.host}:${cfg.port}`);
+    console.log(`Kovrelon Studio ${VERSION} — http://${cfg.host === '::1' ? '[::1]' : cfg.host}:${cfg.port}`);
     console.log(`Ollama: ${cfg.ollamaUrl}  |  data: ${cfg.dataDir}`);
     async function shutdown(sig) {
-        console.log(`\n[nexus] ${sig}: shutting down`);
+        console.log(`\n[Kovrelon] ${sig}: shutting down`);
         try {
             await app.close();
         }

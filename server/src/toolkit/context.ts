@@ -1,4 +1,3 @@
-import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { IGNORED_DIRS, type Workspace } from '../projects/workspace.js';
 
@@ -134,7 +133,7 @@ export async function projectOverview(ws: Workspace, opts: { maxFiles?: number; 
   const relations: Overview['relations'] = [];
   for (const p of pick) {
     try {
-      const text = await fsp.readFile(path.join(ws.root, p), 'utf8');
+      const text = (await ws.read(p)).content;
       const to = localImports(p, text, set);
       if (to.length) relations.push({ from: p, to: to.slice(0, 12) });
     } catch {
@@ -170,4 +169,30 @@ export function overviewText(o: Overview, maxChars = 6000): string {
   ].filter(Boolean);
   const text = lines.join('\n');
   return text.length > maxChars ? `${text.slice(0, maxChars)}\n… [обзор обрезан под контекст модели]` : text;
+}
+
+/** Metadata only. Count directory entries while walking, then report completed roots. */
+export async function analyzeWorkspace(ws: Workspace, job: import('../services/jobs.js').JobCtx) {
+  const summaries: string[] = [];
+  for (const root of ws.roots) {
+    const entries = await root.list('.', Number.MAX_SAFE_INTEGER, Infinity, {
+      signal: job.signal,
+      progress: (count) => job.progress(summaries.length / ws.roots.length, `[${root.rootName}] ${count} файлов и папок`),
+    });
+    const counts = new Map<string, number>();
+    const keys: string[] = [];
+    let files = 0;
+    for (const e of entries) {
+      if (e.type !== 'file') continue;
+      files++;
+      const lang = EXT_LANG[path.extname(e.path).toLowerCase()];
+      if (lang) counts.set(lang, (counts.get(lang) ?? 0) + 1);
+      const name = path.posix.basename(e.path);
+      if (Object.hasOwn(MANIFESTS, name) || ENTRY.test(e.path) || /^(README\b|.*\.(sln|vcxproj|uproject)$)/i.test(name)) keys.push(e.path);
+    }
+    const languages = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([lang, n]) => `${lang} × ${n}`);
+    summaries.push(`[${root.rootName}] ${files} файлов\n${languages.join(', ')}\n${keys.sort((a, b) => a.length - b.length).slice(0, 12).join(', ')}`);
+    job.progress(summaries.length / ws.roots.length, `${summaries.length} / ${ws.roots.length}`);
+  }
+  return summaries.join('\n\n');
 }

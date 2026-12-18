@@ -23,13 +23,13 @@ export async function settingsIORoutes(app, ctx) {
         const presets = db.prepare('SELECT name, description, options FROM presets ORDER BY created_at').all().map((r) => ({ ...r, options: JSON.parse(r.options) }));
         const modelSettings = Object.fromEntries(db.prepare('SELECT model, options FROM model_settings').all().map((r) => [r.model, JSON.parse(r.options)]));
         const modelOverrides = Object.fromEntries(db.prepare('SELECT model, capabilities FROM model_overrides').all().map((r) => [r.model, JSON.parse(r.capabilities)]));
-        reply.header('content-disposition', `attachment; filename="nexus-settings-${new Date().toISOString().slice(0, 10)}.json"`);
+        reply.header('content-disposition', `attachment; filename="kovrelon-settings-${new Date().toISOString().slice(0, 10)}.json"`);
         return { format: 'nexus-settings', version: 1, exportedAt: new Date().toISOString(), settings: s, presets, modelSettings, modelOverrides };
     });
     app.post('/api/settings/import', async (req, reply) => {
         const p = ExportSchema.safeParse(req.body?.data);
         if (!p.success)
-            return reply.code(400).send({ error: 'Файл не похож на экспорт настроек Nexus', issues: p.error.issues.slice(0, 5) });
+            return reply.code(400).send({ error: 'Файл не похож на экспорт настроек Kovrelon', issues: p.error.issues.slice(0, 5) });
         const d = p.data;
         const applied = [];
         if (d.settings) {

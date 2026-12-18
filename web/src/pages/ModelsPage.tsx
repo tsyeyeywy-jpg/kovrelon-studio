@@ -245,7 +245,7 @@ function ModelDetails({ name, onClose }: { name: string; onClose(): void }) {
               <button className="btn btn-primary" onClick={() => save(caps)}>{t('models.override')}</button>
               <button className="btn" disabled={!data.override} onClick={() => save(null)}>{t('models.reset')}</button>
             </div>
-            <p className="mb-4 text-xs text-faint">Переопределение нужно, если Ollama ошибается. Если включить vision для модели без vision-энкодера, Ollama вернёт ошибку — Nexus её покажет, а не выдумает ответ.</p>
+            <p className="mb-4 text-xs text-faint">Переопределение нужно, если Ollama ошибается. Если включить vision для модели без vision-энкодера, Ollama вернёт ошибку — Kovrelon её покажет, а не выдумает ответ.</p>
             <Probes name={name} />
             <ModelDefaults name={name} />
             <div className="label mb-1">Сведения</div>
@@ -276,7 +276,7 @@ function StorageCard() {
   useEffect(() => void load(), []);
   if (!st) return null;
   const change = async () => {
-    const ok = await confirmDialog({ title: 'Сменить папку моделей Ollama?', body: `Nexus выполнит «setx OLLAMA_MODELS ${path}» для вашего пользователя Windows. Скачанные модели не переносятся. После этого Ollama нужно перезапустить вручную.`, okLabel: 'Выполнить setx' });
+    const ok = await confirmDialog({ title: 'Сменить папку моделей Ollama?', body: `Kovrelon выполнит «setx OLLAMA_MODELS ${path}» для вашего пользователя Windows. Скачанные модели не переносятся. После этого Ollama нужно перезапустить вручную.`, okLabel: 'Выполнить setx' });
     if (!ok) return;
     try {
       const r = await api.setModelStorage(path.trim());
@@ -294,7 +294,7 @@ function StorageCard() {
         {st.usage ? `Занято: ${bytes(st.usage.bytes)} в ${st.usage.files}${st.usage.truncated ? '+' : ''} файлах` : 'Папка не найдена'}
         {st.freeBytes != null && ` · свободно на диске: ${bytes(st.freeBytes)}`}
       </div>
-      {st.userValue && st.userValue !== st.dir && <div className="text-xs text-warn">Для пользователя Windows задано {st.userValue}; это применится после перезапуска Ollama и Nexus.</div>}
+      {st.userValue && st.userValue !== st.dir && <div className="text-xs text-warn">Для пользователя Windows задано {st.userValue}; это применится после перезапуска Ollama и Kovrelon.</div>}
       <p className="text-xs text-faint">{st.note}</p>
       {st.canChange ? (
         <div className="flex gap-2">

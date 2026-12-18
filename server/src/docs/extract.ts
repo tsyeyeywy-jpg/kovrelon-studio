@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { run, which } from '../lib/proc.js';
+import { extractPptxText } from './pptx.js';
 
 export interface DocPage {
   n: number; // 1-based page (or section for non-paged formats)
@@ -22,7 +23,7 @@ const TEXT_EXT: Record<string, string> = {
   '.c': 'c', '.h': 'c', '.cpp': 'cpp', '.cc': 'cpp', '.cxx': 'cpp', '.hpp': 'cpp', '.hh': 'cpp', '.inl': 'cpp', '.cs': 'csharp', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.ts': 'typescript', '.tsx': 'typescript', '.jsx': 'javascript',
   '.html': 'html', '.css': 'css', '.rs': 'rust', '.go': 'go', '.java': 'java', '.kt': 'kotlin', '.lua': 'lua', '.hlsl': 'hlsl', '.hlsli': 'hlsl', '.fx': 'hlsl', '.glsl': 'glsl', '.vert': 'glsl', '.frag': 'glsl', '.comp': 'glsl', '.shader': 'shader', '.sh': 'shell', '.ps1': 'powershell', '.bat': 'batch', '.cmd': 'batch', '.cmake': 'cmake', '.sql': 'sql',
 };
-export const DOC_EXTENSIONS = ['.pdf', '.docx', ...Object.keys(TEXT_EXT)];
+export const DOC_EXTENSIONS = ['.pdf', '.docx', '.pptx', ...Object.keys(TEXT_EXT)];
 export const MAX_DOC_BYTES = 50 * 1024 * 1024;
 
 export function docFormat(name: string): string | null {
@@ -30,6 +31,7 @@ export function docFormat(name: string): string | null {
   if (path.basename(name).toLowerCase() === 'cmakelists.txt') return 'cmake';
   if (ext === '.pdf') return 'pdf';
   if (ext === '.docx') return 'docx';
+  if (ext === '.pptx') return 'pptx';
   return TEXT_EXT[ext] ?? null;
 }
 
@@ -110,6 +112,11 @@ export async function extractDocument(buf: Buffer, name: string, opts: { tessera
     for (const m of r.messages.slice(0, 5)) warnings.push(m.message);
     const pages = sectionize(r.value.replace(/\n{3,}/g, '\n\n'), 120);
     return { format, pages, paged: false, chars: r.value.length, ocrPages: [], warnings, meta: { sections: pages.length } };
+  }
+  if (format === 'pptx') {
+    const deck = extractPptxText(buf);
+    const pages = deck.slides.map((s) => ({ n: s.n, text: s.text }));
+    return { format, pages, paged: true, chars: pages.reduce((a, p) => a + p.text.length, 0), ocrPages: [], warnings: deck.warnings, meta: { slides: pages.length } };
   }
   if (looksBinary(buf)) throw new Error('Файл похож на двоичный, а не на текст');
   const text = decodeText(buf);

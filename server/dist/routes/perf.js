@@ -62,7 +62,7 @@ export async function perfRoutes(app, ctx) {
         const input = BenchInputSchema.parse(req.body);
         const s = ctx.settings.get();
         const job = ctx.jobs.add('benchmark', `Бенчмарк ${input.model}`, async (jc) => {
-            const rec = await runBenchmark(input, { client: ctx.client(), models: ctx.models, monitor, keepAlive: s.keepAlive, activeStreams: ctx.streams.size }, jc);
+            const rec = await runBenchmark(input, { contextEngine: ctx.contextEngine, client: ctx.client(), models: ctx.models, monitor, keepAlive: s.keepAlive, activeStreams: ctx.streams.size }, jc);
             bench.insert(rec);
             return { benchmarkId: rec.id };
         }, { lane: 'analysis', ref: 'bench' });

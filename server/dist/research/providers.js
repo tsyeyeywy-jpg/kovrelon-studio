@@ -1,13 +1,7 @@
 /** Facts checked on 2026-12-18 (see docs/WEB_SEARCH.md for sources). Shown in Settings next to each provider. */
 export const PROVIDER_INFO = {
     google: {
-        id: 'google', name: 'Google Search через Gemini API (Grounding with Google Search)', engine: 'Google', needs: ['key'],
-        pricing: 'Нужен ключ Gemini API (aistudio.google.com). Есть бесплатная квота; сверх неё запросы с поиском оплачиваются — актуальные цены на странице Gemini API pricing.',
-        limits: 'Официальный инструмент google_search: Google возвращает запросы и список веб-источников, Nexus сам открывает и читает эти страницы. Текст ответа Gemini не используется. Запрос уходит в Google.',
-        docs: 'https://ai.google.dev/gemini-api/docs/google-search',
-    },
-    google_cse: {
-        id: 'google_cse', name: 'Google Programmable Search (Custom Search JSON API, старый)', engine: 'Google', needs: ['key', 'cx'],
+        id: 'google', name: 'Google Programmable Search (Custom Search JSON API)', engine: 'Google', needs: ['key', 'cx'],
         pricing: 'Для существующих клиентов: 100 запросов в день бесплатно, затем $5 за 1000 (по данным страницы API).',
         limits: 'До 10 результатов на запрос. Новые поисковые системы ищут максимум по 50 доменам.',
         docs: 'https://developers.google.com/custom-search/v1/overview',
@@ -38,7 +32,7 @@ export const PROVIDER_INFO = {
         docs: 'https://duckduckgo.com',
     },
 };
-const UA = 'NexusAIStudio/0.9 (+local desktop app; research)';
+const UA = 'KovrelonStudio/0.9 (+local desktop app; research)';
 async function getJson(f, url, signal, headers = {}) {
     const r = await f(url, { headers: { 'user-agent': UA, accept: 'application/json', ...headers }, signal: AbortSignal.any([AbortSignal.timeout(15_000), signal]) });
     const text = await r.text();
@@ -71,52 +65,9 @@ export async function searchProvider(id, query, cfg, signal, o = {}) {
         return v;
     };
     if (id === 'google') {
-        // Official Gemini API tool "google_search". Only groundingMetadata (queries, web sources) is used.
-        const key = need('key', 'ключ Gemini API');
-        const model = (cfg.model?.trim() || 'gemini-3.6-flash').replace(/[^\w.-]/g, '');
-        const r = await f(`${b.google ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${model}:generateContent`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'x-goog-api-key': key, 'user-agent': UA },
-            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: `Search Google for: ${query.slice(0, 400)}\nReply with one short line; the sources are what matters.` }] }], tools: [{ google_search: {} }] }),
-            signal: AbortSignal.any([AbortSignal.timeout(30_000), signal]),
-        });
-        const text = await r.text();
-        let j;
-        try {
-            j = JSON.parse(text);
-        }
-        catch {
-            throw new Error(`Gemini API ответил не JSON (HTTP ${r.status})`);
-        }
-        if (!r.ok || j.error) {
-            const msg = j.error?.message ?? `HTTP ${r.status}`;
-            if (r.status === 429)
-                throw new Error(`Google (Gemini API): исчерпана квота или слишком частые запросы — ${msg}`);
-            if (r.status === 400 && /api key/i.test(msg))
-                throw new Error('Google (Gemini API): неверный ключ. Проверьте ключ в Настройках → Веб-поиск.');
-            if (r.status === 404)
-                throw new Error(`Google (Gemini API): модель ${model} недоступна — укажите другую в Настройках → Веб-поиск (${msg})`);
-            throw new Error(`Google (Gemini API) отказал (HTTP ${r.status}): ${msg}`);
-        }
-        const gm = j.candidates?.[0]?.groundingMetadata;
-        if (!gm)
-            throw new Error('Google (Gemini API) не выполнил поиск: в ответе нет groundingMetadata. Попробуйте переформулировать запрос или другую модель Gemini.');
-        o.onMeta?.({ queries: gm.webSearchQueries ?? [], entryPointHtml: gm.searchEntryPoint?.renderedContent });
-        const chunks = gm.groundingChunks ?? [];
-        const snippet = new Map();
-        for (const s2 of gm.groundingSupports ?? [])
-            for (const i of s2.groundingChunkIndices ?? [])
-                if (!snippet.has(i) && s2.segment?.text)
-                    snippet.set(i, String(s2.segment.text).slice(0, 300));
-        return chunks
-            .map((c, i) => ({ title: c.web?.title ?? '', url: c.web?.uri ?? '', snippet: snippet.get(i) ?? '', rank: i + 1 }))
-            .filter((h) => /^https?:\/\//.test(h.url))
-            .slice(0, n);
-    }
-    if (id === 'google_cse') {
         const key = need('key', 'API-ключ');
         const cx = need('cx', 'идентификатор поисковой системы (cx)');
-        const j = await getJson(f, `${b.google_cse ?? 'https://www.googleapis.com'}/customsearch/v1?key=${encodeURIComponent(key)}&cx=${encodeURIComponent(cx)}&num=${n}&q=${q}`, signal);
+        const j = await getJson(f, `${b.google ?? 'https://www.googleapis.com'}/customsearch/v1?key=${encodeURIComponent(key)}&cx=${encodeURIComponent(cx)}&num=${n}&q=${q}`, signal);
         if (j.error)
             throw new Error(`Google: ${j.error.message ?? 'ошибка API'}`);
         return (j.items ?? []).map((it, i) => ({
@@ -149,7 +100,7 @@ export async function searchProvider(id, query, cfg, signal, o = {}) {
         throw new Error(`DuckDuckGo ответил HTTP ${r.status}`);
     const html = await r.text();
     if (/anomaly|captcha/i.test(html) && !/result__a/.test(html))
-        throw new Error('DuckDuckGo показал проверку на робота; Nexus её не обходит. Выберите другой провайдер.');
+        throw new Error('DuckDuckGo показал проверку на робота; Kovrelon её не обходит. Выберите другой провайдер.');
     const out = [];
     const re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>)?/g;
     for (let m; (m = re.exec(html)) && out.length < n;) {
@@ -168,7 +119,7 @@ export async function searchProvider(id, query, cfg, signal, o = {}) {
 export function stripTags(s) {
     return s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
 }
-/** "Google in your browser": a plain search URL the user opens themselves (nothing is read by Nexus). */
+/** "Google in your browser": a plain search URL the user opens themselves (nothing is read by Kovrelon). */
 export function googleSearchUrl(q) {
     return `https://www.google.com/search?q=${encodeURIComponent(q.slice(0, 400))}`;
 }

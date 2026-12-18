@@ -32,7 +32,9 @@ describe('reasoning effort mapping', () => {
     expect(planReasoning('off', qwen).think).toBe(false);
     const low = planReasoning('low', qwen);
     expect(low).toMatchObject({ think: true, passes: 0, numPredict: 4096 });
-    expect(planReasoning('medium', qwen)).toMatchObject({ think: true, passes: 0, numPredict: undefined });
+    expect(planReasoning('medium', qwen)).toMatchObject({ think: true, passes: 0, numPredict: 8192 });
+    expect(planReasoning('high', qwen).numPredict).toBe(12288);
+    expect(planReasoning('off', qwen).numPredict).toBeUndefined();
     expect(planReasoning('ultra', qwen).passes).toBe(1);
     expect(planReasoning('max', qwen).passes).toBe(2);
     expect(planReasoning('max', qwen).notes.join(' ')).toMatch(/в 3 раза дольше/);

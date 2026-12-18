@@ -1,12 +1,12 @@
 {
-  "name": "nexus-ai-studio-desktop",
-  "productName": "Nexus AI Studio",
-  "version": "0.9.1-beta",
-  "description": "Nexus AI Studio desktop app for Windows (Electron shell around the local Nexus server)",
+  "name": "kovrelon-studio-desktop",
+  "productName": "Kovrelon Studio",
+  "version": "1.0.0-rc.2",
+  "description": "Kovrelon Studio desktop app for Windows (Electron shell around the local Kovrelon server)",
   "main": "src/main.mjs",
   "private": true,
   "license": "MIT",
-  "author": "Nexus AI Studio",
+  "author": "Kovrelon Studio",
   "scripts": {
     "stage": "node scripts/stage.mjs",
     "icon": "node scripts/icon.mjs",
@@ -16,8 +16,8 @@
     "installer": "node scripts/installer.mjs"
   },
   "build": {
-    "appId": "studio.nexus.ai",
-    "productName": "Nexus AI Studio",
+    "appId": "studio.kovrelon.app",
+    "productName": "Kovrelon Studio",
     "asar": false,
     "directories": {
       "output": "release",
@@ -50,7 +50,7 @@
       "signAndEditExecutable": false
     },
     "portable": {
-      "artifactName": "NexusAIStudio-Portable.exe"
+      "artifactName": "KovrelonStudio-Portable.exe"
     }
   },
   "devDependencies": {

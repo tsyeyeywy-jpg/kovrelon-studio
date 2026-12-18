@@ -1,8 +1,8 @@
 {
-  "name": "nexus-ai-studio",
-  "version": "0.9.1-beta",
+  "name": "kovrelon-studio",
+  "version": "1.0.0-rc.2",
   "private": true,
-  "description": "Nexus AI Studio — local-first AI development environment for Ollama",
+  "description": "Kovrelon Studio — local-first AI development environment for Ollama",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"

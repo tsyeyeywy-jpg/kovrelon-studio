@@ -21,7 +21,7 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const KEEP = 50;
 
 /**
- * Version history of workspace files. Before Nexus (AI tools, the editor or a
+ * Version history of workspace files. Before Kovrelon (AI tools, the editor or a
  * restore) changes a file, the previous content is stored here, so any AI
  * change can be undone even after the chat ended.
  */

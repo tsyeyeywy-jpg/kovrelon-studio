@@ -1,10 +1,14 @@
-# Nexus AI Studio
+# Kovrelon Studio
 
 Локальная среда для работы с ИИ-моделями через **Ollama**. Всё работает на вашем компьютере: без подписок, без облака и без отправки данных наружу.
 
-> **Статус: Beta 0.9.1.** Новое: интерфейс по утверждённым концептам, Computer Use с проверкой каждого действия, запуском программ, игр Steam и сайтов, захватом монитора и остановкой по Esc, веб-исследования с проверкой источников, цитатами и экспортом отчёта (Google, Brave, SearXNG). Подробности — в [CHANGELOG.md](CHANGELOG.md), что проверено на реальном железе — в [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+> **Статус: 1.0.0-rc.1, не стабильный релиз.** Кандидат поверх Beta 0.9. В обычном чате, коде, исследовании и генерации документов сессия Computer Use не запускается: панель и оверлей появляются только когда сообщение просит управление компьютером и началось окно или действие. Живой клик в Classroom, окно Steam и установщик на этом проходе не проверялись. Ограничения: [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). Журнал: [CHANGELOG.md](CHANGELOG.md).
 
-![status](https://img.shields.io/badge/version-0.9.1--beta-8b5cf6) ![license](https://img.shields.io/badge/license-MIT-22d3ee)
+![status](https://img.shields.io/badge/version-1.0.0--rc.1-8b5cf6) ![license](https://img.shields.io/badge/license-MIT-22d3ee)
+
+## 1.0.0-rc.1
+
+Это кандидат, не «стабильная 1.0». Включённая настройка Computer Use больше не открывает панель и не запускает помощник Windows в начале каждого ответа. Инструменты компьютера подключаются к ответу, только если сообщение само просит открыть программу, окно, Steam, Classroom или нажать на экран. Подробности и то, что не прогонялось на живом рабочем столе — в [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## Что нового в Beta 0.8
 - **Computer Use в чате.** Отдельной вкладки больше нет. Поставьте галочку «Computer Use в чате» в настройках (или в меню режима), и в обычном чате ИИ напишет «Проверяю подключение к компьютеру…», спросит, какое окно ему можно видеть и трогать, и покажет каждое действие карточкой. Кнопка «Стоп» и «Забыть окна» над строкой ввода. Подробнее: [docs/COMPUTER_USE.md](docs/COMPUTER_USE.md).
@@ -44,7 +48,7 @@
 - **Документы в чате.** PDF, DOCX, текст и код; в модель уходят только подходящие фрагменты, помеченные как данные.
 - **Проекты.** Папка проекта в песочнице, дерево, поиск, редактор Monaco, агент с режимами ASK / PLAN / CODE / BUILD / AGENT / BYPASS, подтверждениями, диффами, чекпоинтами и откатом.
 - **Git и GitHub.** Статус, дифф, коммиты, ветки; push и черновой PR только после подтверждения. Токен хранится через DPAPI.
-- **Рассуждение.** Уровни Низкий / Средний / Высокий / Сверхвысокий / Максимальный. Первые три — нативные настройки модели, последние два — дополнительные проходы проверки самим Nexus (это подписано).
+- **Рассуждение.** Уровни Низкий / Средний / Высокий / Сверхвысокий / Максимальный. Первые три — нативные настройки модели, последние два — дополнительные проходы проверки самим Kovrelon (это подписано).
 - **Performance Lab.** Мониторинг через nvidia-smi только пока открыта вкладка, бенчмарки моделей по счётчикам Ollama, импорт логов кадров (PresentMon, MangoHud, свой CSV CognacEngine) со средним FPS, 1% и 0.1% low, перцентилями и фризами, сравнение записей. Подробнее: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 - **Пресеты железа** RTX 4050 6 ГБ, RTX 3060 12 ГБ, 16 и 24 ГБ, только CPU, с оценкой KV-кэша для контекста 4k–32k; автоопределение по nvidia-smi.
 
@@ -55,7 +59,7 @@
 - Остановка генерации: соединение с Ollama закрывается, и генерация действительно прекращается.
 - Возможности модели (vision, tools, thinking, embedding) берутся из `/api/show`. Для старых версий Ollama они выводятся эвристикой и так и помечаются. Их можно переопределить вручную.
 - Слой совместимости не отправляет модели неподдерживаемые параметры: `think` уходит только thinking-моделям (для gpt-oss уровни low/medium/high), `tools` только tool-моделям, `num_ctx` ограничивается максимумом модели.
-- Если модель без vision, она не получает изображение, и Nexus честно об этом сообщает, а не выдумывает анализ.
+- Если модель без vision, она не получает изображение, и Kovrelon честно об этом сообщает, а не выдумывает анализ.
 - Ошибки распознаются по типам: сервер не запущен, неверный адрес, модель не найдена, нехватка памяти, прерванный поток, устаревшая версия Ollama. К каждой есть подсказка, как её исправить.
 
 **Чат**
@@ -87,12 +91,12 @@
 ## Быстрый старт (Windows 11)
 
 1. Установите [Ollama](https://ollama.com/download) и [Node.js 22 LTS](https://nodejs.org) (или выполните `winget install OpenJS.NodeJS.LTS`).
-2. Распакуйте архив, например в `D:\NexusAI` (подойдёт любая папка).
-3. Запустите `INSTALL_NEXUS_AI.cmd`. Права администратора не нужны.
-4. Запустите `START_NEXUS_AI.cmd`: откроется `http://127.0.0.1:3210`.
+2. Распакуйте архив, например в `D:\Kovrelon` (подойдёт любая папка).
+3. Запустите `INSTALL_KOVRELON.cmd`. Права администратора не нужны.
+4. Запустите `START_KOVRELON.cmd`: откроется `http://127.0.0.1:3210`.
 5. В разделе «Модели» скачайте модель, например `qwen3:8b` или `gemma3:12b` (с vision).
 
-Остановка — `STOP_NEXUS_AI.cmd`, обновление — `UPDATE_NEXUS_AI.cmd`. Чаты, загрузки и настройки лежат в `data\` и при обновлении сохраняются.
+Остановка — `STOP_KOVRELON.cmd`, обновление — `UPDATE_KOVRELON.cmd`. Чаты, загрузки и настройки лежат в `data\` и при обновлении сохраняются.
 
 Подробнее: [установка](docs/INSTALL.md) · [настройка](docs/CONFIGURATION.md) · [проблемы](docs/TROUBLESHOOTING.md) · [разработка](docs/DEVELOPMENT.md) · [тесты](docs/TESTING.md) · [безопасность](docs/SECURITY.md) · [журнал разработки](DEVLOG.md) · [изменения](CHANGELOG.md)
 
@@ -103,7 +107,7 @@
 | Изображения | `gemma3:12b`, `qwen2.5vl:7b` | Нужна capability `vision` |
 | Рассуждения | `deepseek-r1:14b`, `qwen3:14b`, `gpt-oss:20b` | 20B частично уйдёт в RAM, будет медленнее |
 
-Реальную скорость показывает Nexus после каждого ответа (ток/с).
+Реальную скорость показывает Kovrelon после каждого ответа (ток/с).
 
 ## План релизов
 | Версия | Содержание | Статус |
@@ -116,11 +120,11 @@
 | Beta 0.6 | Инструменты файлов в чате, приложение для Windows, Computer Use, навыки, вход через GitHub | ✅ |
 | Beta 0.7 | Композер со всеми настройками, проверка кода, память, индекс проекта, резервные копии | ✅ |
 | **Beta 0.8** | Умный контекст, контрольные точки, конвейер моделей, арена, база знаний, веб-поиск, голос, расширения, обновления, Computer Use в чате | ✅ |
-| **Beta 0.9** | Интерфейс по концептам, Computer Use с проверкой действий, запуск программ и игр, захват монитора, Esc; веб-исследования с цитатами и экспортом | ✅ текущая |
-| 1.0 | Полная проверка на Windows-ПК и обоих GPU, подписанный установщик | ⏳ |
+| **Beta 0.9** | Интерфейс по концептам, Computer Use с проверкой действий, запуск программ и игр, захват монитора, Esc; веб-исследования с цитатами и экспортом | ✅ |
+| **1.0.0-rc.1** | Кандидат: сессия Computer Use не стартует в обычном чате. Не стабильный релиз, установщик не пересобирался | текущий исходник |
 
 ## English summary
-Nexus AI Studio is a free, local-first AI workspace for Ollama on Windows. Beta 0.8 adds context compression for long chats, agent error recovery, per-answer checkpoints with diff and rollback, a multi-model plan/code/review pipeline, a model arena with measured metrics, a local embedding knowledge base, opt-in web search, push-to-talk voice via whisper.cpp, hardware tuning profiles, permission-checked skill extensions, a prompt library, an activity timeline, GitHub Releases updates verified by SHA-256, and Computer Use directly in chat. Earlier betas added media and document analysis, projects with a Monaco editor and a controlled tool-calling agent (approvals, diffs, checkpoints, rollback), Git and GitHub with confirmed pushes, five reasoning levels, hardware presets, and a Performance Lab (on-demand nvidia-smi monitoring, model benchmarks from Ollama's own counters, frametime analysis with 1%/0.1% lows and stutter detection). The base release shipped native Ollama integration (NDJSON streaming, cancellation, capability discovery, compatibility layer), a full chat UI with history, folders, search, editing, regeneration, export, Markdown/KaTeX/code highlighting, image attachments with a vision-capability check, a model manager (pull with progress, load and unload, delete with confirmation), diagnostics, RU/UK/EN localisation and dark/light themes. The server binds to localhost only. Install with `INSTALL_NEXUS_AI.cmd` and run with `START_NEXUS_AI.cmd`.
+1.0.0-rc.1 is a release candidate, not a stable 1.0. Computer Use no longer opens a desktop session during ordinary chat; see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). Kovrelon Studio is a free, local-first AI workspace for Ollama on Windows. Beta 0.8 adds context compression for long chats, agent error recovery, per-answer checkpoints with diff and rollback, a multi-model plan/code/review pipeline, a model arena with measured metrics, a local embedding knowledge base, opt-in web search, push-to-talk voice via whisper.cpp, hardware tuning profiles, permission-checked skill extensions, a prompt library, an activity timeline, GitHub Releases updates verified by SHA-256, and Computer Use directly in chat. Earlier betas added media and document analysis, projects with a Monaco editor and a controlled tool-calling agent (approvals, diffs, checkpoints, rollback), Git and GitHub with confirmed pushes, five reasoning levels, hardware presets, and a Performance Lab (on-demand nvidia-smi monitoring, model benchmarks from Ollama's own counters, frametime analysis with 1%/0.1% lows and stutter detection). The base release shipped native Ollama integration (NDJSON streaming, cancellation, capability discovery, compatibility layer), a full chat UI with history, folders, search, editing, regeneration, export, Markdown/KaTeX/code highlighting, image attachments with a vision-capability check, a model manager (pull with progress, load and unload, delete with confirmation), diagnostics, RU/UK/EN localisation and dark/light themes. The server binds to localhost only. Install with `INSTALL_KOVRELON.cmd` and run with `START_KOVRELON.cmd`.
 
 ## Лицензия
-MIT, см. [LICENSE](LICENSE). Лицензии сторонних пакетов перечислены в [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Модели Ollama распространяются по своим лицензиям и в состав Nexus не входят.
+MIT, см. [LICENSE](LICENSE). Лицензии сторонних пакетов перечислены в [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Модели Ollama распространяются по своим лицензиям и в состав Kovrelon не входят.

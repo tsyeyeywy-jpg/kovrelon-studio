@@ -61,7 +61,7 @@ export default function KnowledgePage() {
           <span className="text-xs text-faint">{st ? `${st.docs.length} док. · ${st.docs.reduce((a, d) => a + d.chunks, 0)} фрагментов` : '…'}</span>
         </div>
         <div className="card space-y-3 p-4 text-sm">
-          <p className="text-xs text-faint">Документы делятся на фрагменты, и локальная модель эмбеддингов Ollama превращает их в векторы. Всё хранится в базе Nexus на этом ПК. В чате включите «Возможности → База знаний» — модель получит подходящие фрагменты как данные, а в ответе будут видны файлы и страницы.</p>
+          <p className="text-xs text-faint">Документы делятся на фрагменты, и локальная модель эмбеддингов Ollama превращает их в векторы. Всё хранится в базе Kovrelon на этом ПК. В чате включите «Возможности → База знаний» — модель получит подходящие фрагменты как данные, а в ответе будут видны файлы и страницы.</p>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">Модель эмбеддингов:</span>
             {st && st.models.length === 0 ? (

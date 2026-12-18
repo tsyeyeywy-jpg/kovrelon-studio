@@ -10,7 +10,7 @@ export function CodeEditor({ path, value, onChange, onSave, readOnly }: { path: 
 
   useEffect(() => {
     const e = monaco.editor.create(el.current!, {
-      theme: document.documentElement.classList.contains('light') ? 'vs' : 'nexus-dark',
+      theme: 'nexus',
       automaticLayout: true,
       fontSize: 13,
       minimap: { enabled: true },
@@ -55,7 +55,7 @@ export function DiffView({ before, after, path, height = 360 }: { before: string
     const lang = languageFor(path);
     const a = monaco.editor.createModel(before, lang);
     const b = monaco.editor.createModel(after, lang);
-    const d = monaco.editor.createDiffEditor(el.current!, { theme: 'nexus-dark', readOnly: true, automaticLayout: true, renderSideBySide: true, minimap: { enabled: false }, fontSize: 12 });
+    const d = monaco.editor.createDiffEditor(el.current!, { theme: 'nexus', readOnly: true, automaticLayout: true, renderSideBySide: true, minimap: { enabled: false }, fontSize: 12 });
     d.setModel({ original: a, modified: b });
     return () => (d.dispose(), a.dispose(), b.dispose());
   }, [before, after, path]);

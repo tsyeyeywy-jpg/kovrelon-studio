@@ -17,7 +17,7 @@ export function ReviewDiff({ before, after, path, onChange, height = '100%' }: {
     const a = monaco.editor.createModel(before, lang);
     const b = monaco.editor.createModel(after, lang);
     const d = monaco.editor.createDiffEditor(el.current!, {
-      theme: document.documentElement.classList.contains('light') ? 'vs' : 'nexus-dark',
+      theme: 'nexus',
       automaticLayout: true,
       renderSideBySide: true,
       originalEditable: false,

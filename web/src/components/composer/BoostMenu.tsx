@@ -117,7 +117,14 @@ export function PromptMenu({ onInsert }: { onInsert: (text: string) => void }) {
  * shows a red indicator while recording, sends the audio to the local whisper.cpp and inserts the text.
  * The microphone track is stopped as soon as recording ends.
  */
-export function VoiceButton({ onText }: { onText: (text: string) => void }) {
+export function VoiceButton({ onText, onOpen }: { onText: (text: string) => void; onOpen?: () => void }) {
+  if (onOpen) {
+    return (
+      <button type="button" className="cmp-chip" title="Голосовой режим. Микрофон включается только в открытой панели." aria-label="Голосовой ввод" onClick={onOpen}>
+        <Mic size={15} />
+      </button>
+    );
+  }
   const toast = useApp((s) => s.toast);
   const [state, setState] = useState<'idle' | 'rec' | 'busy'>('idle');
   const rec = useRef<{ mr: MediaRecorder; stream: MediaStream; chunks: Blob[]; t0: number } | null>(null);

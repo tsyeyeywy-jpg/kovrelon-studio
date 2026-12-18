@@ -90,7 +90,7 @@ export interface FitResult {
 export async function fitContext(
   history: ChatMessage[],
   budgetChars: number,
-  o: { conversationId: string; model: string; client: OllamaClient; summaries: SummaryRepo; signal: AbortSignal; numCtx: number; summarize?: boolean },
+  o: { conversationId: string; model: string; client: OllamaClient; summaries: SummaryRepo; signal: AbortSignal; numCtx: number; summarize?: boolean; cpt?: number; options?: Record<string, number> },
 ): Promise<FitResult> {
   const notes: string[] = [];
   const total = () => history.reduce((a, m) => a + msgCost(m), 0);
@@ -130,9 +130,9 @@ export async function fitContext(
         model: o.model,
         messages: [
           { role: 'system' as const, content: SUMMARY_PROMPT },
-          { role: 'user' as const, content: input.slice(-Math.max(4000, (o.numCtx - 900) * CHARS_PER_TOKEN)) },
+          { role: 'user' as const, content: input.slice(-Math.max(2000, Math.floor((o.numCtx - 1100) * (o.cpt ?? CHARS_PER_TOKEN)))) },
         ],
-        options: { num_ctx: o.numCtx, num_predict: 700, temperature: 0.2 },
+        options: { ...(o.options ?? {}), num_ctx: o.numCtx, num_predict: 700, temperature: 0.2 },
         stream: true,
       };
       let text = '';

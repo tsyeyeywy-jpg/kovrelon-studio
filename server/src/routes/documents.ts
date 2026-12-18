@@ -23,6 +23,7 @@ export async function loadExtract(uploadsDir: string, fileName: string): Promise
 const MIME: Record<string, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
 export async function documentRoutes(app: FastifyInstance, ctx: AppContext) {

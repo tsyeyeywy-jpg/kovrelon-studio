@@ -115,7 +115,7 @@ export class ProjectIndexer {
   }
 
   /** Incremental: files whose size and mtime did not change are not re-read. */
-  index(projectId: string, root: string): Promise<IndexStats> {
+  index(projectId: string, root: Workspace | string): Promise<IndexStats> {
     const cur = this.running.get(projectId);
     if (cur) return cur;
     const p = this.run(projectId, root).finally(() => this.running.delete(projectId));
@@ -123,12 +123,19 @@ export class ProjectIndexer {
     return p;
   }
 
-  private async run(projectId: string, root: string): Promise<IndexStats> {
+  private async run(projectId: string, root: Workspace | string): Promise<IndexStats> {
     const t0 = Date.now();
-    const ws = new Workspace(root);
-    const listed = (await ws.list('.', 12, MAX_FILES + 1)).filter((e) => e.type === 'file' && !e.path.split('/').some((s) => IGNORED_DIRS.has(s)));
-    const truncated = listed.length > MAX_FILES;
-    const files = listed.slice(0, MAX_FILES);
+    const first = typeof root === 'string' ? new Workspace(root) : root;
+    let truncated = false;
+    const files = [];
+    for (const ws of first.roots) {
+      const listed = await ws.list('.', 12, MAX_FILES + 1);
+      if (listed.length > MAX_FILES) truncated = true;
+      for (const f of listed.slice(0, MAX_FILES)) {
+        if (f.type === 'file' && !f.path.split('/').some((s) => IGNORED_DIRS.has(s)))
+          files.push({ ...f, ws, ...ws.describe(f.path) });
+      }
+    }
     const known = new Map((this.db.prepare('SELECT path, size, mtime FROM index_files WHERE project_id = ?').all(projectId) as { path: string; size: number; mtime: number }[]).map((r) => [r.path, r]));
     const stats: IndexStats = { files: 0, indexed: 0, unchanged: 0, removed: 0, skipped: 0, symbols: 0, ms: 0, truncated };
     const seen = new Set<string>();
@@ -140,11 +147,14 @@ export class ProjectIndexer {
     };
     const batch: (() => void)[] = [];
     const flush = () => {
+      first.check();
       if (!batch.length) return;
       tx(this.db, () => batch.splice(0).forEach((f) => f()));
     };
     for (const f of files) {
-      const base = path.basename(f.path).toLowerCase();
+      const { ws, relativePath } = f;
+      ws.check();
+      const base = path.basename(relativePath).toLowerCase();
       const lang = SPECIAL[base] ?? LANG[path.extname(base)];
       if (!lang || (f.size ?? 0) > MAX_FILE) {
         stats.skipped++;
@@ -152,7 +162,7 @@ export class ProjectIndexer {
       }
       let abs: string;
       try {
-        abs = ws.resolve(f.path, { mustExist: true });
+        abs = ws.resolve(relativePath, { mustExist: true });
       } catch {
         stats.skipped++;
         continue;
@@ -184,7 +194,7 @@ export class ProjectIndexer {
         const iS = this.db.prepare('INSERT INTO index_symbols (project_id, path, name, kind, line, signature) VALUES (?, ?, ?, ?, ?, ?)');
         for (const s of syms) iS.run(projectId, rel, s.name, s.kind, s.line, s.signature);
         const iD = this.db.prepare('INSERT INTO index_deps (project_id, path, target, resolved) VALUES (?, ?, ?, ?)');
-        for (const d of deps) iD.run(projectId, rel, d, resolveDep(ws.root, rel, d));
+        for (const d of deps) iD.run(projectId, rel, d, resolveDep(ws, relativePath, d));
         const iC = this.db.prepare('INSERT INTO index_chunks (project_id, path, start_line, content) VALUES (?, ?, ?, ?)');
         for (let i = 0; i < lines.length; i += CHUNK_LINES) iC.run(projectId, rel, i + 1, lines.slice(i, i + CHUNK_LINES).join('\n'));
       });
@@ -245,7 +255,7 @@ export class ProjectIndexer {
 }
 
 /** Resolves a relative include/import to a project file when it exists; external ones stay null. */
-function resolveDep(root: string, from: string, target: string): string | null {
+function resolveDep(ws: Workspace, from: string, target: string): string | null {
   if (!/^[.\w]/.test(target) || target.includes('\0')) return null;
   const dir = path.posix.dirname(from);
   const base = target.startsWith('.') ? [path.posix.join(dir, target)] : [path.posix.join(dir, target), target];
@@ -255,7 +265,7 @@ function resolveDep(root: string, from: string, target: string): string | null {
       const rel = path.posix.normalize(c + ext);
       if (rel.startsWith('..')) continue;
       try {
-        if (fs.statSync(path.join(root, rel)).isFile()) return rel;
+        if (fs.statSync(ws.resolve(rel, { mustExist: true })).isFile()) return ws.describe(rel).path;
       } catch {
         /* next */
       }

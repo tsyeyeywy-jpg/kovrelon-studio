@@ -36,7 +36,7 @@ export interface ToolTestResult {
  * back and report the content. The verdict comes from the file on disk and
  * the model's answer, never from the model's own claims.
  */
-export async function runToolTest(p: { db: DB; client: OllamaClient; models: ModelService; history: FileHistory; tmpRoot: string; model: string; numCtx?: number; signal?: AbortSignal }): Promise<ToolTestResult> {
+export async function runToolTest(p: { contextEngine: import('../context/engine.js').ContextEngine; db: DB; client: OllamaClient; models: ModelService; history: FileHistory; tmpRoot: string; model: string; numCtx?: number; signal?: AbortSignal }): Promise<ToolTestResult> {
   const t0 = Date.now();
   const list = await p.models.list();
   const entry = list.find((m) => m.name === p.model);
@@ -63,7 +63,7 @@ export async function runToolTest(p: { db: DB; client: OllamaClient; models: Mod
         { role: 'system', content: 'You can call tools that work on real files in a test folder. Use them; do not just describe what you would do.' },
         { role: 'user', content: `Create a file named hello.txt whose entire content is exactly: ${token}\nThen read the file back with read_file and tell me its exact content.` },
       ],
-      options: { num_ctx: numCtx, temperature: 0 },
+      options: { ...await p.contextEngine.placementFor(p.model, numCtx), temperature: 0 },
       think: profile.thinkStyle !== 'none' && profile.thinkCanDisable !== false ? false : undefined,
     });
     const ac = new AbortController();

@@ -1,10 +1,12 @@
+import { AiProviders } from '../components/settings/AiProviders';
 import { ComputerSettings } from '../components/computer/ComputerSettings';
+import { EducationSettingsCard } from '../components/education/EducationSettings';
 import { WebSettings } from '../components/research/WebSettings';
 import { Search } from 'lucide-react';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { useApp } from '../store';
 import { useT } from '../lib/i18n';
-import { api, type BackupInfo, type ReleaseInfo, type RouteTask, type Settings, type ThemePreset, type TuningInfo } from '../lib/api';
+import { api, type BackupInfo, type EduStatus, type ReleaseInfo, type RouteTask, type Settings, type ThemePreset, type TuningInfo } from '../lib/api';
 import { desktop } from '../lib/desktop';
 import { bytes, relTime } from '../lib/format';
 import { confirmDialog } from '../components/Dialogs';
@@ -24,11 +26,26 @@ export default function SettingsPage() {
   const t = useT();
   const { settings, saveSettings, toast, models } = useApp();
   const [s, setS] = useState<Settings | null>(settings);
-  useEffect(() => setS(settings), [settings]);
+  // Appearance saves independently. Preserve unsaved fields on this page.
+  const previous = useRef(settings);
+  useEffect(() => {
+    const old = previous.current;
+    previous.current = settings;
+    setS((draft) => {
+      if (!draft || !settings || !old) return settings;
+      const changes = Object.entries(draft).filter(([k, v]) =>
+        !['theme', 'themePreset', 'accent', 'uiScale'].includes(k) && v !== old[k as keyof Settings]);
+      return { ...settings, ...Object.fromEntries(changes) };
+    });
+  }, [settings]);
+  const appearance = (patch: Partial<Settings>) => {
+    setS((draft) => draft && { ...draft, ...patch });
+    void saveSettings(patch).catch((e) => toast('error', e.message));
+  };
   if (!s) return null;
   const save = async () => {
     try {
-      await saveSettings({ ollamaUrl: s.ollamaUrl || undefined, language: s.language, theme: s.theme, accent: s.accent, keepAlive: s.keepAlive, lowResourceMode: s.lowResourceMode, statusPollSeconds: s.statusPollSeconds, defaultModel: s.defaultModel, ffmpegPath: s.ffmpegPath ?? '', ffprobePath: s.ffprobePath ?? '', whisperPath: s.whisperPath ?? '', whisperModel: s.whisperModel ?? '', tesseractPath: s.tesseractPath ?? '', nvidiaSmiPath: s.nvidiaSmiPath ?? '', pauseBackground: !!s.pauseBackground, hardwarePreset: s.hardwarePreset, customVramGb: s.customVramGb, themePreset: s.themePreset, uiScale: s.uiScale, routing: s.routing, network: s.network, verifyIncludeDirs: s.verifyIncludeDirs, backupEveryHours: s.backupEveryHours, backupKeep: s.backupKeep, voice: s.voice, updateChannel: s.updateChannel, updateRepo: s.updateRepo });
+      await saveSettings({ ollamaUrl: s.ollamaUrl || undefined, language: s.language, keepAlive: s.keepAlive, lowResourceMode: s.lowResourceMode, statusPollSeconds: s.statusPollSeconds, defaultModel: s.defaultModel, ffmpegPath: s.ffmpegPath ?? '', ffprobePath: s.ffprobePath ?? '', whisperPath: s.whisperPath ?? '', whisperModel: s.whisperModel ?? '', tesseractPath: s.tesseractPath ?? '', nvidiaSmiPath: s.nvidiaSmiPath ?? '', pauseBackground: !!s.pauseBackground, hardwarePreset: s.hardwarePreset, customVramGb: s.customVramGb, routing: s.routing, network: s.network, verifyIncludeDirs: s.verifyIncludeDirs, backupEveryHours: s.backupEveryHours, backupKeep: s.backupKeep, voice: s.voice, updateChannel: s.updateChannel, updateRepo: s.updateRepo });
       toast('ok', t('settings.saved'));
     } catch (e) {
       toast('error', (e as Error).message);
@@ -38,7 +55,7 @@ export default function SettingsPage() {
     <SettingsLayout>
         <Sec id="general">
         <div className="card space-y-4 p-5">
-          <Field label={t('settings.ollama')} hint={`Сейчас используется: ${settings?.effectiveOllamaUrl}. Nexus не меняет настройки самой Ollama.`}>
+          <Field label={t('settings.ollama')} hint={`Сейчас используется: ${settings?.effectiveOllamaUrl}. Kovrelon не меняет настройки самой Ollama.`}>
             <input className="input" value={s.ollamaUrl ?? ''} placeholder="http://127.0.0.1:11434" onChange={(e) => setS({ ...s, ollamaUrl: e.target.value })} />
           </Field>
           <Field label={t('settings.defaultModel')}>
@@ -59,13 +76,13 @@ export default function SettingsPage() {
           </Field>
           <Field label={t('settings.theme')}>
             <div className="flex gap-2">
-              {(['dark', 'light'] as const).map((th) => <button key={th} className={`btn ${s.theme === th ? 'btn-primary' : ''}`} onClick={() => setS({ ...s, theme: th })}>{t(th === 'dark' ? 'settings.dark' : 'settings.light')}</button>)}
+              {(['dark', 'light'] as const).map((th) => <button key={th} className={`btn ${s.theme === th ? 'btn-primary' : ''}`} onClick={() => appearance({ theme: th })}>{t(th === 'dark' ? 'settings.dark' : 'settings.light')}</button>)}
             </div>
           </Field>
           <Field label={t('settings.accent')}>
             <div className="flex items-center gap-2">
-              {ACCENTS.map((a) => <button key={a} aria-label={a} onClick={() => setS({ ...s, accent: a })} className={`h-7 w-7 rounded-full border-2 ${s.accent === a ? 'border-text' : 'border-transparent'}`} style={{ background: a }} />)}
-              <input type="color" value={s.accent} onChange={(e) => setS({ ...s, accent: e.target.value })} className="h-7 w-10 cursor-pointer bg-transparent" />
+              {ACCENTS.map((a) => <button key={a} aria-label={a} onClick={() => appearance({ accent: a })} className={`h-7 w-7 rounded-full border-2 ${s.accent === a ? 'border-text' : 'border-transparent'}`} style={{ background: a }} />)}
+              <input type="color" value={s.accent} onChange={(e) => appearance({ accent: e.target.value })} className="h-7 w-10 cursor-pointer bg-transparent" />
             </div>
           </Field>
         </div>
@@ -110,8 +127,8 @@ export default function SettingsPage() {
             [
               ['ffmpegPath', 'FFmpeg (ffmpeg.exe)', 'C:\\ffmpeg\\bin\\ffmpeg.exe'],
               ['ffprobePath', 'FFprobe (ffprobe.exe)', 'C:\\ffmpeg\\bin\\ffprobe.exe'],
-              ['whisperPath', 'whisper.cpp (whisper-cli.exe)', 'D:\\NexusAI\\tools\\whisper\\whisper-cli.exe'],
-              ['whisperModel', 'Модель whisper (ggml-*.bin)', 'D:\\NexusAI\\tools\\whisper\\ggml-small.bin'],
+              ['whisperPath', 'whisper.cpp (whisper-cli.exe)', 'D:\\Kovrelon\\tools\\whisper\\whisper-cli.exe'],
+              ['whisperModel', 'Модель whisper (ggml-*.bin)', 'D:\\Kovrelon\\tools\\whisper\\ggml-small.bin'],
               ['tesseractPath', 'Tesseract OCR (tesseract.exe)', 'C:\\Program Files\\Tesseract-OCR\\tesseract.exe'],
               ['nvidiaSmiPath', 'nvidia-smi (мониторинг GPU)', 'C:\\Windows\\System32\\nvidia-smi.exe'],
             ] as const
@@ -126,12 +143,14 @@ export default function SettingsPage() {
           </label>
         </div>
         </Sec>
-        <Sec id="appearance"><AppearanceCard s={s} setS={setS} /></Sec>
-        <Sec id="models"><RoutingCard s={s} setS={setS} /><LoopGuardCard /><TuningCard /></Sec>
+        <Sec id="appearance"><AppearanceCard s={s} setS={appearance} /></Sec>
+        <Sec id="models"><ContextEngineCard /><RoutingCard s={s} setS={setS} /><TuningCard /></Sec>
+        <Sec id="providers"><AiProviders /></Sec>
         <Sec id="verify"><VerifyCard s={s} setS={setS} /></Sec>
         <Sec id="computer"><ComputerUseCard s={s} setS={setS} /></Sec>
         <Sec id="web"><WebSearchCard /></Sec>
         <Sec id="voice"><VoiceCard s={s} setS={setS} /></Sec>
+        <Sec id="education"><EducationSettingsSection /></Sec>
         <Sec id="network"><NetworkCard s={s} setS={setS} /></Sec>
         <Sec id="backup"><BackupsCard s={s} setS={setS} /></Sec>
         <Sec id="updates"><UpdatesCard s={s} setS={setS} /></Sec>
@@ -180,16 +199,24 @@ export default function SettingsPage() {
 const CATS: { id: string; title: string; words: string }[] = [
   { id: 'general', title: 'Основное', words: 'ollama адрес модель по умолчанию keep alive язык тема пути ffmpeg whisper tesseract nvidia-smi производительность опрос' },
   { id: 'appearance', title: 'Внешний вид', words: 'тема цвет масштаб пресет оформление' },
-  { id: 'models', title: 'Модели и маршрутизация', words: 'маршрутизация модель задачи автонастройка vram профиль зацикливание повтор рассуждение лимит' },
+  { id: 'models', title: 'Модели и маршрутизация', words: 'маршрутизация модель задачи автонастройка vram профиль' },
+  { id: 'providers', title: 'AI провайдеры', words: 'провайдер openai anthropic gemini grok ключ ollama локальные облачные свой сервер приватность лимит' },
   { id: 'verify', title: 'Проверка кода', words: 'компилятор заголовки sdk directx msvc' },
   { id: 'computer', title: 'Computer Use', words: 'компьютер окна экран монитор приложения управление снимки esc' },
-  { id: 'web', title: 'Веб-поиск', words: 'google gemini brave serpapi searxng duckduckgo ключ исследование источники история' },
+  { id: 'web', title: 'Веб-поиск', words: 'google brave serpapi searxng duckduckgo ключ исследование источники история' },
   { id: 'voice', title: 'Голос', words: 'голос whisper озвучивание' },
+  { id: 'education', title: 'Учёба', words: 'учёба education classroom квиз google oauth' },
   { id: 'network', title: 'Сеть и приватность', words: 'сеть github загрузка моделей интернет приватность' },
   { id: 'backup', title: 'Резервные копии', words: 'резервные копии восстановление sqlite' },
   { id: 'updates', title: 'Обновления', words: 'обновления релизы установщик' },
   { id: 'data', title: 'Импорт и сброс', words: 'импорт экспорт сброс умолчания' },
 ];
+function EducationSettingsSection() {
+  const [st, setSt] = useState<EduStatus | null>(null);
+  const load = useCallback(() => { void api.educationStatus().then(setSt).catch(() => {}); }, []);
+  useEffect(() => { load(); }, [load]);
+  return <EducationSettingsCard st={st} onChange={load} />;
+}
 const SettingsCtx = createContext<{ cat: string; q: string }>({ cat: 'general', q: '' });
 function Sec({ id, children }: { id: string; children: React.ReactNode }) {
   const { cat, q } = useContext(SettingsCtx);
@@ -233,22 +260,22 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 type CardProps = { s: Settings; setS: (s: Settings) => void };
 
 const PRESETS: { id: ThemePreset; label: string; swatch: [string, string] }[] = [
-  { id: 'nexus', label: 'Nexus', swatch: ['#0a0b0e', '#8b5cf6'] },
+  { id: 'nexus', label: 'Kovrelon', swatch: ['#0a0b0e', '#8b5cf6'] },
   { id: 'graphite', label: 'Графит', swatch: ['#0e0e10', '#9aa0b2'] },
   { id: 'midnight', label: 'Полночь', swatch: ['#070b14', '#6366f1'] },
   { id: 'aurora', label: 'Аврора', swatch: ['#071012', '#2dd4bf'] },
   { id: 'paper', label: 'Бумага (светлая)', swatch: ['#f6f3ec', '#8b5cf6'] },
 ];
 
-function AppearanceCard({ s, setS }: CardProps) {
+function AppearanceCard({ s, setS }: { s: Settings; setS: (patch: Partial<Settings>) => void }) {
   const scale = s.uiScale ?? 1;
   return (
     <div className="card space-y-4 p-5">
       <div className="text-sm font-medium">Оформление</div>
-      <Field label="Набор цветов" hint="Меняет фон и панели. «Бумага» — светлый вариант; остальные — тёмные. Применяется после «Сохранить».">
+      <Field label="Набор цветов" hint="Меняет фон и панели. «Бумага» — светлый вариант; остальные — тёмные. Изменения сохраняются сразу.">
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => (
-            <button key={p.id} className={`btn ${(s.themePreset ?? 'nexus') === p.id ? 'btn-primary' : ''}`} aria-pressed={(s.themePreset ?? 'nexus') === p.id} onClick={() => setS({ ...s, themePreset: p.id })}>
+            <button key={p.id} className={`btn ${(s.themePreset ?? 'nexus') === p.id ? 'btn-primary' : ''}`} aria-pressed={(s.themePreset ?? 'nexus') === p.id} onClick={() => setS({ themePreset: p.id })}>
               <span className="inline-block h-3 w-3 rounded-full border border-line" style={{ background: `linear-gradient(135deg, ${p.swatch[0]} 50%, ${p.swatch[1]} 50%)` }} />
               {p.label}
             </button>
@@ -257,8 +284,8 @@ function AppearanceCard({ s, setS }: CardProps) {
       </Field>
       <Field label={`Масштаб интерфейса: ${Math.round(scale * 100)}%`} hint="Для 2K и 4K мониторов с масштабом Windows 100% удобно 125–150%.">
         <div className="flex items-center gap-2">
-          <input type="range" className="slider flex-1" min={0.75} max={2} step={0.05} value={scale} onChange={(e) => setS({ ...s, uiScale: Number(e.target.value) })} aria-label="Масштаб интерфейса" />
-          {[1, 1.25, 1.5].map((v) => <button key={v} className={`btn text-xs ${scale === v ? 'btn-primary' : ''}`} onClick={() => setS({ ...s, uiScale: v })}>{v * 100}%</button>)}
+          <input type="range" className="slider flex-1" min={0.75} max={2} step={0.05} value={scale} onChange={(e) => setS({ uiScale: Number(e.target.value) })} aria-label="Масштаб интерфейса" />
+          {[1, 1.25, 1.5].map((v) => <button key={v} className={`btn text-xs ${scale === v ? 'btn-primary' : ''}`} onClick={() => setS({ uiScale: v })}>{v * 100}%</button>)}
         </div>
       </Field>
     </div>
@@ -342,30 +369,56 @@ function ComputerUseCard(_: CardProps) {
   );
 }
 
-/** 0.9.1: repetition guard for every generation. Applied at once. */
-function LoopGuardCard() {
-  const { settings, saveSettings, toast } = useApp();
-  const g = { enabled: true, maxLineRepeats: 6, maxBlockRepeats: 3, maxThinkingChars: 60000, ...(settings?.loopGuard ?? {}) };
-  const save = (p: Partial<typeof g>) => saveSettings({ loopGuard: { ...g, ...p } }).catch((e) => toast('error', (e as Error).message));
-  return (
-    <div className="card space-y-3 p-5">
-      <div className="text-sm font-medium">Защита от зацикливания</div>
-      <p className="text-xs text-faint">Если модель повторяет одно и то же или рассуждает без конца, Nexus останавливает генерацию и честно пишет об этом под ответом.</p>
-      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={g.enabled} onChange={(e) => void save({ enabled: e.target.checked })} /> Включено</label>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Повторов одной строки"><input className="input" type="number" min={3} max={50} value={g.maxLineRepeats} onChange={(e) => void save({ maxLineRepeats: Math.max(3, Math.min(50, Number(e.target.value) || 6)) })} /></Field>
-        <Field label="Повторов фрагмента"><input className="input" type="number" min={2} max={20} value={g.maxBlockRepeats} onChange={(e) => void save({ maxBlockRepeats: Math.max(2, Math.min(20, Number(e.target.value) || 3)) })} /></Field>
-        <Field label="Рассуждение, символов" hint="0 — без ограничения"><input className="input" type="number" min={0} step={10000} value={g.maxThinkingChars} onChange={(e) => void save({ maxThinkingChars: Math.max(0, Number(e.target.value) || 0) })} /></Field>
-      </div>
-    </div>
-  );
-}
-
 function WebSearchCard() {
   return (
     <div className="card space-y-3 p-5" id="settings-web">
       <div className="text-sm font-medium">Веб-поиск и исследования</div>
       <WebSettings />
+    </div>
+  );
+}
+
+/** Context Engine (1.0): adaptive context, VRAM/RAM placement, smart tools, recovery. Saves immediately. */
+function ContextEngineCard() {
+  const { settings, saveSettings, toast } = useApp();
+  const ce = settings?.contextEngine;
+  if (!ce) return null;
+  const set = (patch: Partial<NonNullable<Settings['contextEngine']>>) => void saveSettings({ contextEngine: { ...ce, ...patch } }).catch((e) => toast('error', (e as Error).message));
+  const num = (v: string, lo: number, hi: number, d: number) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) ? Math.round(Number(v)) : d));
+  return (
+    <div className="card space-y-3 p-5" id="settings-context">
+      <div className="text-sm font-medium">Движок контекста</div>
+      <p className="text-xs text-faint">Kovrelon сам подбирает размер контекста и размещение модели между GPU и RAM по измеренной памяти, сжимает старую историю, продолжает оборванные ответы и восстанавливается после сбоя раннера. Подробности по каждому ответу — в кольце контекста рядом с кнопкой отправки.</p>
+      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={ce.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Включён (выключение возвращает прежнюю схему с потолком контекста)</label>
+      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={ce.smartTools} onChange={(e) => set({ smartTools: e.target.checked })} /> Умный выбор инструментов: в обычном чате передавать только нужные группы</label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Профиль по умолчанию" hint="Для модели без своего профиля (свой профиль задаётся в кольце контекста).">
+          <select className="input" value={ce.defaultProfile} onChange={(e) => set({ defaultProfile: e.target.value as typeof ce.defaultProfile })}>
+            <option value="auto">Auto</option><option value="eco">Eco</option><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="deep">Deep Reasoning</option><option value="long">Long Context</option>
+          </select>
+        </Field>
+        <Field label="Автосжатие при заполнении, %" hint="Когда история занимает эту долю контекста, старая часть сжимается в краткое содержание.">
+          <input className="input" type="number" min={50} max={95} value={ce.autoCompactPercent} onChange={(e) => set({ autoCompactPercent: num(e.target.value, 50, 95, 80) })} />
+        </Field>
+        <Field label="Автопродолжение оборванного ответа, раз" hint="0 — выключено.">
+          <input className="input" type="number" min={0} max={5} value={ce.autoContinue} onChange={(e) => set({ autoContinue: num(e.target.value, 0, 5, 3) })} />
+        </Field>
+        <Field label="Повторов после сбоя раннера" hint="Каждый повтор — с более безопасной конфигурацией; уже выполненные действия инструментов не повторяются.">
+          <input className="input" type="number" min={0} max={3} value={ce.maxRecoveries} onChange={(e) => set({ maxRecoveries: num(e.target.value, 0, 3, 2) })} />
+        </Field>
+        <Field label="Запас свободной VRAM, МиБ" hint="Оставляется свободным для драйвера, рабочего стола и ядер CUDA.">
+          <input className="input" type="number" min={256} max={8192} step={128} value={ce.vramReserveMb} onChange={(e) => set({ vramReserveMb: num(e.target.value, 256, 8192, 1024) })} />
+        </Field>
+        <Field label="Запас свободной RAM, МиБ">
+          <input className="input" type="number" min={512} max={32768} step={256} value={ce.ramReserveMb} onChange={(e) => set({ ramReserveMb: num(e.target.value, 512, 32768, 3072) })} />
+        </Field>
+        <Field label="KV-кэш на сервере Ollama" hint="Что задано в OLLAMA_KV_CACHE_TYPE. Kovrelon не меняет переменные Ollama — только учитывает их в оценке.">
+          <select className="input" value={ce.kvCacheType} onChange={(e) => set({ kvCacheType: e.target.value as typeof ce.kvCacheType })}><option value="f16">f16 (по умолчанию)</option><option value="q8_0">q8_0</option><option value="q4_0">q4_0</option></select>
+        </Field>
+        <Field label="Flash Attention на сервере Ollama" hint="Что задано в OLLAMA_FLASH_ATTENTION. «Неизвестно» — оценка с запасом. Kovrelon его не включает.">
+          <select className="input" value={ce.flashAttention} onChange={(e) => set({ flashAttention: e.target.value as typeof ce.flashAttention })}><option value="unknown">Неизвестно</option><option value="on">Включён</option><option value="off">Выключен</option></select>
+        </Field>
+      </div>
     </div>
   );
 }
@@ -465,9 +518,20 @@ function VoiceCard({ s, setS }: CardProps) {
           <input type="range" min={0.5} max={2} step={0.1} value={v.rate} onChange={(e) => setS({ ...s, voice: { ...v, rate: Number(e.target.value) } })} />
         </Field>
         <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={v.autoSpeak} onChange={(e) => setS({ ...s, voice: { ...v, autoSpeak: e.target.checked } })} /> Озвучивать ответы автоматически</label>
+        <Field label="Режим панели">
+          <select className="input" value={v.mode ?? 'dictate'} onChange={(e) => setS({ ...s, voice: { ...v, mode: e.target.value as 'dictate' | 'talk' | 'command' } })}>
+            <option value="dictate">Диктовка в поле</option>
+            <option value="talk">Разговор: ответ вслух</option>
+            <option value="command">Команда в чат</option>
+          </select>
+        </Field>
+        <Field label={`Тишина до конца фразы: ${v.silenceMs ?? 1400} мс`}>
+          <input type="range" min={400} max={4000} step={100} value={v.silenceMs ?? 1400} onChange={(e) => setS({ ...s, voice: { ...v, silenceMs: Number(e.target.value) } })} />
+        </Field>
+        <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={!!v.wake} onChange={(e) => setS({ ...s, voice: { ...v, wake: e.target.checked } })} /> Ждать слово «Коврелон» (только пока открыта панель)</label>
       </div>
       <div className="flex gap-2">
-        <button className="btn" onClick={() => void import('../components/composer/BoostMenu').then((m) => m.speak('Проверка голоса Nexus AI Studio.', v))}>Проверить голос</button>
+        <button className="btn" onClick={() => void import('../components/composer/BoostMenu').then((m) => m.speak('Проверка голоса Kovrelon Studio.', v))}>Проверить голос</button>
         <button className="btn btn-ghost" onClick={() => window.speechSynthesis?.cancel()}>Остановить</button>
       </div>
     </div>
@@ -539,7 +603,7 @@ function UpdatesCard({ s, setS }: CardProps) {
       {got && (
         <div className="rounded-md border border-ok/40 bg-ok/10 p-2 text-xs">
           Скачано и проверено (SHA-256 {got.sha256.slice(0, 16)}…): <span className="font-mono">{got.path}</span>. Резервная копия базы: {got.backup}.
-          {d?.runInstaller ? <button className="btn btn-primary ml-2 h-6 px-2 text-xs" onClick={() => void d.runInstaller!(got.path)}>Запустить установщик</button> : <span> Закройте Nexus и запустите файл вручную.</span>}
+          {d?.runInstaller ? <button className="btn btn-primary ml-2 h-6 px-2 text-xs" onClick={() => void d.runInstaller!(got.path)}>Запустить установщик</button> : <span> Закройте Kovrelon и запустите файл вручную.</span>}
           <div className="mt-1 text-faint">Если установка не удалась: запустите установщик прошлой версии и восстановите базу из резервной копии (раздел выше).</div>
         </div>
       )}
@@ -567,7 +631,7 @@ function NetworkCard({ s, setS }: CardProps) {
       </label>
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={!!n.updates} onChange={(e) => setS({ ...s, network: { ...n, updates: e.target.checked } })} />
-        <span><span className="text-sm">Проверка обновлений</span><br /><span className="text-xs text-faint">Запрос списка релизов на GitHub (раздел «Обновления» ниже). Для приватного репозитория используется ваш вход в GitHub — токен не покидает сервер Nexus.</span></span>
+        <span><span className="text-sm">Проверка обновлений</span><br /><span className="text-xs text-faint">Запрос списка релизов на GitHub (раздел «Обновления» ниже). Для приватного репозитория используется ваш вход в GitHub — токен не покидает сервер Kovrelon.</span></span>
       </label>
     </div>
   );
@@ -593,7 +657,7 @@ function BackupsCard({ s, setS }: CardProps) {
   };
   const restore = async (b: BackupInfo) => {
     if (!(await confirmDialog({ title: 'Восстановить из копии?', body: `При следующем запуске все чаты, память и настройки будут заменены содержимым ${b.name}. Текущая база сохранится в папке копий как «pre-restore».`, danger: true, okLabel: 'Восстановить при перезапуске' }))) return;
-    await api.restoreBackup(b.name).then(() => toast('ok', 'Восстановление выполнится при следующем запуске Nexus')).catch((e) => toast('error', (e as Error).message));
+    await api.restoreBackup(b.name).then(() => toast('ok', 'Восстановление выполнится при следующем запуске Kovrelon')).catch((e) => toast('error', (e as Error).message));
     void load();
   };
   const remove = async (b: BackupInfo) => {
@@ -615,7 +679,7 @@ function BackupsCard({ s, setS }: CardProps) {
       </div>
       {st?.restorePending && (
         <div className="flex items-center gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs">
-          <span className="flex-1">Восстановление ждёт перезапуска Nexus.</span>
+          <span className="flex-1">Восстановление ждёт перезапуска Kovrelon.</span>
           <button className="btn text-xs" onClick={() => api.cancelRestore().then(load)}>Отменить</button>
         </div>
       )}

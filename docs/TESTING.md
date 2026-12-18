@@ -28,15 +28,15 @@
 ## Реальные интеграционные тесты (`npm run test:integration`) [win]
 `server/test/integration/ollama.real.test.ts`, запускать на ПК с Ollama:
 ```bat
-cd D:\NexusAI
+cd D:\Kovrelon
 npm install
 set NEXUS_TEST_MODEL=qwen3:8b
 set NEXUS_TEST_VISION_MODEL=gemma3:12b
 npm run test:integration
 ```
-Проверяются версия, модели и их возможности, стриминг, остановка, `/api/ps`, vision. Если Ollama недоступна **или на адресе отвечает mock Nexus**, тесты получают статус **skipped**, а не passed. В среде разработки они не выполнялись (6 skipped).
+Проверяются версия, модели и их возможности, стриминг, остановка, `/api/ps`, vision. Если Ollama недоступна **или на адресе отвечает mock Kovrelon**, тесты получают статус **skipped**, а не passed. В среде разработки они не выполнялись (6 skipped).
 
-Быстрее: `SMOKE_TEST_NEXUS_AI.cmd` — реальные проверки через запущенный Nexus, отчёт в `data\smoke-report.md`.
+Быстрее: `SMOKE_TEST_KOVRELON.cmd` — реальные проверки через запущенный Kovrelon, отчёт в `data\smoke-report.md`.
 
 ## Ручная проверка интерфейса
 Headless Chrome против mock-Ollama, ошибок в консоли не было: чат и стриминг, изображения, документы в чате, медиа (загрузка, кадры, анализ, сравнение), уровень «Сверхвысокий», проекты (Monaco, агент CODE, подтверждение с диффом, ревью), Git (дифф, stage, коммит), Performance Lab (загрузка двух логов, сравнение, мониторинг с поддельным nvidia-smi, бенчмарк). Цифры моделей и GPU на этих проверках **не настоящие**.

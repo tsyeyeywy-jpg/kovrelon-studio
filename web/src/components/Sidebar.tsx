@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Puzzle, MessageSquare, FolderGit2, Boxes, Image, Gauge, Settings, Stethoscope, Plus, Search, Archive, MoreHorizontal, Pin, Folder, Trash2, Pencil, Download, ArchiveRestore, Brain, BookOpen, Swords, Library, MousePointerClick, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, GitBranch, CheckCircle2, RefreshCw, ExternalLink, FileCode2, FolderOpen, FileText, Clapperboard, MoreVertical } from 'lucide-react';
+import { Puzzle, MessageSquare, FolderGit2, Boxes, Image, Gauge, Settings, Stethoscope, Plus, Search, Archive, MoreHorizontal, Pin, Folder, Trash2, Pencil, Download, ArchiveRestore, Brain, BookOpen, Swords, Library, MousePointerClick, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, GitBranch, CheckCircle2, RefreshCw, ExternalLink, FileCode2, FolderOpen, FileText, Clapperboard, MoreVertical, GraduationCap } from 'lucide-react';
 import { useApp, type View } from '../store';
 import { useT, type TKey } from '../lib/i18n';
 import { relTime } from '../lib/format';
@@ -24,6 +24,7 @@ const MORE: { view: View; icon: Icon; key?: TKey; label?: string }[] = [
   { view: 'computer', icon: MousePointerClick, label: 'Computer Use' },
   { view: 'media', icon: Clapperboard, key: 'nav.media' },
   { view: 'knowledge', icon: BookOpen, key: 'nav.knowledge' },
+  { view: 'education', icon: GraduationCap, label: 'Учёба' },
   { view: 'arena', icon: Swords, key: 'nav.arena' },
   { view: 'prompts', icon: Library, key: 'nav.prompts' },
   { view: 'diagnostics', icon: Stethoscope, key: 'nav.diagnostics' },
@@ -63,7 +64,7 @@ export function Sidebar() {
     <aside className="flex w-[264px] shrink-0 flex-col border-r border-line-soft bg-panel/55 backdrop-blur-sm" aria-label="Main">
       <div className="flex h-[60px] shrink-0 items-center gap-2.5 px-4">
         <Logo size={30} />
-        <div className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight">Nexus AI Studio</div>
+        <div className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight">Kovrelon Studio</div>
         <button className="icon-btn" title="Свернуть в иконки (Ctrl+[)" onClick={() => togglePanel('left')}><PanelLeftClose size={16} /></button>
       </div>
       <div className="side-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2">
@@ -180,7 +181,7 @@ function WorkspaceCard() {
         <div className="pb-2">
           {rows.slice(0, 120).map((e) => {
             const depth = e.path.split('/').length - 1;
-            const base = e.path.split('/').pop()!;
+            const base = (e.relativePath ?? e.path).split('/').pop()!;
             const isOpen = open.has(e.path);
             const I = e.type === 'dir' ? (isOpen ? ChevronDown : ChevronRight) : FILE_ICON(e.path);
             return (
@@ -188,12 +189,12 @@ function WorkspaceCard() {
                 key={e.path}
                 className="flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-left text-[12.5px] text-muted hover:bg-hover hover:text-text"
                 style={{ paddingLeft: 10 + depth * 14 }}
-                title={e.path}
+                title={e.rootName ? `[${e.rootName}] ${e.relativePath}` : e.path}
                 onClick={() => (e.type === 'dir' ? setOpen((o) => (o.has(e.path) ? (o.delete(e.path), new Set(o)) : new Set(o.add(e.path)))) : openPreview({ ws, path: e.path }))}
               >
                 <I size={13} className="shrink-0 opacity-80" />
                 {e.type === 'dir' && <Folder size={13} className="shrink-0 opacity-70" />}
-                <span className="truncate">{base}</span>
+                <span className="truncate">{!depth && e.rootName && `[${e.rootName}] `}{base}</span>
               </button>
             );
           })}

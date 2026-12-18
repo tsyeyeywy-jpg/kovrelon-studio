@@ -27,12 +27,23 @@ import 'monaco-editor/languages/definitions/sql/register';
 
 (self as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
-monaco.editor.defineTheme('nexus-dark', {
-  base: 'vs-dark',
-  inherit: true,
-  rules: [],
-  colors: { 'editor.background': '#0d0f14', 'editor.lineHighlightBackground': '#161a22', 'editorGutter.background': '#0d0f14' },
-});
+function syncTheme() {
+  const root = document.documentElement;
+  const style = getComputedStyle(root);
+  const token = (name: string) => style.getPropertyValue('--' + name).trim();
+  monaco.editor.defineTheme('nexus', {
+    base: root.dataset.theme === 'light' ? 'vs' : 'vs-dark', inherit: true, rules: [],
+    colors: {
+      'editor.background': token('code-bg'), 'editorGutter.background': token('code-bg'),
+      'editor.foreground': token('text'), 'editor.lineHighlightBackground': token('hover'),
+      'editorCursor.foreground': token('accent'), 'editorLineNumber.foreground': token('muted'),
+      'editor.selectionBackground': token('accent') + '44', 'editorWidget.border': token('line'),
+    },
+  });
+  monaco.editor.setTheme('nexus');
+}
+syncTheme();
+window.addEventListener('nexus-theme', syncTheme);
 
 const EXT: Record<string, string> = {
   c: 'cpp', h: 'cpp', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', hh: 'cpp', inl: 'cpp', ixx: 'cpp',

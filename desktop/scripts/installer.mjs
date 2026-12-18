@@ -1,4 +1,4 @@
-// Builds release/NexusAIStudio-Setup.exe from release/win-unpacked with NSIS
+// Builds release/KovrelonStudio-Setup.exe from release/win-unpacked with NSIS
 // (installer/nexus.nsi). Works on Windows and on Linux/macOS (no Wine needed:
 // the uninstaller is written at install time). NSIS comes from the same pinned,
 // checksum-verified download electron-builder uses; MAKENSIS overrides it.
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const desk = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(desk, 'release', 'win-unpacked');
-if (!fs.existsSync(path.join(src, 'Nexus AI Studio.exe'))) {
+if (!fs.existsSync(path.join(src, 'Kovrelon Studio.exe'))) {
   console.error('[installer] нет release/win-unpacked — сначала: electron-builder --win --x64 --dir');
   process.exit(1);
 }
@@ -27,12 +27,22 @@ async function makensis() {
 }
 
 const { exe, dir } = await makensis();
-const out = path.join(desk, 'release', 'NexusAIStudio-Setup.exe');
+const out = path.join(desk, 'release', 'KovrelonStudio-Setup.exe');
 const def = (k, v) => `-D${k}=${v}`;
+// Remove only files shipped by this build. Leave unrelated files in the selected folder.
+const uninstallList = path.join(desk, 'release', 'uninstall-files.nsh');
+const entries = fs.readdirSync(src, { recursive: true }).sort().reverse();
+const commands = entries.map(relative => {
+  const command = fs.statSync(path.join(src, relative)).isDirectory() ? 'RMDir' : 'Delete';
+  const name = relative.replaceAll('/', '\\').replaceAll('$', () => '$$');
+  return command + ' "$INSTDIR\\' + name + '"';
+});
+fs.writeFileSync(uninstallList, '\uFEFF' + commands.join('\r\n') + '\r\n');
 const args = [
   '-V2',
   '-INPUTCHARSET', 'UTF8',
   def('VERSION', version), def('VERNUM', vernum),
+  def('UNINSTALL_LIST', uninstallList),
   def('SRCDIR', src), def('OUTFILE', out),
   def('ICON', path.join(desk, 'build', 'icon.ico')),
   def('LICENSEFILE', path.join(desk, '..', 'LICENSE')),

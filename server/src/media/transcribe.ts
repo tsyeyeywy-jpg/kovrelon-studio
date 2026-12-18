@@ -10,7 +10,7 @@ export interface Segment {
 
 /**
  * Optional local speech-to-text via whisper.cpp (https://github.com/ggml-org/whisper.cpp).
- * Nexus never claims a transcript exists unless this binary actually produced it.
+ * Kovrelon never claims a transcript exists unless this binary actually produced it.
  */
 export async function findWhisper(configured?: string): Promise<string | null> {
   if (configured && fs.existsSync(configured)) return configured;

@@ -112,7 +112,7 @@ export class BenchRepo {
 
 export async function runBenchmark(
   input: BenchInput,
-  deps: { client: OllamaClient; models: ModelService; monitor: HardwareMonitor; keepAlive: string | number; activeStreams: number },
+  deps: { contextEngine: import('../context/engine.js').ContextEngine; client: OllamaClient; models: ModelService; monitor: HardwareMonitor; keepAlive: string | number; activeStreams: number },
   ctx: { signal: AbortSignal; progress(p: number, m?: string): void },
 ): Promise<BenchRecord> {
   const { client, models, monitor } = deps;
@@ -134,6 +134,7 @@ export async function runBenchmark(
   }
   const prompt = input.prompt === 'long' ? longPrompt() : BENCH_PROMPTS[input.prompt].prompt;
 
+  const placement = await deps.contextEngine.placementFor(input.model, input.numCtx);
   const psBefore = await client.ps().catch(() => []);
   const wasLoaded = psBefore.some((m) => m.name === input.model || m.model === input.model);
   const gpuBefore = await monitor.queryGpus();
@@ -160,7 +161,7 @@ export async function runBenchmark(
       ctx.progress(0, wasLoaded ? 'Прогрев (модель уже в памяти)' : 'Загрузка модели в память');
       const t0 = performance.now();
       // Same num_ctx as the timed runs, otherwise Ollama reloads the model.
-      for await (const c of client.generate({ model: input.model, prompt: 'Hi', options: { num_ctx: input.numCtx, num_predict: 1, temperature: 0, seed: 42 }, ...(think !== null ? { think } : {}), keep_alive: deps.keepAlive }, ctx.signal)) {
+      for await (const c of client.generate({ model: input.model, prompt: 'Hi', options: { ...placement, num_predict: 1, temperature: 0, seed: 42 }, ...(think !== null ? { think } : {}), keep_alive: deps.keepAlive }, ctx.signal)) {
         if (c.done && !wasLoaded) coldLoadMs = Math.round(ns(c.load_duration)) || Math.round(performance.now() - t0);
       }
     }
@@ -169,7 +170,7 @@ export async function runBenchmark(
       const t0 = performance.now();
       let first: number | null = null;
       let fin: ChatChunk | null = null;
-      for await (const c of client.generate({ model: input.model, prompt, options: { num_ctx: input.numCtx, num_predict: input.numPredict, temperature: 0, seed: 42 }, ...(think !== null ? { think } : {}), keep_alive: deps.keepAlive }, ctx.signal)) {
+      for await (const c of client.generate({ model: input.model, prompt, options: { ...placement, num_predict: input.numPredict, temperature: 0, seed: 42 }, ...(think !== null ? { think } : {}), keep_alive: deps.keepAlive }, ctx.signal)) {
         if (first === null && (c.response || c.thinking)) first = performance.now();
         if (c.done) fin = c;
       }

@@ -9,6 +9,10 @@ import { useT, type TKey } from '../lib/i18n';
 const DiffView = lazy(() => import('./editor/CodeEditor').then((m) => ({ default: m.DiffView })));
 
 export const MODES: { id: AgentMode; label: string; desc: string }[] = [
+  { id: 'code_analysis', label: 'CODE ANALYSIS', desc: 'Проверка кода и ошибок со ссылками на строки. Только чтение.' },
+  { id: 'perf_analysis', label: 'PERF ANALYSIS', desc: 'Откройте или отметьте лог FPS, VRAM или CSV с временем кадра игры.' },
+  { id: 'patch_review', label: 'PATCH REVIEW', desc: 'Проверка diff из Git или выбранного патча на регрессии.' },
+  { id: 'log_analysis', label: 'LOG ANALYSIS', desc: 'Поиск аномалий по отметкам времени в логах и CSV.' },
   { id: 'ask', label: 'ASK', desc: 'Вопросы о проекте. Только чтение файлов.' },
   { id: 'plan', label: 'PLAN', desc: 'Изучить проект и составить план. Ничего не меняет.' },
   { id: 'code', label: 'CODE', desc: 'Правки файлов. Каждая правка — с подтверждением и диффом.' },
@@ -24,7 +28,7 @@ const DEFAULTS: Omit<AgentSettings, 'model' | 'mode'> = { maxSteps: 20, maxMinut
 const STATUS: Record<RunStatus, string> = { running: 'работает', paused: 'на паузе', awaiting_approval: 'ждёт подтверждения', done: 'готово', stopped: 'остановлен', error: 'ошибка', limit: 'достигнут лимит' };
 const RISK: Record<string, string> = { safe: 'чтение', routine: 'рутинное', elevated: 'повышенный риск', destructive: 'разрушительное', external: 'внешнее/сеть' };
 
-export default function AgentPanel({ project, onUpdate, onChanged, onOpenFile }: { project: Project; onUpdate: (p: Project) => void; onChanged: (paths: string[]) => void; onOpenFile: (p: string) => void }) {
+export default function AgentPanel({ project, onUpdate, onChanged, onOpenFile, selected, openFiles }: { project: Project; selected: string[]; openFiles: string[]; onUpdate: (p: Project) => void; onChanged: (paths: string[]) => void; onOpenFile: (p: string) => void }) {
   const t = useT();
   const toast = useApp((s) => s.toast);
   const models = useApp((s) => s.models);
@@ -79,9 +83,9 @@ export default function AgentPanel({ project, onUpdate, onChanged, onOpenFile }:
     const close = subscribe(`/api/agent/runs/${runId}/events`, (e: AgentEvent) => {
       setEvents((x) => (x.some((y) => y.seq === e.seq) ? x : [...x, e]));
       if (e.type === 'status') setStatus(e.status);
-      if (e.type === 'tool_result' && e.ok && ['write_file', 'edit_file', 'delete_file'].includes(e.name)) {
-        const p = /^(?:Создан|Перезаписан|Изменён|Удалён) ([^\s:]+)/.exec(e.output)?.[1];
-        if (p) changed.add(p), onChanged([...changed]);
+      if (e.type === 'tool_result' && e.ok && e.artifacts?.length) {
+        for (const a of e.artifacts) changed.add(a.rootId ? `${a.rootId}:${a.relativePath}` : a.path);
+        onChanged([...changed]);
       }
     });
     return close;
@@ -93,7 +97,7 @@ export default function AgentPanel({ project, onUpdate, onChanged, onOpenFile }:
   const start = async () => {
     if (!task.trim() || !cfg.model) return;
     try {
-      const r = await api.startAgent(project.id, task, { ...cfg, mode, confirmBypass: mode === 'bypass' ? true : undefined });
+      const r = await api.startAgent(project.id, task, { ...cfg, mode, selected, openFiles, confirmBypass: mode === 'bypass' ? true : undefined });
       setRunId(r.id);
       setStatus(r.status);
       setReview(null);
@@ -120,7 +124,7 @@ export default function AgentPanel({ project, onUpdate, onChanged, onOpenFile }:
   return (
     <div className="flex h-full min-h-0 flex-col text-[12.5px]">
       <div className="border-b border-line p-2">
-        <div className="mb-1.5 grid grid-cols-6 gap-0.5 rounded-lg bg-raised p-0.5" role="radiogroup" aria-label="Режим агента">
+        <div className="mb-1.5 grid grid-cols-2 gap-0.5 rounded-lg bg-raised p-0.5" role="radiogroup" aria-label="Режим агента">
           {MODES.map((m) => (
             <button key={m.id} role="radio" aria-checked={mode === m.id} disabled={live} onClick={() => setMode(m.id)} title={m.desc}
               className={`rounded-md py-1 text-[10.5px] font-semibold tracking-wide ${mode === m.id ? (m.id === 'bypass' ? 'bg-warn/80 text-black' : 'bg-accent text-white') : 'text-muted hover:text-text'}`}>
@@ -131,7 +135,8 @@ export default function AgentPanel({ project, onUpdate, onChanged, onOpenFile }:
         <div className={`flex items-start gap-1 text-[11px] ${mode === 'bypass' ? 'text-warn' : 'text-faint'}`}>{mode === 'bypass' && <ShieldAlert size={12} className="mt-0.5 shrink-0" />}{curMode.desc}</div>
       </div>
 
-      <div className="border-b border-line p-2">
+      <div className="max-h-[45%] overflow-y-auto border-b border-line p-2">
+        <div className="mb-1 text-[11px] text-muted">Контекст с диска · открыто {openFiles.length} · выбрано {selected.length}</div>
         <textarea className="input w-full" rows={3} placeholder="Задача для агента, например: «Найди, где задаётся bias теней, и уменьши его вдвое»" value={task} onChange={(e) => setTask(e.target.value)} disabled={live}
           onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && start()} />
         <div className="mt-1.5 flex items-center gap-1.5">
@@ -153,6 +158,12 @@ export default function AgentPanel({ project, onUpdate, onChanged, onOpenFile }:
         {showCfg && <ControlPanel cfg={cfg} upd={upd} mode={mode} />}
       </div>
 
+      {events.filter((e) => e.context).slice(-1).map((e) => (
+        <details key={e.seq} className="max-h-28 overflow-auto border-b border-line px-2 py-1 text-[11px] text-muted">
+          <summary className="cursor-pointer">{e.text.split('\n')[0]}</summary>
+          {e.context.map((line: string, i: number) => <div key={i} className="break-all">{line}</div>)}
+        </details>
+      ))}
       {status && (
         <div className="flex items-center gap-2 border-b border-line px-2 py-1.5 text-[11px]">
           <span className={`h-2 w-2 rounded-full ${status === 'running' ? 'animate-pulse bg-accent' : status === 'awaiting_approval' ? 'bg-warn' : status === 'done' ? 'bg-ok' : status === 'error' ? 'bg-danger' : 'bg-line'}`} />
@@ -192,6 +203,9 @@ function ControlPanel({ cfg, upd, mode }: { cfg: AgentSettings; upd: (p: Partial
   );
   return (
     <div className="mt-2 space-y-1.5 rounded-lg border border-line-soft bg-raised p-2 text-[11.5px]">
+      <label className="flex items-center justify-between gap-2 text-muted">Лимит контекста, символов
+        <input className="input w-24" type="number" min={512} max={64000} defaultValue={cfg.contextLimit ?? 8000} key={mode} onBlur={(e) => upd({ contextLimit: Math.max(512, Math.min(64000, Math.floor(Number(e.target.value) || 8000))) })} />
+      </label>
       <Num k="maxSteps" label="Макс. шагов" min={1} max={200} />
       <Num k="maxMinutes" label="Макс. время, мин" min={1} max={480} />
       <Num k="maxTokens" label="Макс. токенов (всего)" min={500} max={2000000} step={1000} />
@@ -207,7 +221,7 @@ function ControlPanel({ cfg, upd, mode }: { cfg: AgentSettings; upd: (p: Partial
       </label>
       <label className="flex items-center gap-2 text-muted"><input type="checkbox" checked={cfg.memory} onChange={(e) => upd({ memory: e.target.checked })} /> Память проекта в контексте</label>
       <label className="flex items-center gap-2 text-muted"><input type="checkbox" checked={cfg.autoCheckpoints} onChange={(e) => upd({ autoCheckpoints: e.target.checked })} /> Автоматические чекпоинты (для отката)</label>
-      {mode !== 'bypass' && (
+      {!['bypass', 'build', 'plan', 'ask', 'code_analysis', 'perf_analysis', 'patch_review', 'log_analysis'].includes(mode) && (
         <label className="flex items-start gap-2 text-muted"><input type="checkbox" className="mt-0.5" checked={cfg.routineApprovals} onChange={(e) => upd({ routineApprovals: e.target.checked })} />
           <span>Применять рутинные правки без подтверждения <span className="block text-faint">Удаление, команды, сеть — всегда с подтверждением.</span></span></label>
       )}
@@ -218,7 +232,7 @@ function ControlPanel({ cfg, upd, mode }: { cfg: AgentSettings; upd: (p: Partial
           return <button key={x.id} onClick={() => upd({ tools: on ? (cfg.tools ?? ALL_TOOLS.map((a) => a.id)).filter((y) => y !== x.id) : [...(cfg.tools ?? []), x.id] })} className={`rounded border px-1.5 py-0.5 ${on ? 'border-accent/60 text-text' : 'border-line text-faint line-through'}`}>{x.label}</button>;
         })}
       </div>
-      <div className="text-muted">Команды сборки/тестов (без подтверждения, точное совпадение)</div>
+      <div className="text-muted">Команды сборки/тестов {mode === 'build' ? '(подтверждаются по отдельности)' : '(точное совпадение)'}</div>
       {cfg.buildCommands.map((c, i) => (
         <div key={i} className="flex items-center gap-1 font-mono"><span className="flex-1 truncate">{c}</span><button className="icon-btn h-5 w-5" onClick={() => upd({ buildCommands: cfg.buildCommands.filter((_, j) => j !== i) })}><X size={11} /></button></div>
       ))}
@@ -239,7 +253,7 @@ function EventRow({ e, onOpenFile }: { e: AgentEvent; onOpenFile: (p: string) =>
     return null;
   }
   if (e.type === 'step') return <div className="pt-1 text-[10.5px] font-semibold uppercase tracking-wide text-faint">Шаг {e.step}</div>;
-  if (e.type === 'note') return <div className="text-[11px] text-faint">{e.text}</div>;
+  if (e.type === 'note') return e.context ? null : <div className="text-[11px] text-muted">{e.text}</div>;
   if (e.type === 'error') return <div className="rounded border border-danger/40 bg-danger/10 p-2 text-[11.5px] text-danger">{e.message}{e.hint ? <div className="text-faint">{e.hint}</div> : null}</div>;
   if (e.type === 'assistant')
     return e.content?.trim() ? (
@@ -250,17 +264,18 @@ function EventRow({ e, onOpenFile }: { e: AgentEvent; onOpenFile: (p: string) =>
       <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted">
         <Wrench size={11} className="shrink-0 text-amber-400" />
         <span className="font-semibold text-text">{e.name}</span>
-        <button className="min-w-0 truncate text-left hover:underline" onClick={() => typeof e.args?.path === 'string' && onOpenFile(e.args.path)}>{e.args?.path ?? e.args?.command ?? e.args?.query ?? ''}</button>
+        <button className="min-w-0 truncate text-left hover:underline" onClick={() => typeof e.args?.path === 'string' && onOpenFile(e.args.rootId ? `${e.args.rootId}:${e.args.path}` : e.args.path)}>{e.args?.rootName && `[${e.args.rootName}] `}{e.args?.path ?? e.args?.command ?? e.args?.query ?? ''}</button>
         <span className={`ml-auto shrink-0 rounded px-1 text-[9.5px] ${e.risk === 'safe' ? 'text-faint' : e.risk === 'routine' ? 'text-accent' : 'text-warn'}`}>{RISK[e.risk]}</span>
       </div>
     );
   if (e.type === 'tool_result')
     return (
       <div className={`rounded border ${e.ok ? 'border-line-soft' : 'border-danger/30'} text-[11px]`}>
-        <button className="flex w-full items-center gap-1 px-2 py-0.5 text-left text-faint" onClick={() => setOpen(!open)}>
+        <button className="flex w-full items-center gap-1 px-2 py-0.5 text-left text-muted" onClick={() => setOpen(!open)}>
+          <time>{new Date(e.t).toLocaleTimeString()}</time>
           <ChevronRight size={11} className={open ? 'rotate-90' : ''} /> {e.ok ? 'результат' : 'ошибка'} {e.name} · {String(e.output).split('\n')[0].slice(0, 70)}
         </button>
-        {open && <pre className="max-h-60 overflow-auto whitespace-pre-wrap border-t border-line-soft px-2 py-1 font-mono text-[10.5px] text-muted">{e.output}</pre>}
+        {e.name === 'propose_patch' && e.ok ? <DiffText diff={e.output} /> : (open || e.name === 'compute_metrics') && <pre className="max-h-60 overflow-auto whitespace-pre-wrap border-t border-line-soft px-2 py-1 font-mono text-[10.5px] text-muted">{e.output}</pre>}
       </div>
     );
   return null;
@@ -273,7 +288,8 @@ function ApprovalCard({ e, onDecide }: { e: AgentEvent; onDecide: (ok: boolean, 
     <div className={`rounded-lg border p-2 ${danger ? 'border-warn/60 bg-warn/10' : 'border-accent/50 bg-accent/10'}`} role="alertdialog" aria-label="Подтверждение действия агента">
       <div className="mb-1 flex items-center gap-1.5 font-medium"><ShieldAlert size={14} className={danger ? 'text-warn' : 'text-accent'} /> Агент просит: {e.name}</div>
       <div className="mb-1 text-[11px] text-muted">Риск: {RISK[e.risk]} — {e.reason}</div>
-      {e.args?.command && <pre className="mb-1 overflow-x-auto rounded bg-black/40 p-1.5 font-mono text-[11px]">$ {e.args.command}{e.args.cwd ? `   (в ${e.args.cwd})` : ''}</pre>}
+      {e.args?.rootName && <div className="mb-1 font-medium">[{e.args.rootName}]</div>}
+      {e.args?.command && <pre className="mb-1 overflow-x-auto rounded bg-code p-1.5 font-mono text-[11px]">$ {e.args.command}{e.args.cwd ? `   (в ${e.args.cwd})` : ''}</pre>}
       {e.args?.path && !e.args?.command && <div className="mb-1 font-mono text-[11px]">{e.args.path}{e.newFile ? ' (новый файл)' : ''}</div>}
       {e.diff && <DiffText diff={e.diff} />}
       <input className="input mb-1 mt-1 w-full" placeholder="Комментарий агенту (необязательно)" value={note} onChange={(x) => setNote(x.target.value)} />
@@ -287,12 +303,16 @@ function ApprovalCard({ e, onDecide }: { e: AgentEvent; onDecide: (ok: boolean, 
 
 export function DiffText({ diff, max = 320 }: { diff: string; max?: number }) {
   return (
-    <pre className="overflow-auto rounded border border-line-soft bg-black/30 p-1.5 font-mono text-[10.5px] leading-snug" style={{ maxHeight: max }}>
+    <pre className="overflow-auto rounded border border-line-soft bg-code p-1.5 font-mono text-[10.5px] leading-snug" style={{ maxHeight: max }}>
       {diff.split('\n').map((l, i) => (
         <div key={i} className={l.startsWith('+') && !l.startsWith('+++') ? 'bg-ok/10 text-ok' : l.startsWith('-') && !l.startsWith('---') ? 'bg-danger/10 text-danger' : l.startsWith('@@') ? 'text-cyan' : 'text-muted'}>{l || ' '}</div>
       ))}
     </pre>
   );
+}
+
+function changeLabel(change: AgentChange) {
+  return change.rootName ? `[${change.rootName}] ${change.path.replace(/^[a-f0-9-]{36}:/i, '')}` : change.path;
 }
 
 function ReviewDialog({ changes, onClose, onOpenFile }: { changes: AgentChange[]; onClose: () => void; onOpenFile: (p: string) => void }) {
@@ -310,14 +330,14 @@ function ReviewDialog({ changes, onClose, onOpenFile }: { changes: AgentChange[]
             <div className="w-64 shrink-0 overflow-y-auto border-r border-line-soft p-2 text-xs">
               {changes.map((x, i) => (
                 <button key={x.path} onClick={() => setSel(i)} className={`block w-full truncate rounded px-2 py-1 text-left ${i === sel ? 'bg-hover text-text' : 'text-muted'}`}>
-                  <span className={x.op === 'create' ? 'text-ok' : x.op === 'delete' ? 'text-danger' : 'text-accent'}>{x.op === 'create' ? 'A' : x.op === 'delete' ? 'D' : 'M'}</span> {x.path}
+                  <span className={x.op === 'create' ? 'text-ok' : x.op === 'delete' ? 'text-danger' : 'text-accent'}>{x.op === 'create' ? 'A' : x.op === 'delete' ? 'D' : 'M'}</span> {changeLabel(x)}
                 </button>
               ))}
             </div>
             <div className="min-w-0 flex-1 overflow-y-auto p-3">
               {c && (
                 <>
-                  <div className="mb-2 flex items-center gap-2 text-xs"><span className="font-mono">{c.path}</span><button className="btn" onClick={() => (onOpenFile(c.path), onClose())}>Открыть</button></div>
+                  <div className="mb-2 flex items-center gap-2 text-xs"><span className="font-mono">{changeLabel(c)}</span><button className="btn" onClick={() => (onOpenFile(c.path), onClose())}>Открыть</button></div>
                   {c.before != null || c.after != null ? (
                     <Suspense fallback={c.diff ? <DiffText diff={c.diff} max={2000} /> : null}>
                       <DiffView before={c.before ?? ''} after={c.after ?? ''} path={c.path} height={560} />

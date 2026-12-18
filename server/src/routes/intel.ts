@@ -56,7 +56,7 @@ export async function intelRoutes(app: FastifyInstance, ctx: AppContext) {
     const p = projects.get(P(req));
     if (!p) return reply.code(404).send({ error: 'Проект не найден' });
     try {
-      return { stats: await indexer.index(p.id, p.root), summary: indexer.summary(p.id) };
+      return { stats: await indexer.index(p.id, projects.workspace(p.id)), summary: indexer.summary(p.id) };
     } catch (e) {
       return sendWsError(reply, e);
     }
@@ -91,7 +91,7 @@ export async function intelRoutes(app: FastifyInstance, ctx: AppContext) {
   app.delete('/api/bookmarks/:id', async (req) => settings.update({ bookmarks: settings.get().bookmarks.filter((b) => b.messageId !== P(req)) }).bookmarks);
 
   // ---------- Global search ----------
-  app.get('/api/search', async (req) => {
+  app.get('/api/search', async (req, reply) => {
     const q = z.object({ q: z.string().trim().min(2).max(200) }).parse(req.query).q;
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const messages = ctx.db
@@ -105,9 +105,25 @@ export async function intelRoutes(app: FastifyInstance, ctx: AppContext) {
       .all(q, like);
     const conversations = repo.list({ q, limit: 15 }).map((c) => ({ id: c.id, title: c.title, model: c.model }));
     const ql = q.toLowerCase();
-    const projs = projects.list().filter((p) => p.name.toLowerCase().includes(ql) || p.root.toLowerCase().includes(ql)).slice(0, 10).map((p) => ({ id: p.id, name: p.name, root: p.root }));
-    const symbols = projects.list().flatMap((p) => indexer.symbols(p.id, q, 8).map((s) => ({ ...s, projectId: p.id, project: p.name }))).slice(0, 20);
+    const all = projects.list();
+    const projs = all.filter((p) => p.name.toLowerCase().includes(ql) || p.roots.some((r) => r.enabled && r.path.toLowerCase().includes(ql))).slice(0, 10).map((p) => ({ id: p.id, name: p.name, root: p.root }));
+    const files = [];
+    const symbols = [];
+    const controller = new AbortController();
+    reply.raw.once('close', () => controller.abort());
+    for (const p of all) {
+      if (!p.exists || controller.signal.aborted) continue;
+      try {
+        const first = projects.workspace(p.id);
+        const hits = await projects.search(p.id, q, undefined, 20, controller.signal);
+        files.push(...hits.map((h) => ({ ...h, projectId: p.id, project: p.name })));
+        for (const s of indexer.symbols(p.id, q, 8)) {
+          const { ws, rel } = first.target(s.path);
+          symbols.push({ ...s, ...ws.describe(rel), projectId: p.id, project: p.name });
+        }
+      } catch { /* A disconnected folder must not block other projects. */ }
+    }
     const memories = memory.list({ q }).slice(0, 10).map((m) => ({ id: m.id, kind: m.kind, content: m.content.slice(0, 160) }));
-    return { messages, conversations, projects: projs, symbols, memories };
+    return { messages, conversations, projects: projs, files, symbols, memories };
   });
 }

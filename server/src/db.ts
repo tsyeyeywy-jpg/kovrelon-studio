@@ -308,6 +308,39 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX research_history_at ON research_history(at);
   `,
+  // Existing projects retain a stable first root without moving files or history.
+  `
+  ALTER TABLE projects ADD COLUMN analysis TEXT;
+  CREATE TABLE project_roots (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    label TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    UNIQUE(project_id, path)
+  );
+  INSERT INTO project_roots (id, project_id, path) SELECT id, id, root FROM projects;
+  `,
+  // Context Engine: per-model token calibration and a journal of runtime events (crashes, recoveries, loads).
+  `
+  CREATE TABLE token_calibration (
+    model TEXT PRIMARY KEY,
+    factor REAL NOT NULL,
+    samples INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE runtime_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    model TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    num_ctx INTEGER,
+    num_gpu INTEGER,
+    conversation_id TEXT,
+    detail TEXT
+  );
+  CREATE INDEX runtime_events_model ON runtime_events(model, at);
+  `,
 ];
 
 export function openDb(dataDir: string, file = 'nexus.db'): DB {

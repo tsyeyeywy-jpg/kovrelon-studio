@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { api, postSse, ApiError, type Conversation, type Message, type ModelEntry, type OllamaStatus, type Settings, type Preset, type Mode, type ModeInfo, type MessageStep, type ToolTest } from './lib/api';
+import { splitMessage } from './lib/splitMessage';
 import type { PreviewTarget } from './components/PreviewPane';
 import { desktop } from './lib/desktop';
 
-export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory' | 'knowledge' | 'arena' | 'prompts' | 'computer';
+export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory' | 'knowledge' | 'arena' | 'prompts' | 'computer' | 'education';
 
 /** Research progress streamed before the answer (0.9, Phase 137). */
 export interface ResearchProgress { stage: 'plan' | 'search' | 'open' | 'extract' | 'compare' | 'answer'; label: string; detail?: string; done?: number; total?: number }
@@ -64,6 +65,9 @@ interface AppState {
   current: Conversation | null;
   messages: Message[];
   stream: StreamState | null;
+  oversizedId: string | null;
+  splitting: boolean;
+  sendParts(message: Message): Promise<void>;
   toasts: Toast[];
   /** Notification history for the bell in the top bar (0.9). */
   notices: (Toast & { at: number })[];
@@ -111,12 +115,18 @@ interface AppState {
   projectTarget: { projectId: string; path?: string; line?: number } | null;
   openInProject(t: { projectId: string; path?: string; line?: number } | null): void;
   setPalette(v: boolean): void;
+  pendingInsert: string | null;
+  pendingVoice: boolean;
+  openEducationChat(opts?: { text?: string; voice?: boolean }): Promise<void>;
 }
 
 let toastId = 0;
 let updateSeq = 0;
 const shownAdjustments: Record<string, Set<string>> = {};
 
+// Keep rapid color-picker patches in order.
+let settingsQueue = Promise.resolve();
+let pendingAppearance: Partial<Settings> | undefined;
 export const useApp = create<AppState>((set, get) => ({
   view: 'chat',
   setView: (view) => set({ view }),
@@ -135,6 +145,8 @@ export const useApp = create<AppState>((set, get) => ({
   current: null,
   messages: [],
   stream: null,
+  oversizedId: null,
+  splitting: false,
   toasts: [],
   notices: [],
   unread: 0,
@@ -163,18 +175,23 @@ export const useApp = create<AppState>((set, get) => ({
     ui.set('recentModels', r);
   },
   paletteOpen: false,
+  pendingInsert: null,
+  pendingVoice: false,
   toolTests: {},
   preview: null,
   openPreview: (preview) => set({ preview }),
   closePreview: () => set({ preview: null }),
 
   async init() {
+    const cached = ui.get<Parameters<typeof applyTheme>[0] | null>('appearance', null);
+    if (cached && /^#[0-9a-f]{6}$/i.test(cached.accent)) applyTheme(cached);
     try {
       const [settings, presets, modes] = await Promise.all([api.settings(), api.presets(), api.modes()]);
+      if (settings.themePreset === 'paper') settings.theme = 'light';
       set({ settings, presets: presets.presets, modes: modes.modes });
       applyTheme(settings);
     } catch (e) {
-      get().toast('error', `Сервер Nexus недоступен: ${(e as Error).message}`);
+      get().toast('error', `Сервер Kovrelon недоступен: ${(e as Error).message}`);
     }
     await Promise.all([get().refreshStatus(), get().refreshModels(), get().refreshConversations()]);
     // 0.9: tabs survive a restart; tabs of deleted chats are dropped.
@@ -211,7 +228,7 @@ export const useApp = create<AppState>((set, get) => ({
         get().toast('error', 'Соединение с Ollama потеряно', status.error?.hint);
       }
     } catch {
-      set({ status: { connected: false, url: '', error: { kind: 'server', message: 'Nexus server unreachable' } } });
+      set({ status: { connected: false, url: '', error: { kind: 'server', message: 'Kovrelon server unreachable' } } });
     }
   },
 
@@ -274,6 +291,13 @@ export const useApp = create<AppState>((set, get) => ({
     return c;
   },
 
+  async openEducationChat(opts = {}) {
+    let c = get().current;
+    if (!c) c = await get().newConversation();
+    await get().updateConversation(c.id, { options: { ...c.options, education: true } });
+    set({ view: 'chat', pendingInsert: opts.text ?? null, pendingVoice: !!opts.voice });
+  },
+
   async updateConversation(id, p) {
     // Optimistic: controls (sliders, menus) update at once; only the latest server answer is applied,
     // so fast successive edits cannot be overwritten by an older response arriving late.
@@ -305,6 +329,36 @@ export const useApp = create<AppState>((set, get) => ({
     const msg = await api.addMessage(conv.id, content, attachmentIds);
     set((s) => ({ messages: [...s.messages, msg] }));
     await runGenerate(conv.id, false);
+  },
+
+  async sendParts(message) {
+    const current = get().current;
+    if (!current || get().stream || get().splitting || current.id !== message.conversationId) return;
+    const limit = Math.min(Math.ceil(message.content.length / 2), Math.max(256, Math.floor((current.options.num_ctx ?? 2048) * 0.5)));
+    const parts = splitMessage(message.content, limit);
+    if (parts.length < 2) return;
+    set({ splitting: true });
+    try {
+      const branch = await api.fork(current.id, message.seq);
+      if (get().currentId !== current.id || get().stream) return;
+      const copy = branch.messages.at(-1);
+      if (!copy || copy.role !== 'user') throw new Error('Не удалось скопировать запрос.');
+      const id = branch.conversation.id;
+      set(s => ({ conversations: [branch.conversation, ...s.conversations], currentId: id, current: branch.conversation, messages: branch.messages }));
+      for (const [index, part] of parts.entries()) {
+        if (get().currentId !== id || get().stream) break;
+        const label = 'Часть ' + (index + 1) + ' из ' + parts.length;
+        const text = label + (index + 1 < parts.length ? '. Ответь «Принято» и дождись остальных частей.' : '. Теперь выполни запрос с учётом всех частей.') + '\n\n' + part;
+        if (index === 0) await get().editAndResend(copy.id, text);
+        else await get().send(text, []);
+        const last = get().messages.at(-1);
+        if (get().currentId !== id || last?.role !== 'assistant' || last.status !== 'complete') break;
+      }
+    } catch (error) {
+      get().toast('error', (error as Error).message);
+    } finally {
+      set({ splitting: false });
+    }
   },
 
   async fork(uptoSeq) {
@@ -346,9 +400,27 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async saveSettings(p) {
-    const s = await api.updateSettings(p);
-    set({ settings: s });
-    applyTheme(s);
+    const current = get().settings;
+    let appearance: Partial<Settings> | undefined;
+    if (current && (p.theme || p.themePreset || p.accent || p.uiScale)) {
+      const next = { ...current, ...pendingAppearance, ...p };
+      if (p.themePreset && !p.theme) next.theme = p.themePreset === 'paper' ? 'light' : 'dark';
+      if (next.theme === 'dark' && next.themePreset === 'paper') next.themePreset = 'nexus';
+      if (next.theme === 'light' && next.themePreset !== 'paper') next.themePreset = 'nexus';
+      appearance = pendingAppearance = { theme: next.theme, accent: next.accent, themePreset: next.themePreset, uiScale: next.uiScale };
+      p = { ...p, ...appearance };
+      applyTheme(next);
+    }
+    const request = settingsQueue.then(() => api.updateSettings(p));
+    settingsQueue = request.then(() => {}, () => {});
+    try {
+      const s = await request;
+      set({ settings: s });
+    } finally {
+      if (appearance === pendingAppearance) pendingAppearance = undefined;
+      const saved = get().settings;
+      if (saved) applyTheme({ ...saved, ...pendingAppearance });
+    }
     if (p.ollamaUrl !== undefined) await Promise.all([get().refreshStatus(), get().refreshModels()]);
   },
 
@@ -375,7 +447,7 @@ async function runGenerate(conversationId: string, regenerate: boolean) {
   const { getState: get, setState: set } = useApp;
   if (get().stream) return;
   const abort = new AbortController();
-  set({ stream: { streamId: null, conversationId, messageId: null, abort, adjustments: [] } });
+  set({ oversizedId: null, stream: { streamId: null, conversationId, messageId: null, abort, adjustments: [] } });
   // Batch token deltas into one React update per animation frame.
   let pending = { content: '', thinking: '' };
   let raf = 0;
@@ -410,6 +482,9 @@ async function runGenerate(conversationId: string, regenerate: boolean) {
           // Each distinct adjustment is announced once per chat, not on every message.
           const seen = (shownAdjustments[conversationId] ??= new Set());
           for (const a of data.adjustments as string[]) if (!seen.has(a)) (seen.add(a), get().toast('info', a));
+        } else if (event === 'notice') {
+          // Context Engine: recovery, automatic continuation, compaction — shown as it happens.
+          get().toast('info', data.text);
         } else if (event === 'delta') {
           if (data.content) pending.content += data.content;
           if (data.thinking) pending.thinking += data.thinking;
@@ -459,6 +534,9 @@ async function runGenerate(conversationId: string, regenerate: boolean) {
           if (!document.hasFocus()) void desktop()?.notify('done', 'Ответ готов', String(data.message.content ?? '').slice(0, 140)).catch(() => {});
         } else if (event === 'error') {
           if (raf) cancelAnimationFrame(raf), flush();
+          if (data.kind === 'request_too_large' && !data.message_id && get().currentId === conversationId) {
+            set({ oversizedId: get().messages.at(-1)?.id ?? null });
+          }
           get().toast('error', data.message, data.hint);
           if (data.message_id) set((s) => ({ messages: s.messages.map((m) => (m.id === data.message_id ? { ...m, status: m.content ? 'interrupted' : 'error', error: data.message } : m)) }));
         }
@@ -490,10 +568,19 @@ export function applyTheme(s: Pick<Settings, 'theme' | 'accent' | 'lowResourceMo
   // 'paper' is a light preset; the others only restyle the dark surfaces.
   root.dataset.theme = preset === 'paper' ? 'light' : s.theme;
   root.dataset.preset = preset;
+  root.classList.toggle('light', root.dataset.theme === 'light');
+  root.classList.toggle('dark', root.dataset.theme === 'dark');
   root.style.setProperty('--accent', s.accent);
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(s.accent.slice(i, i + 2), 16) / 255;
+    return c < .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  });
+  root.style.setProperty('--on-accent', .2126 * r + .7152 * g + .0722 * b > .179 ? '#000' : '#fff');
   root.classList.toggle('low-res', s.lowResourceMode);
   const scale = s.uiScale && s.uiScale >= 0.75 && s.uiScale <= 2 ? s.uiScale : 1;
   root.style.zoom = scale === 1 ? '' : String(scale);
+  ui.set('appearance', { theme: root.dataset.theme, themePreset: preset, accent: s.accent, uiScale: scale, lowResourceMode: s.lowResourceMode });
+  window.dispatchEvent(new Event('nexus-theme'));
 }
 
 export const selectCurrentModel = (s: AppState) => s.models.find((m) => m.name === s.current?.model) ?? null;

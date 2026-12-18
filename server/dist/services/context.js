@@ -110,9 +110,9 @@ export async function fitContext(history, budgetChars, o) {
                 model: o.model,
                 messages: [
                     { role: 'system', content: SUMMARY_PROMPT },
-                    { role: 'user', content: input.slice(-Math.max(4000, (o.numCtx - 900) * CHARS_PER_TOKEN)) },
+                    { role: 'user', content: input.slice(-Math.max(2000, Math.floor((o.numCtx - 1100) * (o.cpt ?? CHARS_PER_TOKEN)))) },
                 ],
-                options: { num_ctx: o.numCtx, num_predict: 700, temperature: 0.2 },
+                options: { ...(o.options ?? {}), num_ctx: o.numCtx, num_predict: 700, temperature: 0.2 },
                 stream: true,
             };
             let text = '';

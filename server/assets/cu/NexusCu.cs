@@ -1,6 +1,6 @@
-// Nexus AI Studio — Computer Use helper for Windows.
+// Kovrelon Studio — Computer Use helper for Windows.
 // Compiled at runtime by Windows PowerShell 5.1 (Add-Type) and driven by the
-// local Nexus server over stdin/stdout (one JSON object per line).
+// local Kovrelon server over stdin/stdout (one JSON object per line).
 //
 // Rules this helper enforces on its own, whatever it is asked:
 //  * it captures ONE window (PrintWindow on that handle), never the desktop;
@@ -17,6 +17,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -44,19 +45,28 @@ namespace NexusCu
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+        [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+        [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
         [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
 
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
         [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Explicit)] public struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
         [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public InputUnion U; }
 
-        public const uint GW_OWNER = 4, GA_ROOTOWNER = 3, PW_RENDERFULLCONTENT = 2;
-        public const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, DWMWA_CLOAKED = 14, SW_RESTORE = 9;
+        public const uint GW_OWNER = 4, GA_ROOT = 2, GA_ROOTOWNER = 3, PW_RENDERFULLCONTENT = 2;
+        public const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, DWMWA_CLOAKED = 14, SW_RESTORE = 9, SW_SHOW = 5;
     }
 
     public static class Host
@@ -68,7 +78,8 @@ namespace NexusCu
 
         public static void Run()
         {
-            Native.SetProcessDPIAware();
+            try { if (!Native.SetProcessDpiAwarenessContext(new IntPtr(-4))) Native.SetProcessDPIAware(); }
+            catch { Native.SetProcessDPIAware(); }
             var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
             var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
             stdout.WriteLine(Js.Serialize(new Dictionary<string, object> { { "ready", true } }));
@@ -97,6 +108,7 @@ namespace NexusCu
             if (cmd == "apps") return Apps();
             if (cmd == "launch") return Launch(ToStr(req, "kind"), ToStr(req, "target"));
             if (cmd == "screens") return Screens();
+            if (cmd == "pointer") return Pointer();
             if (cmd == "screen") return ScreenShot(ToInt(req, "index", 0), ToInt(req, "maxSide", 1280), ToStr(req, "format") == "jpeg", Math.Max(30, Math.Min(95, ToInt(req, "quality", 70))));
             IntPtr h = new IntPtr(long.Parse((string)req["hwnd"]));
             if (cmd == "alive") return Native.IsWindow(h);
@@ -114,7 +126,289 @@ namespace NexusCu
             return new[] { Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), Environment.GetFolderPath(Environment.SpecialFolder.StartMenu) };
         }
 
-        /// Start-menu shortcuts and installed Steam games. Names and paths only; nothing is started.
+        /// <summary>
+        /// Directory.GetFiles(..., AllDirectories) throws UnauthorizedAccessException on the localized
+        /// «Программы» junction and then returns nothing — including Steam.lnk. Walk each directory
+        /// and skip the one that denies access or is a reparse point (do not follow it onto a disk).
+        /// </summary>
+        static List<string> EnumerateLnks(string root)
+        {
+            var found = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var stack = new Stack<string>();
+            stack.Push(root);
+            int guard = 0;
+            while (stack.Count > 0 && guard < 4000 && found.Count < 2000)
+            {
+                guard++;
+                string dir = stack.Pop();
+                string full;
+                try { full = Path.GetFullPath(dir); } catch { continue; }
+                if (!seen.Add(full)) continue;
+                string[] files = null;
+                try { files = Directory.GetFiles(full, "*.lnk"); } catch { files = null; }
+                if (files != null) foreach (var f in files) found.Add(f);
+                string[] subs = null;
+                try { subs = Directory.GetDirectories(full); } catch { subs = null; }
+                if (subs == null) continue;
+                foreach (var s in subs)
+                {
+                    try { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; }
+                    catch { continue; }
+                    stack.Push(s);
+                }
+            }
+            return found;
+        }
+
+        static bool AllowedDrive(string path)
+        {
+            try
+            {
+                string root = Path.GetPathRoot(Path.GetFullPath(path));
+                if (string.IsNullOrEmpty(root) || root.Length < 2) return false;
+                char d = char.ToUpperInvariant(root[0]);
+                return d == 'C' || d == 'D' || d == 'E';
+            }
+            catch { return false; }
+        }
+
+        static bool BadExeName(string path)
+        {
+            string n = Path.GetFileName(path ?? "").ToLowerInvariant();
+            if (n.Length == 0 || !n.EndsWith(".exe")) return true;
+            return n.Contains("uninstall") || n.Contains("unins") || n.Contains("удал") || n.Contains("видал");
+        }
+
+        static void AddApp(List<object> list, HashSet<string> seen, string kind, string name, string path, string source, string process, string hwnd)
+        {
+            if (list.Count >= 450 || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(path)) return;
+            string key = kind + "|" + source + "|" + path;
+            if (!seen.Add(key)) return;
+            var d = new Dictionary<string, object> { { "kind", kind }, { "name", name }, { "path", path }, { "source", source } };
+            if (!string.IsNullOrEmpty(process)) d["process"] = process;
+            if (!string.IsNullOrEmpty(hwnd)) d["hwnd"] = hwnd;
+            list.Add(d);
+        }
+
+        static string RegString(Microsoft.Win32.RegistryKey root, string sub, string name)
+        {
+            try
+            {
+                using (var k = root.OpenSubKey(sub))
+                {
+                    if (k == null) return null;
+                    return k.GetValue(name) as string;
+                }
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Steam.exe from SteamPath, SteamExe or InstallPath. Not a game id and not a single hardcoded folder.</summary>
+        static List<string> SteamClientExes()
+        {
+            var list = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var roots = new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine };
+            var subs = new[] { @"Software\Valve\Steam", @"SOFTWARE\WOW6432Node\Valve\Steam", @"SOFTWARE\Valve\Steam" };
+            var names = new[] { "SteamExe", "SteamPath", "InstallPath" };
+            foreach (var root in roots)
+            {
+                foreach (var sub in subs)
+                {
+                    try
+                    {
+                        using (var k = root.OpenSubKey(sub))
+                        {
+                            if (k == null) continue;
+                            foreach (var name in names)
+                            {
+                                string raw = k.GetValue(name) as string;
+                                if (string.IsNullOrEmpty(raw)) continue;
+                                raw = raw.Replace('/', '\\').Trim().Trim('"');
+                                string exe = raw.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? raw : Path.Combine(raw, "steam.exe");
+                                try { exe = Path.GetFullPath(exe); } catch { continue; }
+                                if (!AllowedDrive(exe) || BadExeName(exe) || !File.Exists(exe)) continue;
+                                if (seen.Add(exe)) list.Add(exe);
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            return list;
+        }
+
+        static object Wsh;
+
+        static string ShortcutTarget(string lnk)
+        {
+            try
+            {
+                if (Wsh == null)
+                {
+                    Type t = Type.GetTypeFromProgID("WScript.Shell");
+                    if (t == null) return null;
+                    Wsh = Activator.CreateInstance(t);
+                }
+                object sc = Wsh.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod | BindingFlags.Public | BindingFlags.Instance, null, Wsh, new object[] { lnk });
+                object target = sc.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty | BindingFlags.Public | BindingFlags.Instance, null, sc, null);
+                return target as string;
+            }
+            catch { return null; }
+        }
+
+        static void AddExe(List<object> list, HashSet<string> seen, string kind, string name, string exe, string source, string process)
+        {
+            if (string.IsNullOrEmpty(exe)) return;
+            try { exe = Path.GetFullPath(exe.Trim().Trim('"')); } catch { return; }
+            if (!AllowedDrive(exe) || BadExeName(exe) || !File.Exists(exe)) return;
+            if (string.IsNullOrEmpty(name)) name = Path.GetFileNameWithoutExtension(exe);
+            if (string.IsNullOrEmpty(process)) process = Path.GetFileName(exe);
+            AddApp(list, seen, kind, name, exe, source, process, null);
+        }
+
+        static void AddAppPaths(List<object> list, HashSet<string> seen)
+        {
+            var roots = new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser };
+            var subs = new[] { @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths" };
+            int n = 0;
+            foreach (var root in roots)
+            {
+                foreach (var sub in subs)
+                {
+                    try
+                    {
+                        using (var k = root.OpenSubKey(sub))
+                        {
+                            if (k == null) continue;
+                            foreach (var name in k.GetSubKeyNames())
+                            {
+                                if (++n > 250) return;
+                                using (var sk = k.OpenSubKey(name))
+                                {
+                                    if (sk == null) continue;
+                                    string exe = sk.GetValue("") as string;
+                                    if (string.IsNullOrEmpty(exe)) exe = sk.GetValue(null) as string;
+                                    AddExe(list, seen, "exe", Path.GetFileNameWithoutExtension(name), exe, "app-paths", name);
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        static string IconExe(string icon)
+        {
+            if (string.IsNullOrEmpty(icon)) return null;
+            string s = icon.Trim().Trim('"');
+            int i = s.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            if (i < 0) return null;
+            return s.Substring(0, i + 4).Trim('"');
+        }
+
+        static void AddUninstall(List<object> list, HashSet<string> seen)
+        {
+            var roots = new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine };
+            var subs = new[] {
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+                @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
+            };
+            int n = 0;
+            foreach (var root in roots)
+            {
+                foreach (var sub in subs)
+                {
+                    try
+                    {
+                        using (var k = root.OpenSubKey(sub))
+                        {
+                            if (k == null) continue;
+                            foreach (var name in k.GetSubKeyNames())
+                            {
+                                if (++n > 300) return;
+                                using (var sk = k.OpenSubKey(name))
+                                {
+                                    if (sk == null) continue;
+                                    string display = sk.GetValue("DisplayName") as string;
+                                    if (string.IsNullOrEmpty(display)) continue;
+                                    string low = display.ToLowerInvariant();
+                                    if (low.Contains("uninstall") || low.Contains("удал") || low.Contains("видал")) continue;
+                                    string exe = IconExe(sk.GetValue("DisplayIcon") as string);
+                                    AddExe(list, seen, "exe", display, exe, "uninstall", null);
+                                    if (low == "steam" || low.StartsWith("steam "))
+                                    {
+                                        string loc = sk.GetValue("InstallLocation") as string;
+                                        if (!string.IsNullOrEmpty(loc)) AddExe(list, seen, "exe", "Steam", Path.Combine(loc.Replace('/', '\\'), "steam.exe"), "uninstall", "steam.exe");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        static void AddRunning(List<object> list, HashSet<string> seen)
+        {
+            var best = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            uint self = (uint)Process.GetCurrentProcess().Id;
+            Native.EnumWindows((h, l) =>
+            {
+                try
+                {
+                    if (!Native.IsWindowVisible(h) || Native.GetWindow(h, Native.GW_OWNER) != IntPtr.Zero) return true;
+                    if ((Native.GetWindowLong(h, Native.GWL_EXSTYLE) & Native.WS_EX_TOOLWINDOW) != 0) return true;
+                    int cloaked;
+                    if (Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return true;
+                    string title = Title(h);
+                    if (title.Length == 0 || title == "Kovrelon Computer Use") return true;
+                    uint pid;
+                    string proc = ProcName(h, out pid);
+                    if (pid == self || proc == "?") return true;
+                    bool mini = Native.IsIconic(h);
+                    string exe = null;
+                    try { exe = Process.GetProcessById((int)pid).MainModule.FileName; } catch { exe = null; }
+                    string key = proc.ToLowerInvariant();
+                    if (!best.ContainsKey(key) || (best[key][3] == "1" && !mini))
+                        best[key] = new[] { h.ToInt64().ToString(), title, exe ?? "", mini ? "1" : "0", proc };
+                }
+                catch { }
+                return true;
+            }, IntPtr.Zero);
+            foreach (var kv in best)
+            {
+                string[] v = kv.Value;
+                string proc = v[4];
+                string name = Path.GetFileNameWithoutExtension(proc);
+                if (proc.Equals("steam.exe", StringComparison.OrdinalIgnoreCase) || proc.Equals("steamwebhelper.exe", StringComparison.OrdinalIgnoreCase)) name = "Steam";
+                string path = v[2];
+                bool helper = proc.Equals("steamwebhelper.exe", StringComparison.OrdinalIgnoreCase);
+                if (helper || string.IsNullOrEmpty(path) || BadExeName(path) || !AllowedDrive(path)) path = v[0];
+                AddApp(list, seen, "running", name, path, "running", proc, v[0]);
+            }
+            try
+            {
+                Process[] ps = Process.GetProcessesByName("steam");
+                if (ps != null && ps.Length > 0)
+                {
+                    string exe = null;
+                    try { exe = ps[0].MainModule.FileName; } catch { exe = null; }
+                    if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
+                    {
+                        var known = SteamClientExes();
+                        if (known.Count > 0) exe = known[0];
+                    }
+                    AddExe(list, seen, "exe", "Steam", exe, "running", "steam.exe");
+                }
+            }
+            catch { }
+        }
+
+        /// Start-menu shortcuts, the Steam client, install registry and programs that already have a window.
         static List<object> Apps()
         {
             var list = new List<object>();
@@ -122,18 +416,24 @@ namespace NexusCu
             foreach (var root in StartMenuRoots())
             {
                 if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
-                string[] files;
-                try { files = Directory.GetFiles(root, "*.lnk", SearchOption.AllDirectories); } catch { continue; }
-                foreach (var f in files)
+                foreach (var f in EnumerateLnks(root))
                 {
                     string name = Path.GetFileNameWithoutExtension(f);
                     string low = name.ToLowerInvariant();
                     if (low.Contains("uninstall") || low.Contains("удал") || low.Contains("видал")) continue;
-                    if (!seen.Add(name)) continue;
-                    list.Add(new Dictionary<string, object> { { "kind", "app" }, { "name", name }, { "path", f } });
+                    AddApp(list, seen, "app", name, f, "start-menu", null, null);
+                    if (low.Contains("steam") || f.IndexOf("\\Steam\\", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        string target = ShortcutTarget(f);
+                        if (!string.IsNullOrEmpty(target)) AddExe(list, seen, "exe", "Steam", target, "shortcut", "steam.exe");
+                    }
                 }
             }
             foreach (var g in SteamGames()) list.Add(g);
+            foreach (var exe in SteamClientExes()) AddExe(list, seen, "exe", "Steam", exe, "steam-client", "steam.exe");
+            AddRunning(list, seen);
+            AddAppPaths(list, seen);
+            AddUninstall(list, seen);
             return list;
         }
 
@@ -175,7 +475,7 @@ namespace NexusCu
                         string name = nm.Groups[1].Value;
                         // Steam runtimes and redistributables are not games.
                         if (name.StartsWith("Steamworks") || name.StartsWith("Proton") || name.StartsWith("Steam Linux Runtime")) continue;
-                        games.Add(new Dictionary<string, object> { { "kind", "steam" }, { "name", name }, { "path", id.Groups[1].Value } });
+                        games.Add(new Dictionary<string, object> { { "kind", "steam" }, { "name", name }, { "path", id.Groups[1].Value }, { "source", "steam-game" } });
                     }
                     catch { }
                 }
@@ -183,11 +483,180 @@ namespace NexusCu
             return games;
         }
 
-        /// Starts exactly one of: a Start-menu shortcut, an http(s) URL in the default browser,
-        /// a Steam game (steam://rungameid/ID), or a Windows Settings page (ms-settings:). Nothing else.
+        static bool SamePath(string a, string b)
+        {
+            try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
+        }
+
+        static bool AppPathHas(string full)
+        {
+            var roots = new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser };
+            var subs = new[] { @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths" };
+            string file = Path.GetFileName(full);
+            foreach (var root in roots)
+            {
+                foreach (var sub in subs)
+                {
+                    string exe = RegString(root, sub + "\\" + file, "");
+                    if (string.IsNullOrEmpty(exe)) exe = RegString(root, sub + "\\" + file, null);
+                    if (!string.IsNullOrEmpty(exe) && SamePath(exe.Trim('"'), full)) return true;
+                }
+            }
+            return false;
+        }
+
+        static bool UninstallHas(string full)
+        {
+            var roots = new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine };
+            var subs = new[] { @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall" };
+            foreach (var root in roots)
+            {
+                foreach (var sub in subs)
+                {
+                    try
+                    {
+                        using (var k = root.OpenSubKey(sub))
+                        {
+                            if (k == null) continue;
+                            foreach (var name in k.GetSubKeyNames())
+                            {
+                                using (var sk = k.OpenSubKey(name))
+                                {
+                                    if (sk == null) continue;
+                                    string exe = IconExe(sk.GetValue("DisplayIcon") as string);
+                                    if (!string.IsNullOrEmpty(exe) && !BadExeName(exe) && SamePath(exe, full)) return true;
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            return false;
+        }
+
+        static bool RunningHas(string full)
+        {
+            string name = Path.GetFileNameWithoutExtension(full);
+            try
+            {
+                foreach (var p in Process.GetProcessesByName(name))
+                {
+                    try { if (SamePath(p.MainModule.FileName, full)) return true; } catch { }
+                }
+            }
+            catch { }
+            if (name.Equals("steam", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (Process.GetProcessesByName("steam").Length > 0)
+                        foreach (var e in SteamClientExes()) if (SamePath(e, full)) return true;
+                }
+                catch { }
+            }
+            return false;
+        }
+
+        static bool ShortcutPointsAt(string full)
+        {
+            int n = 0;
+            foreach (var root in StartMenuRoots())
+            {
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+                foreach (var f in EnumerateLnks(root))
+                {
+                    if (++n > 400) return false;
+                    string low = Path.GetFileName(f).ToLowerInvariant();
+                    if (!low.Contains(Path.GetFileNameWithoutExtension(full).ToLowerInvariant()) && f.IndexOf("\\Steam\\", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    string t = ShortcutTarget(f);
+                    if (!string.IsNullOrEmpty(t) && SamePath(t, full)) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Exe on C:, D: or E: that this helper can trace to a shortcut, the registry, Steam or a running process.</summary>
+        static bool IsApprovedExe(string full)
+        {
+            if (!AllowedDrive(full) || BadExeName(full) || !File.Exists(full)) return false;
+            foreach (var e in SteamClientExes()) if (SamePath(e, full)) return true;
+            if (AppPathHas(full) || UninstallHas(full) || RunningHas(full) || ShortcutPointsAt(full)) return true;
+            return false;
+        }
+
+        static bool IsFocusableWindow(IntPtr h)
+        {
+            if (h == IntPtr.Zero || !Native.IsWindow(h) || !Native.IsWindowVisible(h)) return false;
+            if ((Native.GetWindowLong(h, Native.GWL_EXSTYLE) & Native.WS_EX_TOOLWINDOW) != 0) return false;
+            string title = Title(h);
+            if (title.Length == 0 || title == "Kovrelon Computer Use") return false;
+            uint pid;
+            Native.GetWindowThreadProcessId(h, out pid);
+            if (pid == (uint)Process.GetCurrentProcess().Id) return false;
+            return true;
+        }
+
+        static IntPtr WindowForProcessFile(string exeFile)
+        {
+            string want = Path.GetFileName(exeFile);
+            IntPtr found = IntPtr.Zero;
+            Native.EnumWindows((h, l) =>
+            {
+                try
+                {
+                    if (!IsFocusableWindow(h)) return true;
+                    uint pid;
+                    string proc = ProcName(h, out pid);
+                    bool steamUi = want.Equals("steam.exe", StringComparison.OrdinalIgnoreCase) && proc.Equals("steamwebhelper.exe", StringComparison.OrdinalIgnoreCase);
+                    if (!proc.Equals(want, StringComparison.OrdinalIgnoreCase) && !steamUi) return true;
+                    found = h;
+                    if (!Native.IsIconic(h)) return false;
+                }
+                catch { }
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        static Dictionary<string, object> ResultFocus(IntPtr h, string detail)
+        {
+            uint pid;
+            ProcName(h, out pid);
+            return new Dictionary<string, object> { { "ok", true }, { "detail", detail }, { "focused", true }, { "hwnd", h.ToInt64().ToString() }, { "title", Title(h) }, { "pid", (int)pid } };
+        }
+
+        /// <summary>
+        /// Starts one of: a Start-menu shortcut, an http(s) URL, a Steam game, a Settings page,
+        /// an exe this helper discovered on C/D/E, or focuses a window that is already open.
+        /// </summary>
         static Dictionary<string, object> Launch(string kind, string target)
         {
             if (string.IsNullOrEmpty(target)) throw new Exception("Пустая цель запуска");
+            if (kind == "focus")
+            {
+                long id;
+                if (!long.TryParse(target, out id)) throw new Exception("Неверный идентификатор окна");
+                IntPtr h = new IntPtr(id);
+                if (!IsFocusableWindow(h)) throw new Exception("Окно не найдено или его нельзя показать");
+                Front(h);
+                return ResultFocus(h, "Окно на переднем плане");
+            }
+            if (kind == "exe")
+            {
+                string full;
+                try { full = Path.GetFullPath(target); } catch { throw new Exception("Неверный путь"); }
+                if (!IsApprovedExe(full)) throw new Exception("Этот exe не из ярлыка меню «Пуск», реестра (SteamPath, App Paths, удаление) или запущенного процесса");
+                IntPtr existing = WindowForProcessFile(full);
+                if (existing != IntPtr.Zero)
+                {
+                    Front(existing);
+                    return ResultFocus(existing, "Уже запущено, окно на переднем плане: " + full);
+                }
+                var started = Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
+                return new Dictionary<string, object> { { "ok", true }, { "detail", "Запущено: " + full }, { "pid", started != null ? (object)started.Id : 0 } };
+            }
             string what;
             if (kind == "url")
             {
@@ -308,7 +777,7 @@ namespace NexusCu
                 int cloaked;
                 if (Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return true;
                 string title = Title(h);
-                if (title.Length == 0) return true;
+                if (title.Length == 0 || title == "Kovrelon Computer Use") return true;
                 uint pid;
                 string proc = ProcName(h, out pid);
                 if (pid == self) return true;
@@ -348,7 +817,9 @@ namespace NexusCu
                 Walk(root, TreeWalker.ControlViewWalker, 0, r, els, cache, masks);
             }
             Cache[h.ToInt64()] = cache;
-            var res = new Dictionary<string, object> { { "hwnd", h.ToInt64().ToString() }, { "title", Title(h) }, { "process", proc }, { "width", w }, { "height", ht }, { "protected", prot }, { "elements", els }, { "maskedRects", masks.Count } };
+            int dpi = 96;
+            try { uint d = Native.GetDpiForWindow(h); if (d >= 96) dpi = (int)d; } catch { dpi = 96; }
+            var res = new Dictionary<string, object> { { "hwnd", h.ToInt64().ToString() }, { "title", Title(h) }, { "process", proc }, { "width", w }, { "height", ht }, { "screenX", r.Left }, { "screenY", r.Top }, { "dpi", dpi }, { "protected", prot }, { "elements", els }, { "maskedRects", masks.Count } };
             if (image && !prot && !Native.IsIconic(h))
             {
                 using (var bmp = new Bitmap(w, ht, PixelFormat.Format32bppArgb))
@@ -446,14 +917,77 @@ namespace NexusCu
             }
         }
 
+        static bool SameForeground(IntPtr h, IntPtr fg)
+        {
+            if (fg == IntPtr.Zero || h == IntPtr.Zero) return false;
+            if (fg == h) return true;
+            if (Native.GetAncestor(fg, Native.GA_ROOT) == Native.GetAncestor(h, Native.GA_ROOT)) return true;
+            return Native.GetAncestor(fg, Native.GA_ROOTOWNER) == Native.GetAncestor(h, Native.GA_ROOTOWNER);
+        }
+
+        /// <summary>
+        /// The helper is a background process, so a plain SetForegroundWindow is refused while Kovrelon
+        /// (or another app) is in front. Attach to the foreground thread, then accept Chrome's real
+        /// top-level window even when the focused HWND is a child of the approved window.
+        /// </summary>
         static void Front(IntPtr h)
         {
             if (Native.IsIconic(h)) Native.ShowWindow(h, Native.SW_RESTORE);
-            Native.SetForegroundWindow(h);
-            Thread.Sleep(120);
+            else Native.ShowWindow(h, Native.SW_SHOW);
+            uint ignored;
+            uint targetThread = Native.GetWindowThreadProcessId(h, out ignored);
+            uint our = Native.GetCurrentThreadId();
             IntPtr fg = Native.GetForegroundWindow();
-            if (Native.GetAncestor(fg, Native.GA_ROOTOWNER) != Native.GetAncestor(h, Native.GA_ROOTOWNER))
+            uint fgThread = fg == IntPtr.Zero ? 0 : Native.GetWindowThreadProcessId(fg, out ignored);
+            bool attachedFg = false, attachedTarget = false;
+            try
+            {
+                if (fgThread != 0 && fgThread != our) attachedFg = Native.AttachThreadInput(our, fgThread, true);
+                if (targetThread != 0 && targetThread != our && targetThread != fgThread) attachedTarget = Native.AttachThreadInput(our, targetThread, true);
+                Native.BringWindowToTop(h);
+                Native.SetForegroundWindow(h);
+            }
+            finally
+            {
+                if (attachedTarget) Native.AttachThreadInput(our, targetThread, false);
+                if (attachedFg) Native.AttachThreadInput(our, fgThread, false);
+            }
+            Thread.Sleep(80);
+            if (SameForeground(h, Native.GetForegroundWindow())) return;
+            var up = new Native.INPUT { type = 1 };
+            up.U.ki = new Native.KEYBDINPUT { wVk = 0x12, dwFlags = 0x0002 };
+            Native.SendInput(1, new[] { up }, Marshal.SizeOf(typeof(Native.INPUT)));
+            Native.BringWindowToTop(h);
+            Native.SetForegroundWindow(h);
+            Thread.Sleep(80);
+            if (!SameForeground(h, Native.GetForegroundWindow()))
                 throw new Exception("Разрешённое окно не на переднем плане (Windows не дала переключить фокус). Щёлкните по нему и повторите.");
+        }
+
+        static bool CoversWindow(AutomationElement el, Native.RECT r)
+        {
+            try
+            {
+                var b = el.Current.BoundingRectangle;
+                int w = r.Right - r.Left, ht = r.Bottom - r.Top;
+                if (w < 1 || ht < 1 || b.Width < 1 || b.Height < 1 || double.IsNaN(b.Width) || double.IsInfinity(b.Width)) return false;
+                return b.Width >= w * 0.85 && b.Height >= ht * 0.7;
+            }
+            catch (ElementNotAvailableException) { return false; }
+        }
+
+        static bool TryCenter(AutomationElement el, Native.RECT r, out int x, out int y)
+        {
+            x = 0; y = 0;
+            try
+            {
+                var b = el.Current.BoundingRectangle;
+                if (double.IsNaN(b.Width) || double.IsInfinity(b.Width) || b.Width < 1 || b.Height < 1) return false;
+                x = (int)(b.X + b.Width / 2);
+                y = (int)(b.Y + b.Height / 2);
+                return x >= r.Left && y >= r.Top && x < r.Right && y < r.Bottom;
+            }
+            catch (ElementNotAvailableException) { return false; }
         }
 
         static AutomationElement El(IntPtr h, Dictionary<string, object> a)
@@ -480,19 +1014,38 @@ namespace NexusCu
             {
                 string button = ToStr(a, "button") ?? "left";
                 bool dbl = ToBool(a, "double", false);
-                object pat;
-                if (el != null && button == "left" && !dbl && el.TryGetCurrentPattern(InvokePattern.Pattern, out pat)) { ((InvokePattern)pat).Invoke(); detail = "Invoke: " + el.Current.Name; }
-                else if (el != null && button == "left" && !dbl && el.TryGetCurrentPattern(TogglePattern.Pattern, out pat)) { ((TogglePattern)pat).Toggle(); detail = "Toggle: " + el.Current.Name; }
-                else if (el != null && button == "left" && !dbl && el.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pat)) { ((SelectionItemPattern)pat).Select(); detail = "Select: " + el.Current.Name; }
-                else
+                bool forceMouse = ToBool(a, "mouse", false);
+                bool explicitPoint = a.ContainsKey("x") && a["x"] != null && a.ContainsKey("y") && a["y"] != null;
+                string role = "";
+                try { if (el != null) role = Role(el); } catch (ElementNotAvailableException) { role = ""; }
+                bool root = role == "Document" || (role == "Pane" && el != null && CoversWindow(el, r));
+                if (root && !explicitPoint) throw new Exception("Это корень страницы (Document или большая область Pane), а не ссылка и не кнопка. Клик по нему не выполняется. Выберите Hyperlink или Button с нормальным прямоугольником, либо передайте x,y внутри окна.");
+                bool unreliable = role == "Document" || role == "Pane" || role == "Hyperlink";
+                int cx = 0, cy = 0;
+                bool center = el != null && TryCenter(el, r, out cx, out cy);
+                detail = null;
+                if (!forceMouse && !unreliable && el != null && button == "left" && !dbl && center)
+                {
+                    try
+                    {
+                        object pat;
+                        if (el.TryGetCurrentPattern(InvokePattern.Pattern, out pat)) { ((InvokePattern)pat).Invoke(); detail = "Invoke: " + el.Current.Name; }
+                        else if (el.TryGetCurrentPattern(TogglePattern.Pattern, out pat)) { ((TogglePattern)pat).Toggle(); detail = "Toggle: " + el.Current.Name; }
+                        else if (el.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pat)) { ((SelectionItemPattern)pat).Select(); detail = "Select: " + el.Current.Name; }
+                    }
+                    catch (ElementNotAvailableException) { detail = null; }
+                    catch (Exception) { detail = null; }
+                }
+                if (detail == null)
                 {
                     int x, y;
-                    if (el != null) { var b = el.Current.BoundingRectangle; x = (int)(b.X + b.Width / 2); y = (int)(b.Y + b.Height / 2); }
-                    else
+                    if (center) { x = cx; y = cy; }
+                    else if (explicitPoint)
                     {
-                        double s; if (!ImageScale.TryGetValue(h.ToInt64(), out s)) s = 1.0;
+                        double s; if (!ImageScale.TryGetValue(h.ToInt64(), out s) || s <= 0) s = 1.0;
                         x = r.Left + (int)(Convert.ToDouble(a["x"]) / s); y = r.Top + (int)(Convert.ToDouble(a["y"]) / s);
                     }
+                    else throw new Exception("У элемента нет кликабельного прямоугольника (пустой или за пределами окна). Сделайте новый снимок или кликните по координатам x,y.");
                     if (x < r.Left || y < r.Top || x >= r.Right || y >= r.Bottom) throw new Exception("Точка вне разрешённого окна");
                     Click(x, y, button, dbl);
                     detail = "Клик мышью (" + (x - r.Left) + ", " + (y - r.Top) + ")";
@@ -504,6 +1057,7 @@ namespace NexusCu
                 object pat;
                 if (el != null)
                 {
+                    EnsureInside(el, r);
                     try { el.SetFocus(); } catch { }
                     if (ToBool(a, "replace", false) && el.TryGetCurrentPattern(ValuePattern.Pattern, out pat) && !((ValuePattern)pat).Current.IsReadOnly)
                     { ((ValuePattern)pat).SetValue(text); return new Dictionary<string, object> { { "ok", true }, { "detail", "Значение заменено (" + text.Length + " симв.)" } }; }
@@ -512,6 +1066,14 @@ namespace NexusCu
                 detail = "Набрано " + text.Length + " симв.";
             }
             else if (type == "key") { Keys(ToStr(a, "keys") ?? ""); detail = "Клавиши " + ToStr(a, "keys"); }
+            else if (type == "drag")
+            {
+                int x1, y1, x2, y2;
+                if (!PointIn(h, a, "element", "x", "y", r, out x1, out y1)) throw new Exception("Начало перетаскивания вне разрешённого окна");
+                if (!PointIn(h, a, "toElement", "x2", "y2", r, out x2, out y2)) throw new Exception("Конец перетаскивания вне разрешённого окна");
+                Drag(x1, y1, x2, y2);
+                detail = "Перетаскивание (" + (x1 - r.Left) + "," + (y1 - r.Top) + ") → (" + (x2 - r.Left) + "," + (y2 - r.Top) + ")";
+            }
             else if (type == "scroll")
             {
                 string dir = ToStr(a, "direction") ?? "down";
@@ -544,6 +1106,68 @@ namespace NexusCu
             }
             else throw new Exception("Неизвестное действие " + type);
             return new Dictionary<string, object> { { "ok", true }, { "detail", detail } };
+        }
+
+        /// Fresh UIA rectangle must still lie on the approved window. A moved window makes the last screenshot's coordinates stale.
+        static void EnsureInside(AutomationElement el, Native.RECT r)
+        {
+            var b = el.Current.BoundingRectangle;
+            if (b.Width < 1 || b.Height < 1) throw new Exception("Элемент больше не виден. Нужен новый снимок, клик по старому снимку отменён.");
+            const int pad = 8;
+            if (b.Left < r.Left - pad || b.Top < r.Top - pad || b.Right > r.Right + pad || b.Bottom > r.Bottom + pad)
+                throw new Exception("Окно сдвинулось или элемент вышел за его границы. Действие отменено, нужен новый снимок.");
+        }
+
+        static bool PointIn(IntPtr h, Dictionary<string, object> a, string elKey, string xKey, string yKey, Native.RECT r, out int x, out int y)
+        {
+            x = 0; y = 0;
+            AutomationElement el = null;
+            if (a.ContainsKey(elKey) && a[elKey] != null)
+            {
+                List<AutomationElement> list;
+                if (!Cache.TryGetValue(h.ToInt64(), out list)) throw new Exception("Нет снимка этого окна");
+                int i = Convert.ToInt32(a[elKey]);
+                if (i < 0 || i >= list.Count) throw new Exception("Нет элемента #" + i);
+                el = list[i];
+            }
+            if (el != null)
+            {
+                EnsureInside(el, r);
+                var b = el.Current.BoundingRectangle;
+                x = (int)(b.X + b.Width / 2); y = (int)(b.Y + b.Height / 2);
+            }
+            else
+            {
+                if (!a.ContainsKey(xKey) || !a.ContainsKey(yKey) || a[xKey] == null || a[yKey] == null) return false;
+                double s; if (!ImageScale.TryGetValue(h.ToInt64(), out s) || s <= 0) s = 1.0;
+                x = r.Left + (int)(Convert.ToDouble(a[xKey]) / s); y = r.Top + (int)(Convert.ToDouble(a[yKey]) / s);
+            }
+            return x >= r.Left && y >= r.Top && x < r.Right && y < r.Bottom;
+        }
+
+        static Dictionary<string, object> Pointer()
+        {
+            Native.POINT p;
+            if (!Native.GetCursorPos(out p)) throw new Exception("Не удалось прочитать курсор");
+            var info = new Native.LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf(typeof(Native.LASTINPUTINFO)) };
+            if (!Native.GetLastInputInfo(ref info)) throw new Exception("Не удалось прочитать последнее действие пользователя");
+            return new Dictionary<string, object> { { "x", p.X }, { "y", p.Y }, { "tick", info.dwTime } };
+        }
+
+        static void Drag(int x1, int y1, int x2, int y2)
+        {
+            Native.SetCursorPos(x1, y1);
+            Thread.Sleep(30);
+            var down = new Native.INPUT { type = 0 }; down.U.mi = new Native.MOUSEINPUT { dwFlags = 0x0002u };
+            Native.SendInput(1, new[] { down }, Marshal.SizeOf(typeof(Native.INPUT)));
+            const int steps = 8;
+            for (int i = 1; i <= steps; i++)
+            {
+                Native.SetCursorPos(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps);
+                Thread.Sleep(16);
+            }
+            var up = new Native.INPUT { type = 0 }; up.U.mi = new Native.MOUSEINPUT { dwFlags = 0x0004u };
+            Native.SendInput(1, new[] { up }, Marshal.SizeOf(typeof(Native.INPUT)));
         }
 
         static void Click(int x, int y, string button, bool dbl)

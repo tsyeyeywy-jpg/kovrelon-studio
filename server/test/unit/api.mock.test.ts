@@ -1,4 +1,4 @@
-// MOCK TESTS: the full Nexus HTTP API over a real socket, with a MOCK Ollama backend.
+// MOCK TESTS: the full Kovrelon HTTP API over a real socket, with a MOCK Ollama backend.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,7 +6,7 @@ import path from 'node:path';
 import net from 'node:net';
 import http from 'node:http';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/app.js';
+import { buildMockApp as buildApp } from '../helpers/buildMockApp.js';
 import { loadConfig } from '../../src/config.js';
 import { startMockOllama } from '../helpers/mockOllama.js';
 import { tinyPng } from '../helpers/fixtures.js';
@@ -100,7 +100,7 @@ describe('[mock] security', () => {
     expect((await api('GET', '/api/health', undefined, { origin: 'https://evil.example' })).status).toBe(403);
     expect((await api('GET', '/api/health', undefined, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
   });
-  it('requires X-Nexus-Client for mutating requests (CSRF)', async () => {
+  it('requires X-Kovrelon-Client for mutating requests (CSRF)', async () => {
     expect((await api('POST', '/api/conversations', {}, { 'content-type': 'application/json' })).status).toBe(403);
   });
   it('sends a strict CSP', async () => {

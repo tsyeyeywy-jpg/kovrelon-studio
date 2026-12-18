@@ -43,7 +43,7 @@ const LANG_EXT: Record<string, string> = { html: 'html', xml: 'xml', css: 'css',
 export const extForLang = (lang: string) => LANG_EXT[lang.toLowerCase()] ?? 'txt';
 
 /** Phase 138: sources of the answer, so inline [n] citations can link to them. */
-export interface CiteSource { n: number; title: string; url?: string; site?: string; published?: string; fetched?: boolean; weak?: boolean }
+export interface CiteSource { n: number; title: string; url?: string; site?: string; published?: string; fetched?: boolean }
 export const Citations = createContext<Map<number, CiteSource> | null>(null);
 
 function CiteLink({ n }: { n: number }) {
@@ -52,7 +52,7 @@ function CiteLink({ n }: { n: number }) {
   if (!map) return <span>[{n}]</span>;
   if (!s || !s.url) return <span className="cite cite-bad" title="Такого источника нет среди прочитанных — ссылка не подтверждена">{n}</span>;
   return (
-    <a className={`cite ${s.weak ? 'cite-weak' : ''}`} href={s.url} target="_blank" rel="noopener noreferrer nofollow" title={`${s.title}${s.site ? ` — ${s.site}` : ''}${s.published ? ` · ${s.published}` : ''}${s.weak ? ' · слабая опора: слова фразы почти не встречаются в источнике' : ''}\n${s.url}`}>
+    <a className="cite" href={s.url} target="_blank" rel="noopener noreferrer nofollow" title={`${s.title}${s.site ? ` — ${s.site}` : ''}${s.published ? ` · ${s.published}` : ''}\n${s.url}`}>
       {n}
     </a>
   );

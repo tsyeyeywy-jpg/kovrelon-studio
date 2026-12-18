@@ -149,6 +149,18 @@ describe('[mock] Computer Use 0.9', () => {
     expect(t.helper.text).toBe('z');
   });
 
+  it('stop during the overlay delay cancels the pending click', async () => {
+    const t = setup();
+    const snapshot = t.helper.snapshot.bind(t.helper);
+    t.helper.snapshot = async hwnd => ({ ...await snapshot(hwnd), screenX: 100, screenY: 50 });
+    await t.call('computer_open_window', { title: 'Блокнот' });
+    t.cc.on('change', () => {
+      if (t.cc.status().chats[0]?.aim) setTimeout(() => t.cc.stopAll(), 10);
+    });
+    await expect(t.call('computer_click', { element: 1 })).rejects.toThrow('stopped');
+    expect(t.helper.acts).toHaveLength(0);
+  });
+
   it('launch: https opens without a question in task mode, a Steam game asks; the new window is verified', async () => {
     const t = setup();
     const u = await t.call('computer_launch', { url: 'https://www.google.com/search?q=nexus' });

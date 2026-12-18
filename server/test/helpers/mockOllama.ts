@@ -13,6 +13,8 @@ export interface MockModel {
   contextLength?: number;
   template?: string;
   modelInfo?: Record<string, unknown>;
+  /** Bytes reported by /api/tags (default 1e9 × position). */
+  size?: number;
   /** Newer Ollama /api/show `thinking` metadata. */
   thinking?: { values: (boolean | string)[]; default?: boolean | string };
 }
@@ -20,6 +22,12 @@ export interface MockModel {
 export interface MockState {
   models: MockModel[];
   loaded: string[];
+  /** MOCK: errors for the next /api/chat requests, one per request (e.g. a real Ollama error text). */
+  errorQueue?: string[];
+  /** MOCK: done_reason for a request (default "stop"). */
+  doneReasonFor?: (body: any) => string;
+  /** num_ctx each model was last asked for (reported by /api/ps like real Ollama). */
+  ctxOf?: Record<string, number>;
   requests: { path: string; body: any }[];
   /** Tokens streamed by /api/chat. */
   reply: string[];
@@ -35,6 +43,8 @@ export interface MockState {
   chatError?: string;
   /** Fail this many upcoming /api/chat requests with HTTP 500, then answer normally. */
   failNext?: number;
+  /** MOCK only: /api/chat waits on this promise after the body is recorded and before the first token. */
+  hold?: Promise<void>;
 }
 
 export async function startMockOllama(init: Partial<MockState> = {}) {
@@ -88,14 +98,14 @@ export async function startMockOllama(init: Partial<MockState> = {}) {
           name: m.name,
           model: m.name,
           modified_at: '2026-01-01T00:00:00Z',
-          size: 1e9 * (i + 1),
+          size: m.size ?? 1e9 * (i + 1),
           digest: `sha256:${i}`.padEnd(71, '0'),
           details: { format: 'gguf', family: m.family, parameter_size: '8B', quantization_level: 'Q4_K_M' },
         })),
       });
     if (url === '/api/ps')
       return json({
-        models: state.loaded.map((n) => ({ name: n, model: n, size: 6e9, size_vram: 4.5e9, digest: 'x', expires_at: '2026-01-01T00:05:00Z', context_length: 4096 })),
+        models: state.loaded.map((n) => ({ name: n, model: n, size: 6e9, size_vram: 4.5e9, digest: 'x', expires_at: '2026-01-01T00:05:00Z', context_length: state.ctxOf?.[n] ?? 4096 })),
       });
     if (url === '/api/show') {
       const m = find(body.model);
@@ -175,10 +185,15 @@ export async function startMockOllama(init: Partial<MockState> = {}) {
     if (url === '/api/chat') {
       const m = find(body.model);
       if (!m) return notFound(res, body.model);
+      if (typeof body.options?.num_ctx === 'number') (state.ctxOf ??= {})[body.model] = body.options.num_ctx;
       if (state.failNext && state.failNext > 0) {
         state.failNext--;
         res.writeHead(500, { 'content-type': 'application/json' });
         return res.end(JSON.stringify({ error: 'mock: model runner crashed' }));
+      }
+      if (state.errorQueue?.length) {
+        res.writeHead(500, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ error: state.errorQueue.shift() }));
       }
       if (state.chatError) {
         res.writeHead(500, { 'content-type': 'application/json' });
@@ -192,6 +207,7 @@ export async function startMockOllama(init: Partial<MockState> = {}) {
         res.writeHead(400, { 'content-type': 'application/json' });
         return res.end(JSON.stringify({ error: `"${m.name}" does not support images` }));
       }
+      if (state.hold) await state.hold;
       if (!state.loaded.includes(m.name)) state.loaded.push(m.name);
       res.writeHead(200, { 'content-type': 'application/x-ndjson' });
       let closed = false;
@@ -225,7 +241,7 @@ export async function startMockOllama(init: Partial<MockState> = {}) {
         created_at: new Date().toISOString(),
         message: { role: 'assistant', content: '' },
         done: true,
-        done_reason: 'stop',
+        done_reason: state.doneReasonFor?.(body) ?? 'stop',
         total_duration: 2_000_000_000,
         load_duration: 100_000_000,
         prompt_eval_count: 42,

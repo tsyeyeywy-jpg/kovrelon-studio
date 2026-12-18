@@ -1,15 +1,24 @@
 // MOCK Ollama + FAKE nvidia-smi (a script printing nvidia-smi's CSV format). No real GPU is used here:
 // these tests check plumbing (on-demand sampling, parsing, storage), not hardware numbers.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { vi, describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import type { FastifyInstance } from 'fastify';
-import { buildApp, type AppContext } from '../../src/app.js';
+import type { AppContext } from '../../src/app.js';
+import { buildMockApp as buildApp } from '../helpers/buildMockApp.js';
 import { loadConfig } from '../../src/config.js';
 import { startMockOllama } from '../helpers/mockOllama.js';
 import { parseNvidiaSmi, suggestPreset } from '../../src/services/monitor.js';
+
+// Windows does not interpret a shebang. Launch only this fixture via Node.
+vi.mock('node:child_process', async (importOriginal) => {
+  const proc = await importOriginal<typeof import('node:child_process')>();
+  return { ...proc, spawn: (cmd: string, args: string[], options: import('node:child_process').SpawnOptions) =>
+    process.platform === 'win32' && cmd.endsWith('fake-nvidia-smi.mjs')
+      ? proc.spawn(process.execPath, [cmd, ...args], options) : proc.spawn(cmd, args, options) };
+});
 
 let mock: Awaited<ReturnType<typeof startMockOllama>>;
 let app: FastifyInstance;

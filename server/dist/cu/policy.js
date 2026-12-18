@@ -14,7 +14,7 @@ export function classifyAction(mode, win, action, el) {
         return { risk: 'blocked', reason: `Элемента #${action.element} нет в последнем снимке окна` };
     if (action.type === 'type') {
         if (el?.password)
-            return { risk: 'blocked', reason: 'Поле пароля: вводите пароли сами, Nexus их не набирает' };
+            return { risk: 'blocked', reason: 'Поле пароля: вводите пароли сами, Kovrelon их не набирает' };
         if (action.text.length > 4000)
             return { risk: 'blocked', reason: 'Слишком длинный текст для ввода (больше 4000 символов)' };
         if (SHELLS.test(win.process))
@@ -44,6 +44,11 @@ export function classifyAction(mode, win, action, el) {
         if (action.button === 'right' || action.double)
             return { risk: 'routine', reason: `Клик по ${label.trim()}` };
         return { risk: 'routine', reason: `Клик по ${label.trim() || 'элементу'}` };
+    }
+    if (action.type === 'drag') {
+        if (el && !el.enabled)
+            return { risk: 'blocked', reason: 'Элемент недоступен (disabled)' };
+        return { risk: 'sensitive', reason: 'Перетаскивание может переместить файл или изменить интерфейс' };
     }
     if (action.type === 'scroll')
         return { risk: 'routine', reason: 'Прокрутка' };

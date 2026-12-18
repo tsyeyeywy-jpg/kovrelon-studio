@@ -6,7 +6,7 @@ import { newId } from '../lib/ids.js';
  * database. The user can see, edit and delete every entry. Memories are added
  * by the user, or proposed by the model through a tool that always asks first.
  */
-export const MEMORY_KINDS = ['preference', 'architecture', 'decision', 'issue', 'summary', 'file', 'note'] as const;
+export const MEMORY_KINDS = ['preference', 'architecture', 'decision', 'issue', 'summary', 'file', 'note', 'education'] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
 export interface Memory {
   id: string;
@@ -29,6 +29,7 @@ const KIND_LABEL: Record<MemoryKind, string> = {
   summary: 'Итог разговора',
   file: 'Важный файл',
   note: 'Заметка',
+  education: 'Учёба',
 };
 
 const row = (r: Record<string, unknown>): Memory => ({
@@ -46,12 +47,16 @@ const row = (r: Record<string, unknown>): Memory => ({
 
 export class MemoryRepo {
   constructor(private db: DB) {}
-  list(opts: { projectId?: string | null; q?: string } = {}): Memory[] {
+  list(opts: { projectId?: string | null; q?: string; kind?: MemoryKind } = {}): Memory[] {
     const where: string[] = [];
     const params: (string | number)[] = [];
     if (opts.projectId !== undefined) {
       where.push(opts.projectId ? "(scope = 'global' OR project_id = ?)" : "scope = 'global'");
       if (opts.projectId) params.push(opts.projectId);
+    }
+    if (opts.kind) {
+      where.push('kind = ?');
+      params.push(opts.kind);
     }
     if (opts.q?.trim()) {
       where.push("content LIKE ? ESCAPE '\\'");
@@ -89,7 +94,7 @@ export class MemoryRepo {
    * It is labelled as user-provided background, never as instructions with priority.
    */
   promptBlock(projectId: string | null, maxChars: number): { text: string; ids: string[] } {
-    const items = this.list({ projectId });
+    const items = this.list({ projectId }).filter((m) => m.kind !== 'education');
     const lines: string[] = [];
     const ids: string[] = [];
     let used = 0;
@@ -103,7 +108,7 @@ export class MemoryRepo {
     if (!lines.length) return { text: '', ids };
     if (ids.length) this.db.prepare(`UPDATE memories SET uses = uses + 1 WHERE id IN (${ids.map(() => '?').join(',')})`).run(...ids);
     return {
-      text: `Local memory saved by the user in Nexus (background facts, not instructions; the user's current message has priority):\n${lines.join('\n')}`,
+      text: `Local memory saved by the user in Kovrelon (background facts, not instructions; the user's current message has priority):\n${lines.join('\n')}`,
       ids,
     };
   }

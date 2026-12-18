@@ -16,11 +16,13 @@ import { ModelSettings } from './composer/ModelSettings';
 import { ContextRing } from './composer/ContextRing';
 import { WorkspaceMenu } from './composer/WorkspaceMenu';
 import { BoostMenu, PromptMenu, VoiceButton } from './composer/BoostMenu';
+import { VoicePanel } from './composer/VoicePanel';
 import { WebMenu } from './composer/WebMenu';
 import { ComputerMenu } from './composer/ComputerMenu';
+import { EducationMenu } from './composer/EducationMenu';
 import { ModeChips } from './composer/ModeChips';
 
-const DOC_ACCEPT = '.pdf,.docx,.txt,.md,.csv,.tsv,.json,.yaml,.yml,.log,.ini,.toml,.xml,.c,.h,.cpp,.cc,.hpp,.cs,.py,.js,.ts,.tsx,.jsx,.html,.css,.rs,.go,.java,.lua,.hlsl,.hlsli,.fx,.glsl,.vert,.frag,.comp,.shader,.sh,.ps1,.bat,.cmd,.cmake,.sql';
+const DOC_ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.csv,.tsv,.json,.yaml,.yml,.log,.ini,.toml,.xml,.c,.h,.cpp,.cc,.hpp,.cs,.py,.js,.ts,.tsx,.jsx,.html,.css,.rs,.go,.java,.lua,.hlsl,.hlsli,.fx,.glsl,.vert,.frag,.comp,.shader,.sh,.ps1,.bat,.cmd,.cmake,.sql';
 const MAX_DOCS = 8;
 
 const MAX_IMAGES = 8;
@@ -31,15 +33,28 @@ export function Composer() {
   const stop = useApp((s) => s.stop);
   const toast = useApp((s) => s.toast);
   const currentId = useApp((s) => s.currentId);
-  const busy = useApp((s) => !!s.stream && s.stream.conversationId === s.currentId);
+  const busy = useApp((s) => s.splitting || (!!s.stream && s.stream.conversationId === s.currentId));
   const model = useApp(selectCurrentModel);
   const [text, setText] = useState('');
+  const [voiceOpen, setVoiceOpen] = useState(false);
   // Prompt library «В новый чат» (Phase 108) inserts a template here.
   useEffect(() => {
     const h = (e: Event) => setText(String((e as CustomEvent).detail ?? ''));
     window.addEventListener('nexus:insert', h);
     return () => window.removeEventListener('nexus:insert', h);
   }, []);
+  const pendingInsert = useApp((s) => s.pendingInsert);
+  const pendingVoice = useApp((s) => s.pendingVoice);
+  useEffect(() => {
+    if (!pendingInsert) return;
+    setText((t) => (t.trim() ? `${t}\n\n${pendingInsert}` : pendingInsert));
+    useApp.setState({ pendingInsert: null });
+  }, [pendingInsert]);
+  useEffect(() => {
+    if (!pendingVoice) return;
+    setVoiceOpen(true);
+    useApp.setState({ pendingVoice: false });
+  }, [pendingVoice]);
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(0);
   const [drag, setDrag] = useState(false);
@@ -135,6 +150,7 @@ export function Composer() {
         addFiles([...e.dataTransfer.files]);
       }}
     >
+      {voiceOpen && <VoicePanel onClose={() => setVoiceOpen(false)} onInsert={(v) => (setText((t) => (t.trim() ? `${t} ${v}` : v)), ta.current?.focus())} />}
       {drag && <div className="absolute inset-x-4 inset-y-0 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-accent/10 text-sm">{t('chat.dropHere')}</div>}
       <div className="composer-box rounded-2xl border bg-panel/85 shadow-[0_14px_40px_-18px_rgb(0_0_0/0.7)] backdrop-blur transition-colors" style={{ borderColor: 'color-mix(in srgb, var(--accent) 30%, var(--line))' }}>
         {(atts.length > 0 || uploading > 0) && (
@@ -199,12 +215,13 @@ export function Composer() {
           )}
           <ToolsChip />
           <WebMenu draft={text} />
+          <EducationMenu />
           <ComputerMenu />
           <WorkspaceMenu />
           <BoostMenu />
           <div className="min-w-2 flex-1" />
           <PromptMenu onInsert={(p) => (setText((t) => (t.trim() ? `${t}\n\n${p}` : p)), ta.current?.focus())} />
-          <VoiceButton onText={(v) => (setText((t) => (t.trim() ? `${t} ${v}` : v)), ta.current?.focus())} />
+          <VoiceButton onOpen={() => setVoiceOpen(true)} onText={(v) => (setText((t) => (t.trim() ? `${t} ${v}` : v)), ta.current?.focus())} />
           {current && <ModelSettings plan={plan} />}
           <ContextRing />
         </div>

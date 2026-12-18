@@ -3,7 +3,7 @@ import type { ThinkSetting } from './types.js';
 
 /**
  * Reasoning effort as the user picks it. Only some of this is native to a
- * model; the rest is done by Nexus and is labelled as such:
+ * model; the rest is done by Kovrelon and is labelled as such:
  *  - native: the `think` value Ollama receives (level, on/off, or nothing);
  *  - passes: extra app-level verification passes (Ultra = 1, Max = 2);
  *  - numPredict: an output cap applied only when the user did not set one.
@@ -42,7 +42,7 @@ export function planReasoning(level: ReasoningLevel, profile: ModelProfile, mode
   const notes: string[] = [];
   const passes: ReasoningPlan['passes'] = level === 'ultra' ? 1 : level === 'max' ? 2 : 0;
   const cost: ReasoningPlan['cost'] = level === 'off' || level === 'low' ? 'lower' : level === 'medium' ? 'normal' : level === 'high' ? 'higher' : 'much_higher';
-  const numPredict = level === 'low' ? 4096 : undefined;
+  const numPredict = level === 'off' ? undefined : level === 'low' ? 4096 : level === 'medium' ? 8192 : level === 'high' ? 12288 : 8192;
   let think: ThinkSetting | undefined;
   const control = profile.thinkStyle;
 
@@ -58,7 +58,7 @@ export function planReasoning(level: ReasoningLevel, profile: ModelProfile, mode
       think = nearestLevel(levels, WANT[level]);
       const top = levels.reduce((a, b) => ((RANK[b] ?? 0) > (RANK[a] ?? 0) ? b : a));
       if ((level === 'ultra' || level === 'max') && think === top && (RANK[top] ?? 0) < WANT[level])
-        notes.push(`Нативный максимум модели — «${top}»; сверх него Nexus добавляет проверку ответа (${passes} доп. проход${passes > 1 ? 'а' : ''}).`);
+        notes.push(`Нативный максимум модели — «${top}»; сверх него Kovrelon добавляет проверку ответа (${passes} доп. проход${passes > 1 ? 'а' : ''}).`);
     }
   } else if (control === 'boolean') {
     think = level !== 'off';
@@ -66,9 +66,9 @@ export function planReasoning(level: ReasoningLevel, profile: ModelProfile, mode
   } else {
     think = undefined;
     notes.push(NATIVE_UNAVAILABLE);
-    if (passes) notes.push(`Выбранный уровень выполняется только средствами Nexus: ${passes} доп. проход${passes > 1 ? 'а' : ''} проверки ответа.`);
+    if (passes) notes.push(`Выбранный уровень выполняется только средствами Kovrelon: ${passes} доп. проход${passes > 1 ? 'а' : ''} проверки ответа.`);
   }
-  if (numPredict) notes.push(`Лимит вывода ${numPredict} токенов (если num_predict не задан вручную): быстрее, но длинный ответ может оборваться.`);
+  if (numPredict) notes.push(`Лимит вывода ${numPredict} токенов (если num_predict не задан вручную). Это потолок ответа, не уровень мышления модели.`);
   if (level === 'max') notes.push('Максимальный: ответ, затем критика и исправленная версия — примерно в 3 раза дольше; длинные рассуждения занимают контекст (больше памяти KV-кэша).');
   else if (level === 'ultra') notes.push('Сверхвысокий: ответ и проверка с исправлением — примерно в 2 раза дольше.');
   return { level, think, control, passes, numPredict, notes, cost };

@@ -16,9 +16,16 @@ beforeAll(() => {
   fs.writeFileSync(path.join(base, 'proj/.env'), 'KEY=1');
   fs.mkdirSync(path.join(base, 'proj/node_modules/x'), { recursive: true });
   fs.writeFileSync(path.join(base, 'proj/node_modules/x/i.js'), '// TODO: shadows');
-  fs.symlinkSync(path.join(base, 'secret'), path.join(base, 'proj/escape-dir'));
-  fs.symlinkSync(path.join(base, 'secret/passwords.txt'), path.join(base, 'proj/escape-file'));
-  fs.symlinkSync(path.join(base, 'proj/src'), path.join(base, 'proj/inner-link'));
+  const type = process.platform === 'win32' ? 'junction' : 'dir';
+  fs.symlinkSync(path.join(base, 'secret'), path.join(base, 'proj/escape-dir'), type);
+  try {
+    fs.symlinkSync(path.join(base, 'secret/passwords.txt'), path.join(base, 'proj/escape-file'));
+  } catch (e) {
+    if (process.platform !== 'win32' || (e as NodeJS.ErrnoException).code !== 'EPERM') throw e;
+    // Restricted Windows accounts can still create real directory junctions.
+    fs.symlinkSync(path.join(base, 'secret'), path.join(base, 'proj/escape-file'), 'junction');
+  }
+  fs.symlinkSync(path.join(base, 'proj/src'), path.join(base, 'proj/inner-link'), type);
   ws = new Workspace(path.join(base, 'proj'));
 });
 afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -77,7 +84,7 @@ describe('[real] workspace boundary', () => {
   });
   it('refuses system folders, drive roots and the whole home folder as workspaces', () => {
     expect(forbiddenRoot('/')).toMatch(/корень/);
-    expect(forbiddenRoot('/etc/nginx')).toMatch(/Системные/);
+    expect(forbiddenRoot(process.platform === 'win32' ? 'C:/Windows/System32' : '/etc/nginx')).toMatch(/Системные/);
     expect(forbiddenRoot(os.homedir())).toMatch(/домашнюю/);
     expect(forbiddenRoot(path.join(os.homedir(), '.ssh'))).toMatch(/учётные/);
     expect(forbiddenRoot(path.join(base, 'proj'))).toBeNull();

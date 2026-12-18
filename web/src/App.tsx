@@ -25,6 +25,7 @@ const KnowledgePage = lazy(() => import('./pages/KnowledgePage'));
 const ArenaPage = lazy(() => import('./pages/ArenaPage'));
 const PromptsPage = lazy(() => import('./pages/PromptsPage'));
 const ComputerPage = lazy(() => import('./pages/ComputerPage'));
+const EducationPage = lazy(() => import('./pages/EducationPage'));
 
 export function App() {
   const { init, view, panels, togglePanel, newConversation, stop, stream, refreshStatus, settings, paletteOpen, setPalette } = useApp();
@@ -84,6 +85,7 @@ export function App() {
             {view === 'arena' && <ArenaPage />}
             {view === 'prompts' && <PromptsPage />}
             {view === 'computer' && <ComputerPage />}
+            {view === 'education' && <EducationPage />}
           </Suspense>
         </div>
         <StatusBar />
@@ -150,8 +152,11 @@ function CommandPalette({ onClose }: { onClose(): void }) {
   useEffect(() => {
     const term = q.trim();
     if (term.length < 2) return setFound(null);
-    const h = setTimeout(() => api.search(term).then(setFound).catch(() => setFound(null)), 220);
-    return () => clearTimeout(h);
+    const controller = new AbortController();
+    const h = setTimeout(() => api.search(term, controller.signal).then(setFound).catch(() => {
+      if (!controller.signal.aborted) setFound(null);
+    }), 220);
+    return () => { controller.abort(); clearTimeout(h); };
   }, [q]);
   const cmds = useMemo(() => {
     const base = [
@@ -166,6 +171,7 @@ function CommandPalette({ onClose }: { onClose(): void }) {
       { label: 'Скрыть/показать список чатов', hint: 'Ctrl+[', run: () => togglePanel('left') },
       { label: 'Инспектор (модель, параметры, оборудование)', hint: 'Ctrl+]', run: () => togglePanel('right') },
       { label: 'Computer Use', run: () => setView('computer') },
+      { label: 'Учёба', run: () => setView('education') },
       ...conversations.slice(0, 50).map((c) => ({ label: `💬 ${c.title}`, hint: c.model ?? '', run: () => openConversation(c.id) })),
     ];
     const local = base.filter((c) => c.label.toLowerCase().includes(q.toLowerCase()));
@@ -174,7 +180,8 @@ function CommandPalette({ onClose }: { onClose(): void }) {
     const extra = [
       ...found.messages.map((m) => ({ label: `🔎 ${m.snippet}`, hint: m.title, run: () => openConversation(m.conversationId) })),
       ...found.projects.map((p) => ({ label: `📁 ${p.name}`, hint: p.root, run: () => openInProject({ projectId: p.id }) })),
-      ...found.symbols.map((s) => ({ label: `ƒ ${s.name}`, hint: `${s.project ?? ''} ${s.path}:${s.line}`, run: () => s.projectId && openInProject({ projectId: s.projectId, path: s.path, line: s.line }) })),
+      ...found.files.map((f) => ({ label: `[${f.rootName}] ${f.relativePath}${f.line ? ':' + f.line : ''}`, hint: `${f.project} · ${f.text}`, run: () => openInProject({ projectId: f.projectId, path: `${f.rootId}:${f.relativePath}`, line: f.line }) })),
+      ...found.symbols.map((s) => ({ label: `ƒ ${s.name}`, hint: `${s.project ?? ''} [${s.rootName}] ${s.relativePath}:${s.line}`, run: () => s.projectId && openInProject({ projectId: s.projectId, path: s.path, line: s.line }) })),
       ...found.memories.map((m) => ({ label: `🧠 ${m.content}`, hint: 'память', run: () => setView('memory') })),
       ...found.conversations.map((c) => ({ label: `💬 ${c.title}`, hint: c.model ?? '', run: () => openConversation(c.id) })),
     ].filter((c) => !seen.has(c.label));
