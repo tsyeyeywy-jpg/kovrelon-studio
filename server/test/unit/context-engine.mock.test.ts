@@ -1,5 +1,5 @@
 // Context Engine tests. Planner/estimates are pure functions fed with RTX 3060 12 GB numbers measured
-// on the user's machine (ROOT_CAUSE_ANALYSIS.md); the chat flow runs against the MOCK Ollama server.
+// on the user's machine (docs/reports/ROOT_CAUSE_ANALYSIS.md); the chat flow runs against the MOCK Ollama server.
 // They do not load Gemma or touch CUDA: they prove the logic, not the hardware.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';

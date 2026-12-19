@@ -35,7 +35,8 @@ const copy = (from, to) => fs.cpSync(path.join(root, from), path.join(out, to), 
 copy('server/dist', 'server/dist');
 copy('server/assets', 'server/assets');
 copy('web/dist', 'web/dist');
-for (const f of ['LICENSE', 'THIRD_PARTY_LICENSES.md']) if (fs.existsSync(path.join(root, f))) fs.copyFileSync(path.join(root, f), path.join(out, f));
+for (const f of ['LICENSE', 'NOTICE']) if (fs.existsSync(path.join(root, f))) fs.copyFileSync(path.join(root, f), path.join(out, f));
+if (fs.existsSync(path.join(root, 'licenses', 'THIRD_PARTY.md'))) fs.copyFileSync(path.join(root, 'licenses', 'THIRD_PARTY.md'), path.join(out, 'THIRD_PARTY_LICENSES.md'));
 
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'server', 'package.json'), 'utf8'));
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));

@@ -1,6 +1,6 @@
 # Kovrelon Studio — единое техническое задание
 
-Объединение трёх ТЗ: «Context Engine & Memory Optimization», «Где остановились / что чинить дальше» и «Advanced Agent Platform 1.0». Повторы слиты, порядок — от критичного к развитию. Статус на 18.12.2026 (версия исходников `1.0.0-rc.2`) — по коду, а не по ощущениям: **готово** = есть код и автотесты; **частично** = основа есть, пунктов ТЗ не хватает; **нет** = не начато. Проверки на RTX 3060 и Ollama описаны в TEST_REPORT.md.
+Объединение трёх ТЗ: «Context Engine & Memory Optimization», «Где остановились / что чинить дальше» и «Advanced Agent Platform 1.0». Повторы слиты, порядок — от критичного к развитию. Статус на 18.12.2026 (версия исходников `1.0.0-rc.2`) — по коду, а не по ощущениям: **готово** = есть код и автотесты; **частично** = основа есть, пунктов ТЗ не хватает; **нет** = не начато. Проверки на RTX 3060 и Ollama описаны в TEST_REPORT.md в этой же папке.
 
 Рабочая папка: `D:\nexus-ai-studio-main` (папка на диске не переименована). Железо: RTX 3060 12 ГБ, Ryzen 7 5700X, 32 ГБ RAM, Windows 11, Ollama 0.40.24, `gemma4:26b` (25.2B, Q4_K_M, ≈18 ГБ, контекст карточки 262144). Вторая машина: RTX 4050 6 ГБ.
 
@@ -88,7 +88,7 @@
 - Безопасность: изоляция папок, path traversal, подтверждения, контекстная изоляция Electron — **было**; отчёт `SECURITY_REPORT.md` **нет**.
 - Plugin SDK / MCP: **нет**.
 - Тесты: 292 unit/mock (server) + 9 (web) проходят; e2e Electron и тесты на живой Ollama — **нет**.
-- Документы релиза: `CHANGELOG.md`, `KNOWN_LIMITATIONS.md`, `CONTEXT_ENGINE_REPORT.md` есть; `ARCHITECTURE.md`, `SKILLS_DOCUMENTATION.md`, `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `TEST_REPORT.md`, `RELEASE_NOTES_V1.0.md` — **нет**.
+- Документы релиза: `CHANGELOG.md`, `docs/KNOWN_LIMITATIONS.md`, `docs/reports/CONTEXT_ENGINE_REPORT.md` есть; `ARCHITECTURE.md`, `SKILLS_DOCUMENTATION.md`, `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `TEST_REPORT.md`, `RELEASE_NOTES_V1.0.md` — **нет**.
 
 ## Проверки перед сдачей (из всех ТЗ)
 

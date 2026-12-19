@@ -63,7 +63,7 @@ Headless Chrome против mock-Ollama, ошибок в консоли не б
 - Electron 45 на Linux под Xvfb: окно, свой сервер, мост `nexusDesktop`, запреты, мягкая остановка, подключение к уже запущенному серверу (после закрытия он продолжает работать).
 
 ## Реально измерено на железе пользователя
-- Ноутбук RTX 4050 Laptop 6 ГБ (через Remote Control): скорость qwen3:4b, gemma3:4b и qwen2.5-coder:3b, по одному замеру (см. DEVELOPMENT_PROGRESS.md).
+- Ноутбук RTX 4050 Laptop 6 ГБ (через Remote Control): скорость qwen3:4b, gemma3:4b и qwen2.5-coder:3b, по одному замеру (см. reports/DEVELOPMENT_PROGRESS.md).
 - Основной ПК RTX 3060 12 ГБ: **не измерялся** из этой среды.
 
 ## Не проверено

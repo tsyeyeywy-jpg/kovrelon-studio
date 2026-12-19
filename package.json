@@ -4,6 +4,15 @@
   "private": true,
   "description": "Kovrelon Studio — local-first AI development environment for Ollama",
   "license": "MIT",
+  "author": "Kovrelon Studio contributors",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tsyeyeywy-jpg/kovrelon-studio.git"
+  },
+  "homepage": "https://github.com/tsyeyeywy-jpg/kovrelon-studio",
+  "bugs": {
+    "url": "https://github.com/tsyeyeywy-jpg/kovrelon-studio/issues"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
