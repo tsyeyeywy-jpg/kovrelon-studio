@@ -1,6 +1,6 @@
-param([switch]$ComputerUser6,[switch]$AgentRuntime)
+param([switch]$ComputerUser6,[switch]$AgentRuntime,[switch]$LocalSearch)
 $ErrorActionPreference = 'Stop'
-$output = if ($AgentRuntime) {'release-agent'} elseif ($ComputerUser6) {'release-cu6'} else {'release-studio'}
+$output = if ($LocalSearch) {'release-search'} elseif ($AgentRuntime) {'release-agent'} elseif ($ComputerUser6) {'release-cu6'} else {'release-studio'}
 Push-Location -LiteralPath $PSScriptRoot
 try {
     if (!(Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path 'data\rust-tools\cargo\bin\cargo.exe')) {
@@ -22,7 +22,8 @@ try {
     Set-Location studio-pack
     Invoke-StudioBuildStep ../node_modules/.bin/electron-builder.cmd --win --x64 --dir "--config.directories.output=../$output" "--config.electronVersion=$electronVersion" --config.electronDist=../node_modules/electron/dist
     Set-Location ..
-    if ($AgentRuntime) { Invoke-StudioBuildStep node scripts/installer.mjs --agent --fast }
+    if ($LocalSearch) { Invoke-StudioBuildStep node scripts/installer.mjs --search --fast }
+    elseif ($AgentRuntime) { Invoke-StudioBuildStep node scripts/installer.mjs --agent --fast }
     elseif ($ComputerUser6) { Invoke-StudioBuildStep node scripts/installer.mjs --cu6 --fast }
     else { Invoke-StudioBuildStep node scripts/installer.mjs --studio --fast }
 } finally {

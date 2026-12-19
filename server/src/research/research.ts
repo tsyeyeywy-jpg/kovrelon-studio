@@ -8,6 +8,7 @@
  *  - snippets alone are never presented as read pages (`fetched: false` sources are marked);
  *  - every limit hit, refusal and failure is returned in `notes`.
  */
+import { publicFetch,publicURL } from './publicFetch.js';
 import { extractDocument } from '../docs/extract.js';
 import { bestPassages, extractHtml, normDate, tokens, type PageMeta } from './extract.js';
 import { PROVIDER_INFO, searchProvider, type ProviderConfig, type SearchHit, type SearchProviderId } from './providers.js';
@@ -24,6 +25,7 @@ export const LEVELS: Record<ResearchLevel, { queries: number; results: number; p
 };
 
 export interface ResearchSource {
+  engine?:string; fetchedAt?:number; cached?:boolean;
   n: number;
   url: string;
   title: string;
@@ -43,6 +45,7 @@ export interface ResearchSource {
 }
 export type ResearchProgress = { stage: 'plan' | 'search' | 'open' | 'extract' | 'compare' | 'answer'; label: string; detail?: string; done?: number; total?: number };
 export interface ResearchResult {
+  keyless?:boolean; evidence?:number; searxng?:boolean;
   provider: SearchProviderId;
   engine: string;
   mode: ResearchMode;
@@ -69,8 +72,6 @@ export interface ResearchDeps {
 
 const UA = 'KovrelonStudio/0.9 (+local desktop app; research)';
 const MAX_BYTES = 4_000_000;
-
-const PRIVATE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1\]?$|\[?f[cd][0-9a-f]{2}:|\[?fe80:)/i;
 
 export function normalizeUrl(u: string) {
   try {
@@ -106,19 +107,26 @@ async function robotsAllow(f: typeof fetch, url: URL, signal: AbortSignal): Prom
       rules = [];
     }
     c = { at: Date.now(), rules };
+    if(robotsCache.size>=256)robotsCache.delete(robotsCache.keys().next().value!);
     robotsCache.set(key, c);
   }
   return !c.rules.some((p) => p !== '/' ? url.pathname.startsWith(p) : true);
 }
 
 export async function readPage(url: string, deps: Pick<ResearchDeps, 'fetchImpl' | 'allowLocal'>, signal: AbortSignal): Promise<PageMeta> {
-  const f = deps.fetchImpl ?? fetch;
-  const u = new URL(url);
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Только http(s)');
-  if (PRIVATE.test(u.hostname) && !deps.allowLocal) throw new Error('Адреса локальной сети не открываются');
-  if (!(await robotsAllow(f, u, signal))) throw new Error('Сайт запрещает автоматическое чтение этой страницы (robots.txt)');
-  const r = await f(url, { headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,text/plain;q=0.8' }, redirect: 'follow', signal: AbortSignal.any([AbortSignal.timeout(15_000), signal]) });
-  if (r.status === 401 || r.status === 403) throw new Error(`Доступ закрыт (HTTP ${r.status}): нужен вход или сайт не пускает программы`);
+  const f = deps.fetchImpl ?? (deps.allowLocal ? fetch : publicFetch);
+  let r:Response;
+  signal=AbortSignal.any([signal,AbortSignal.timeout(15000)]);
+  for(let hop=0;;hop++){
+    if(hop>4)throw Error('BLOCKED: redirect limit');
+    const u=deps.allowLocal?new URL(url):publicURL(url);
+    if (!(await robotsAllow(f, u, signal))) throw new Error('BLOCKED: robots.txt');
+    r = await f(url, { headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,text/plain;q=0.8' }, redirect: 'manual', signal });
+    if(![301,302,303,307,308].includes(r.status))break;
+    const next=r.headers.get('location');if(!next)throw Error('BLOCKED: redirect');
+    url=new URL(next,u).href;
+  }
+  if(r.status===403||r.status===401)throw Error('BLOCKED: '+(/captcha|challenge-platform/i.test((await r.text()).slice(0,20000))?'captcha':'HTTP '+r.status));
   if (r.status === 429) throw new Error('Сайт ограничил частоту запросов (HTTP 429)');
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const len = Number(r.headers.get('content-length') ?? 0);
@@ -135,7 +143,8 @@ export async function readPage(url: string, deps: Pick<ResearchDeps, 'fetchImpl'
   const html = buf.toString('utf8');
   if (/html|xml/.test(type) || /<html/i.test(html.slice(0, 600))) {
     const m = extractHtml(html, final);
-    if (/captcha|are you a robot|подтвердите, что вы не робот/i.test(m.text.slice(0, 2000)) && m.text.length < 3000) throw new Error('Сайт показал проверку на робота; Kovrelon её не обходит');
+    if (/captcha|are you a robot|verify you are human|подтвердите, что вы не робот|just a moment/i.test(m.title+' '+m.text.slice(0,700)) && m.text.length < 3000) throw new Error('BLOCKED: captcha');
+    if(!m.text.trim()||m.text.length<600&&/enable javascript|requires javascript|включите javascript|^(?:loading|загрузка)[. …]*$/i.test(m.text)) throw Error('BLOCKED: JS-only');
     return m;
   }
   return { url: final, title: final, site: new URL(final).hostname, text: html, kind: 'text' };

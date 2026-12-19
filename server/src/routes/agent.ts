@@ -20,7 +20,7 @@ export async function agentRoutes(app: FastifyInstance, ctx: AppContext) {
       .strict()
       .safeParse(req.body);
     if (!b.success) return reply.code(400).send({ error: 'Validation failed', issues: b.error.issues });
-    if (b.data.settings.mcpId && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip))
+    if ((b.data.settings.webSearch||b.data.settings.mcpId) && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip))
       return reply.code(403).send({ error: 'Только локальный клиент' });
     if (!projects.get(b.data.projectId)) return reply.code(404).send({ error: 'Проект не найден' });
     if (b.data.settings.mode === 'bypass' && !b.data.settings.confirmBypass)

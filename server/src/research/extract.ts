@@ -3,7 +3,7 @@
  * assessment needs (site name, title, author, publication date). HTML and PDF. No JavaScript is run,
  * no cookies or credentials are sent; pages behind a sign-in are reported as unavailable.
  */
-import { htmlToText } from '../services/web.js';
+import { mainText } from './html.js';
 
 export interface PageMeta {
   url: string;
@@ -50,9 +50,7 @@ export function extractHtml(html: string, url: string): PageMeta {
   const modified = normDate(meta(html, ['article:modified_time', 'og:updated_time', 'dateModified', 'last-modified', 'updated_at']) ?? jsonLdDate(html, 'dateModified'));
   const author = meta(html, ['author', 'article:author', 'citation_author', 'dc.creator']) ?? jsonLdDate(html, 'author');
   // Main content: <main> or <article> when present (drops navigation and footers), else the body.
-  const main = /<main[\s\S]*?<\/main>/i.exec(html)?.[0] ?? /<article[\s\S]*?<\/article>/i.exec(html)?.[0] ?? html;
-  const cleaned = main.replace(/<(nav|header|footer|aside|form)[\s\S]*?<\/\1>/gi, ' ');
-  return { url, title: decode(title), site: decode(site), author: author ? decode(author).slice(0, 120) : undefined, published, modified, text: htmlToText(cleaned), kind: 'html' };
+  return { url, title: decode(title), site: decode(site), author: author ? decode(author).slice(0, 120) : undefined, published, modified, text: mainText(html), kind: 'html' };
 }
 
 const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();

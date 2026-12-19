@@ -120,9 +120,11 @@ export const SettingsSchema = z.object({
    */
   research: z
     .object({
-      provider: z.enum(['google', 'serpapi', 'brave', 'searxng', 'duckduckgo']).default('google'),
+      provider: z.enum(['google', 'serpapi', 'brave', 'searxng', 'duckduckgo']).default('searxng'),
       googleCx: z.string().max(200).default(''),
-      searxngUrl: z.string().max(500).default(''),
+      searxngUrl: z.string().max(500).default('http://127.0.0.1:11888'),
+      fetchLimit: z.number().int().min(1000).max(40000).default(12000),
+      evidenceBudget:z.number().int().min(256).max(8000).default(2000),
       /** Level for Google Search / Technical Documentation; Deep Research uses `deepLevel`, Automatic uses `quick`. */
       level: z.enum(['quick', 'standard', 'deep', 'maximum']).default('standard'),
       deepLevel: z.enum(['deep', 'maximum']).default('deep'),
@@ -131,7 +133,7 @@ export const SettingsSchema = z.object({
       /** Keep a local history of search queries (deletable). */
       history: z.boolean().default(true),
     })
-    .default({ provider: 'google', googleCx: '', searxngUrl: '', level: 'standard', deepLevel: 'deep', modelQueries: true, history: true }),
+    .default({ provider: 'searxng', googleCx: '', searxngUrl: 'http://127.0.0.1:11888', fetchLimit:12000,evidenceBudget:2000, level: 'standard', deepLevel: 'deep', modelQueries: true, history: true }),
   /**
    * Computer Use (0.9). `enabled: false` is the "Disabled" mode of the composer menu; `confirm` is
    * observe (read-only), assist (every action confirmed) or task (only significant side effects confirmed).

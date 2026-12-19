@@ -30,10 +30,10 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
       <button className="flex w-full items-center gap-2 px-3 py-2 text-left" onClick={() => setOpenP(!openP)} aria-expanded={openP}>
         <ChevronRight size={13} className={`text-faint transition-transform ${openP ? 'rotate-90' : ''}`} />
         <Globe size={14} style={{ color: 'var(--accent-soft)' }} />
-        <span className="font-medium">Источники ({read.length}{kb.length ? ` + ${kb.length} из базы знаний` : ''})</span>
+        <span className="font-medium">{r?.keyless?'Поиск → Источники → Извлечение':'Источники'} ({read.length}{kb.length ? ` + ${kb.length} из базы знаний` : ''})</span>
         {r && <span className="text-faint">· {r.engine} · {LEVEL[r.level] ?? r.level} · {r.domains} независ. сайт(а) · {(r.ms / 1000).toFixed(1)} с</span>}
         <div className="flex-1" />
-        {check && (check.invalid.length || check.unverifiedApis.length) ? <span className="badge badge-warn"><AlertTriangle size={11} /> есть непроверенное</span> : check && check.cited.length ? <span className="badge badge-ok"><ShieldCheck size={11} /> ссылки проверены</span> : null}
+        {check && (check.invalid.length || check.unverifiedApis.length) ? <span className="badge badge-warn"><AlertTriangle size={11} /> есть непроверенное</span> : check && check.cited.length ? <span className="badge badge-ok"><ShieldCheck size={11} /> URL совпадают</span> : null}
       </button>
       {!openP && read.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
@@ -46,6 +46,11 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
       )}
       {openP && (
         <div className="space-y-2 border-t border-line-soft p-3">
+          {r?.keyless && <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span className={r.searxng?'badge badge-ok':'badge badge-warn'}>SearXNG · {r.searxng?'запущен':'недоступен'}</span>
+            <span>{r.queries.length} запр. · {r.evidence??0} фрагм.</span>
+            <span>{Array.from(new Set(web.map(s=>s.engine).filter(Boolean))).join(' · ')}</span>
+          </div>}
           {check && (check.invalid.length > 0 || check.unverifiedApis.length > 0 || check.weak.length > 0) && (
             <div className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-warn">
               {check.invalid.length > 0 && <div>Ссылки на источники, которых нет: {check.invalid.map((n) => `[${n}]`).join(', ')} — эти утверждения не подтверждены.</div>}
@@ -61,12 +66,12 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
             <details className="text-muted">
               <summary className="cursor-pointer text-faint">Не открылись ({failed.length}) — не использованы как источники</summary>
               <ul className="mt-1 space-y-0.5 pl-4">
-                {failed.map((s) => <li key={s.url} className="truncate"><a className="underline" href={s.url} target="_blank" rel="noreferrer">{s.site ?? s.url}</a> — {s.error ?? 'не открыт'}</li>)}
+                {failed.map((s) => <li key={s.url} className="break-words"><a className="underline" href={s.url} target="_blank" rel="noreferrer">{s.title}</a> · {s.engine} · {s.error==='timeout'?'timeout':'blocked · '+s.error}<div className="text-faint">{s.url} · {s.snippet}</div></li>)}
               </ul>
             </details>
           )}
           {r && (
-            <details className="text-muted">
+            <details className="text-muted" open={r.keyless}>
               <summary className="cursor-pointer text-faint">Как искали: {r.queries.length} запрос(ов), {r.requests} обращений к сети</summary>
               <ul className="mt-1 list-disc pl-5">{r.queries.map((q) => <li key={q}>{q}</li>)}</ul>
               {r.notes.length > 0 && <ul className="mt-1 list-disc pl-5 text-warn">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
@@ -90,10 +95,13 @@ function SourceCard({ s }: { s: Src }) {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-medium text-text">{s.title}</span>
             <span className="text-faint">{s.site}</span>
+            {s.engine&&<span className="badge badge-ok">ok · {s.engine}{!s.passages?.length?' · без фрагментов':''}{s.cached?' · кэш':''}</span>}
+            {s.fetchedAt&&<span className="text-faint">Прочитано {new Date(s.fetchedAt).toLocaleString('ru-RU')}</span>}
             {s.published && <span className="text-faint">· {s.published}</span>}
             {s.outdated && <span className="badge badge-warn">может быть устаревшим</span>}
           </div>
           <a className="block truncate text-[11.5px] text-cyan hover:underline" href={s.url} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => desktop() && (e.preventDefault(), open(s.url!))}>{s.url}</a>
+          {!s.passages?.length&&s.snippet&&<p className="text-muted">{s.snippet}</p>}
           {s.passages?.[0] && <blockquote className="mt-1.5 border-l-2 border-line pl-2.5 text-muted">«{s.passages[0].slice(0, 360)}{s.passages[0].length > 360 ? '…' : ''}»</blockquote>}
           {s.quality && <div className="mt-1.5"><span className={TIER_CLS(s.quality.tier)}>{s.quality.label}</span></div>}
         </div>

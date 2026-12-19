@@ -203,6 +203,7 @@ export interface AgentSettings {
   roles?:{planner?:string;reviewer?:string;auto:boolean};
   criteria?:string;
   temperature?:number;
+  webSearch?:boolean;
   mcpId?:string;
   maxErrors?:number;
   modelTimeoutMs?:number;
@@ -489,7 +490,7 @@ export interface Settings {
   themePreset?: ThemePreset;
   uiScale?: number;
   computerUse?: CuSettings;
-  research?: { provider: SearchProviderId; googleCx: string; searxngUrl: string; level: 'quick' | 'standard' | 'deep' | 'maximum'; deepLevel: 'deep' | 'maximum'; modelQueries: boolean; history: boolean };
+  research?: { provider: SearchProviderId; googleCx: string; searxngUrl: string; fetchLimit?:number; evidenceBudget?:number; level: 'quick' | 'standard' | 'deep' | 'maximum'; deepLevel: 'deep' | 'maximum'; modelQueries: boolean; history: boolean };
   knowledge?: { model: string | null; topK: number };
   voice?: { ttsVoice: string; rate: number; autoSpeak: boolean; language: string; deviceId?: string; silenceMs?: number; maxSec?: number; sensitivity?: number; volume?: number; mode?: 'dictate' | 'talk' | 'command'; wake?: boolean };
   perfProfile?: 'balanced' | 'performance' | 'quiet';
@@ -589,7 +590,7 @@ export interface CuChatEntry {
  conversationId: string; windows: string[]; apps: string[]; screens: number[]; current: string | null; running: boolean; paused: false | 'pause' | 'user'; op: string | null; pending: { text: string; risk: string; reason: string } | null; startedAt: number | null; actions: number; history: CuChatAction[]; hasPreview: boolean; previewAt?: number | null; errors?: number; shots?: { at: number; hash: string; title: string }[]; dpi?: number | null; monitors?: number; previewFrame?:{x:number;y:number;width:number;height:number}|null; frame?: { x: number; y: number; width: number; height: number; dpi: number } | null; metrics: { snapshots: number; captureMsTotal: number; lastCaptureMs: number; bytesSent: number; lastBytes: number; imagesSent: number; imagesSkipped: number; visionDescriptions: number } }
 export interface CuChatStatus { available: { ok: boolean; reason?: string }; active: boolean; chats: CuChatEntry[] }
 export type SearchProviderId = 'google' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
-export interface ResearchInfo { enabled: boolean; provider: SearchProviderId; protection: string; providers: { id: SearchProviderId; name: string; engine: string; needs: string[]; pricing: string; limits: string; docs: string; warning?: string; hasKey: boolean | null; configured: boolean }[]; levels: Record<string, { label: string; seconds: number; requests: number; pages: number; rounds: number }> }
+export interface ResearchInfo { local?:{running:boolean;backend:string;ms:number;detail:string}; enabled: boolean; provider: SearchProviderId; protection: string; providers: { id: SearchProviderId; name: string; engine: string; needs: string[]; pricing: string; limits: string; docs: string; warning?: string; hasKey: boolean | null; configured: boolean }[]; levels: Record<string, { label: string; seconds: number; requests: number; pages: number; rounds: number }> }
 
 export interface GitHubAccount { login: string; name: string | null; avatar: string | null; scopes: string[]; method: 'device' | 'pat'; expiresAt: number | null; needsReauth: boolean; active: boolean }
 export interface GitHubStatus { configured: boolean; clientIdSource: 'settings' | 'env' | null; connected: boolean; login?: string; scopes?: string[]; account: GitHubAccount | null; accounts: GitHubAccount[]; protection: 'dpapi' | 'file-key'; scopeInfo: Record<string, string> }
@@ -597,8 +598,8 @@ export interface DeviceFlow { id: string; userCode: string; verificationUri: str
 
 
 // ---- 0.8 (Phases 98–110)
-export interface WorkflowSource { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string; n?: number; site?: string; published?: string; modified?: string; author?: string; quality?: { tier: number; kind: string; label: string }; outdated?: boolean; passages?: string[] }
-export interface ResearchSummary { provider: string; engine: string; mode: string; level: string; queries: string[]; requests: number; ms: number; domains: number; notes: string[]; check?: { cited: number[]; invalid: number[]; weak: { sentence: string; n: number }[]; unverifiedApis: string[]; uncited: number[] } }
+export interface WorkflowSource { engine?:string;fetchedAt?:number;cached?:boolean; kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string; n?: number; site?: string; published?: string; modified?: string; author?: string; quality?: { tier: number; kind: string; label: string }; outdated?: boolean; passages?: string[] }
+export interface ResearchSummary { keyless?:boolean;evidence?:number;searxng?:boolean; provider: string; engine: string; mode: string; level: string; queries: string[]; requests: number; ms: number; domains: number; notes: string[]; check?: { cited: number[]; invalid: number[]; weak: { sentence: string; n: number }[]; unverifiedApis: string[]; uncited: number[] } }
 export interface Checkpoint { id: string; label: string; conversationId: string | null; messageId: string | null; createdAt: number; rolledBackAt: number | null; files: { path: string; versionId: string; existedBefore: boolean }[] }
 export interface TimelineEvent { at: number; messageId: string; kind: string; title: string; status: string; detail?: string; ms?: number; files?: string[]; model?: string | null }
 export interface KbDoc { id: string; name: string; kind: string; source: string; bytes: number; chunks: number; embedModel: string; dims: number; createdAt: number }

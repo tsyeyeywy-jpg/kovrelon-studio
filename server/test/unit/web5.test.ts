@@ -12,10 +12,10 @@ const svc = (patch: Record<string, unknown>) => {
 };
 
 describe('[unit] web search 5.0', () => {
-  it('Google without a key falls back to DuckDuckGo with a note; a configured SearXNG is kept', async () => {
+  it('Google without a key falls back to SearXNG with a note; a configured SearXNG is kept', async () => {
     const g = await svc({ provider: 'google' }).effectiveProvider();
-    expect(g.provider).toBe('duckduckgo');
-    expect(g.note).toMatch(/DuckDuckGo/);
+    expect(g.provider).toBe('searxng');
+    expect(g.note).toMatch(/SearXNG/);
     const x = await svc({ provider: 'searxng', searxngUrl: 'http://127.0.0.1:8080' }).effectiveProvider();
     expect(x).toEqual({ provider: 'searxng', note: null });
   });

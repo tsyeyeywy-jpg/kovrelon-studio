@@ -9,7 +9,10 @@ import { googleSearchUrl } from '../research/providers.js';
 export async function researchRoutes(app: FastifyInstance, ctx: AppContext) {
   const r = ctx.research;
   const Provider = z.enum(['google', 'serpapi', 'brave', 'searxng', 'duckduckgo']);
-  app.get('/api/research/info', async () => r.info());
+  app.get('/api/research/info', async () => {
+    if(ctx.settings.get().network.web)await r.local.health();
+    return r.info();
+  });
 
   /** Keys are written to data/secrets (DPAPI on Windows) and never sent back. Empty key deletes it. */
   app.post('/api/research/key', async (req) => {

@@ -46,6 +46,7 @@ const config = z.discriminatedUnion('transport', [
 type Server = z.infer<typeof config>;
 type Connection = { client: Client; tools: Tool[]; online: boolean };
 const validator = new CfWorkerJsonSchemaValidator();
+export function createMcpClient(){return new Client({ name: 'kovrelon-studio', version: '6.0.0' }, { jsonSchemaValidator: validator });}
 function clean(s: string, c: Server) {
   const secrets = c.transport === 'stdio' ? Object.values(c.env) : [c.token];
   for (const secret of secrets) if (secret) s = s.replaceAll(secret, '[hidden]');
@@ -142,7 +143,7 @@ export class McpHub {
   }
   private async connect(c: Server) {
     await this.disconnect(c.id);
-    const client = new Client({ name: 'kovrelon-studio', version: '6.0.0' }, { jsonSchemaValidator: validator });
+    const client = createMcpClient();
     const link: Connection = { client, tools: [], online: false };
     this.links.set(c.id, link);
     client.onclose = () => {

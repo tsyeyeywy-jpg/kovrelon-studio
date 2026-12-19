@@ -4,6 +4,8 @@
 
 <h1 align="center">Kovrelon Studio</h1>
 
+[Веб-поиск для Ollama без API-ключей](LOCAL-WEB-SEARCH.md) · Включается отдельно в чате. Использует локальный SearXNG и резервный free-search-mcp через uvx.
+
 <p align="center">
   Локальная среда для работы с моделями Ollama на Windows.<br>
   Чаты, код, проекты, медиа и Computer Use остаются на вашем компьютере.

@@ -151,7 +151,9 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
     const parts: string[] = [];
     const sources: NonNullable<WorkflowStep['sources']> = [];
     const st = settings.get();
-    if (conv.options.knowledge) {
+    const plan = conv.options.webMode||conv.options.web?research.plan(conv, query):null;
+    const localOnly=plan&&!('skip' in plan)&&(await research.effectiveProvider()).provider==='searxng';
+    if (conv.options.knowledge && !localOnly) {
       if (!kb.list().length) notes.push('База знаний пуста: добавьте документы на странице «База знаний».');
       else {
         const installed = (await models.list().catch(() => [])).map((m) => m.name);
@@ -165,19 +167,29 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
     }
     // 0.9: verified research (Phases 132–143) replaces the 0.8 single-provider lookup.
     let researchInfo: WorkflowStep['research'];
-    const plan = research.plan(conv, query);
-    if (plan && 'skip' in plan) notes.push(plan.skip);
+    if (plan && 'skip' in plan){
+      notes.push(plan.skip);
+      if(!st.network.web&&conv.options.webMode!=='auto'&&(await research.effectiveProvider()).provider==='searxng'){
+        parts.length=0;sources.length=0;
+        researchInfo={keyless:true,provider:'searxng',engine:'SearXNG (local)',mode:conv.options.webMode??'auto',level:st.research.level,queries:[],requests:0,ms:0,domains:0,notes:[plan.skip]};
+      }
+    }
     else if (plan) {
       try {
-        const r = await research.run(query, plan.mode, plan.level, signal, hooks?.progress ?? (() => {}), hooks?.llm, conv.id);
+        const r = await research.run(query, plan.mode, plan.level, signal, hooks?.progress ?? (() => {}), hooks?.llm, conv.id,budget);
+        if(r.keyless){parts.length=0;sources.length=0}
         const text = r.text.length > budget ? `${r.text.slice(0, budget)}\n… [фрагменты обрезаны под контекст модели]\n</research_sources>` : r.text;
         if (text) parts.push(text);
-        for (const x of r.sources) sources.push({ kind: 'web', n: x.n, title: x.title, url: x.url, site: x.site, published: x.published, modified: x.modified, author: x.author, quality: x.quality, outdated: x.outdated, passages: x.passages, snippet: (x.passages[0] ?? x.snippet).slice(0, 400), fetched: x.fetched, error: x.error });
-        researchInfo = { provider: r.provider, engine: r.engine, mode: r.mode, level: r.level, queries: r.queries, requests: r.requests, ms: r.ms, domains: r.domains, notes: r.notes };
+        for (const x of r.sources) sources.push({ kind: 'web', engine:x.engine,fetchedAt:x.fetchedAt,cached:x.cached,n: x.n, title: x.title, url: x.url, site: x.site, published: x.published, modified: x.modified, author: x.author, quality: x.quality, outdated: x.outdated, passages: x.passages, snippet: (x.passages[0] ?? x.snippet).slice(0, 400), fetched: x.fetched, error: x.error });
+        researchInfo = { keyless:r.keyless,evidence:r.evidence,searxng:r.searxng,provider: r.provider, engine: r.engine, mode: r.mode, level: r.level, queries: r.queries, requests: r.requests, ms: r.ms, domains: r.domains, notes: r.notes };
         notes.push(`Поиск (${r.engine}): запросов ${r.queries.length}, прочитано страниц ${r.sources.filter((x) => x.fetched).length} с ${r.domains} сайтов, ${(r.ms / 1000).toFixed(1)} с.`);
         hooks?.progress({ stage: 'answer', label: 'Готовлю ответ' });
       } catch (e) {
         if (signal.aborted) throw e;
+        if((await research.effectiveProvider()).provider==='searxng'){
+          parts.length=0;sources.length=0;
+          researchInfo={keyless:true,provider:'searxng',engine:research.local.status.backend,mode:plan.mode,level:plan.level,queries:[],requests:0,ms:0,domains:0,notes:['BLOCKED: search failed']};
+        }
         notes.push(`Веб-поиск не удался: ${(e as Error).message}`);
       }
     }
@@ -199,7 +211,7 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
       return education.promptFor({ enabled, education: conv.options.education, educationMode: conv.options.educationMode });
     },
   }, providers);
-  const agent = new AgentManager({ mcp:key=>mcp.tools(key), coding:()=>settings.get().skills["coding-agent"]===true,db, contextEngine, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
+  const agent = new AgentManager({ web:()=>research.local.tools(),mcp:key=>mcp.tools(key), coding:()=>settings.get().skills["coding-agent"]===true,db, contextEngine, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
   const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
   const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });
   const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { contextEngine, client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, research, summaries, kb, web, education, providers, contextEngine, client: getClient, resetClient: () => (client = null), version: VERSION };
@@ -226,6 +238,7 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
     }});
   }
   computer.legacyActive=()=>ctx.cu.isActive();
+  app.addHook('onClose',async()=>research.local.close());
   app.addHook('onClose',async()=>mcp.close());
   await apiRoutes(app, ctx);
   await mediaRoutes(app, ctx);

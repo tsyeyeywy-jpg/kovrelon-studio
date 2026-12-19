@@ -67,6 +67,7 @@ export const AgentSettingsSchema = z
     openFiles: z.array(z.string().max(1062)).max(64).optional(),
     selected: z.array(z.string().max(1062)).max(64).optional(),
     model: z.string().min(1).max(200),
+    webSearch:z.boolean().optional(),
     mcpId: z
       .string()
       .regex(/^[a-zA-Z0-9_-]{1,64}$/)
@@ -187,6 +188,7 @@ export class AgentRun extends EventEmitter {
     readonly task: string,
     readonly settings: AgentSettings,
     private deps: {
+      web?:()=>import('../services/mcp.js').ExtraTool[];
       mcp?: (key: string) => import('../services/mcp.js').ExtraTool[];
       coding?: () => boolean;
       contextEngine: import('../context/engine.js').ContextEngine;
@@ -601,8 +603,13 @@ export class AgentRun extends EventEmitter {
           : [];
       if (s.mcpId && !external.length)
         this.emitEvent({ type: 'note', text: 'MCP · нет подключённых и разрешённых инструментов для этого режима.' });
+      if(s.webSearch&&!restricted&&['agent','build','debug','plan','review','performance'].includes(s.mode)){
+        const web=this.deps.web?.()??[];
+        external.push(...web);
+        if(!web.length)this.emitEvent({type:'note',text:'Для веб-поиска разрешите сеть в настройках.'});
+      }
       for (const item of external) offered.push(item.def);
-      if (external.length) this.emitEvent({ type: 'note', text: 'MCP · ' + s.mcpId + ' · доступно ' + external.length + ' инструментов' });
+      if (external.length) this.emitEvent({ type: 'note', text: (s.mcpId?'MCP · '+s.mcpId:'Веб-поиск') + ' · доступно ' + external.length + ' инструментов' });
       const pendingChecks = new Map<string, Set<string>>(this.snapshot.checks.map(([root, commands]) => [root, new Set(commands)]));
       const saveChecks = () => {
         this.snapshot.checks = [...pendingChecks].filter(([, commands]) => commands.size).map(([root, commands]) => [root, [...commands]]);

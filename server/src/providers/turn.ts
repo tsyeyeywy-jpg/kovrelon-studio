@@ -1,3 +1,4 @@
+import {answerFromWeb} from '../research/answer.js';
 import type { OllamaClient } from '../ollama/client.js';
 import { OllamaError } from '../ollama/errors.js';
 import type { ChatMessage, ChatRequest } from '../ollama/types.js';
@@ -147,7 +148,7 @@ export async function runProviderTurn(providers: ProviderService, host: TurnHost
   const cuMode = st?.computerUse.confirm ?? 'task';
   const edu = host.tools?.educationBlock?.(conv) ?? '';
   const skills = skillText(st, host.enabledSkills(conv.projectId ?? undefined));
-  const system = [base, authorized ? (cuMode === 'observe' ? COMPUTER_OBSERVE_PROMPT : COMPUTER_PROMPT) : '', skills, edu, conv.systemPrompt?.trim(), mem.text, projCtx, extra].filter(Boolean).join('\n\n');
+  const system = [base, authorized ? (cuMode === 'observe' ? COMPUTER_OBSERVE_PROMPT : COMPUTER_PROMPT) : '', skills, edu, conv.systemPrompt?.trim(), mem.text, projCtx, researchInfo?.keyless?'':extra].filter(Boolean).join('\n\n');
   const built = await host.buildHistory(conversationId, system, ctxGuess);
   notes.push(...built.notes.map((n) => n.replace(/контекст \d+ токенов/g, 'лимит документов Kovrelon (длина контекста модели не получена)')));
 
@@ -177,6 +178,12 @@ export async function runProviderTurn(providers: ProviderService, host: TurnHost
   let cuBegan = false;
   let cpBegan = false;
   try {
+    if(researchInfo?.keyless){
+      content=await answerFromWeb(client,request,lastUser?.content??'',extra,sources,signal,false);
+      ev.delta({content});
+      ev.done({message:flush('complete')});
+      return;
+    }
     if (tp.active && spec.tools && host.tools) {
       if (authorized && host.tools.computer) {
         host.tools.computer.arm(conversationId, ac,{goal:lastUser?.content??"",maxMinutes:st?.computerUse.maxMinutes},st?.computerUse.engine);

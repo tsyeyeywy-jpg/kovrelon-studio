@@ -125,9 +125,9 @@ export interface WorkflowStep {
   model?: string | null;
   status?: 'done' | 'skipped' | 'error';
   /** Where the background came from (Phases 103–104): knowledge-base passages and web pages. */
-  sources?: { kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string; n?: number; site?: string; published?: string; modified?: string; author?: string; quality?: { tier: number; kind: string; label: string }; outdated?: boolean; passages?: string[] }[];
+  sources?: { engine?:string;fetchedAt?:number;cached?:boolean; kind: 'kb' | 'web'; title: string; url?: string; ref?: string; snippet: string; fetched?: boolean; error?: string; n?: number; site?: string; published?: string; modified?: string; author?: string; quality?: { tier: number; kind: string; label: string }; outdated?: boolean; passages?: string[] }[];
   /** 0.9 research summary (Phases 133–138): provider actually used, queries, limits, citation check. */
-  research?: { provider: string; engine: string; mode: string; level: string; queries: string[]; requests: number; ms: number; domains: number; notes: string[]; check?: { cited: number[]; invalid: number[]; weak: { sentence: string; n: number }[]; unverifiedApis: string[]; uncited: number[] } };
+  research?: { keyless?:boolean;evidence?:number;searxng?:boolean; provider: string; engine: string; mode: string; level: string; queries: string[]; requests: number; ms: number; domains: number; notes: string[]; check?: { cited: number[]; invalid: number[]; weak: { sentence: string; n: number }[]; unverifiedApis: string[]; uncited: number[] } };
 }
 
 const j = <T>(s: unknown, d: T): T => {

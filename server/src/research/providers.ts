@@ -46,9 +46,9 @@ export const PROVIDER_INFO: Record<SearchProviderId, ProviderInfo> = {
     docs: 'https://api-dashboard.search.brave.com/documentation',
   },
   searxng: {
-    id: 'searxng', name: 'SearXNG (ваш сервер)', engine: 'SearXNG', needs: ['url'],
-    pricing: 'Бесплатно: метапоиск, который вы запускаете сами (например в Docker). Нужен включённый формат JSON.',
-    limits: 'Качество и лимиты зависят от движков, включённых на вашем сервере.',
+    id: 'searxng', name: 'SearXNG · локально', engine: 'SearXNG', needs: ['url'],
+    pricing: 'Без ключей. Автозапуск через uvx или ваш локальный сервер с JSON.',
+    limits: 'Резервный поиск через free-search-mcp. До 10 запросов в минуту.',
     docs: 'https://docs.searxng.org/dev/search_api.html',
   },
   duckduckgo: {

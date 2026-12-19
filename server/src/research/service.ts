@@ -2,6 +2,8 @@
  * Research service: settings + encrypted API keys + history + export. Network use only when the user
  * switched web search on (Settings → Network) and picked a mode for the chat.
  */
+import { LocalBackends } from './backends.js';
+import { LocalWeb } from './local.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -15,10 +17,11 @@ import { LEVELS, research, wantsSearch, type ResearchLevel, type ResearchMode, t
 const KEY_NAME: Partial<Record<SearchProviderId, string>> = { google: 'search-google', serpapi: 'search-serpapi', brave: 'search-brave' };
 
 export class ResearchService {
+  readonly local:LocalWeb;
   private keyCache = new Map<string, string | null>();
   constructor(
     private o: { db: DB; settings: () => Settings; secrets: TokenStore; exportsDir: string; fetchImpl?: typeof fetch; bases?: Partial<Record<SearchProviderId, string>>; allowLocal?: boolean },
-  ) {}
+  ) {this.local=new LocalWeb(o.db,o.settings,new LocalBackends(path.dirname(o.exportsDir),o.fetchImpl));}
 
   private async key(p: SearchProviderId) {
     const name = KEY_NAME[p];
@@ -37,7 +40,7 @@ export class ResearchService {
   info() {
     const st = this.o.settings();
     return {
-      enabled: st.network.web,
+      enabled: st.network.web, local:this.local.status,
       provider: st.research.provider,
       providers: Object.values(PROVIDER_INFO).map((p) => ({ ...p, hasKey: KEY_NAME[p.id] ? this.o.secrets.has(KEY_NAME[p.id]!) : null, configured: this.configured(p.id) })),
       levels: Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, { label: v.label, seconds: v.seconds, requests: v.requests, pages: v.pages, rounds: v.rounds }])),
@@ -46,7 +49,7 @@ export class ResearchService {
   }
   async effectiveProvider() {
     const provider = this.o.settings().research.provider;
-    if (!this.configured(provider)) return {provider:'duckduckgo' as const, note:'Поисковик не настроен. Доступен DuckDuckGo.'};
+    if (!this.configured(provider)) return {provider:'searxng' as const, note:'Поисковик не настроен. Используется локальный SearXNG.'};
     return {provider, note:null};
   }
   configured(p: SearchProviderId) {
@@ -61,8 +64,13 @@ export class ResearchService {
   async test(q = 'Ollama documentation') {
     const st = this.o.settings();
     if (!st.network.web) throw new Error('Веб-поиск выключен (Настройки → Сеть)');
-    const p = st.research.provider;
+    const {provider:p}=await this.effectiveProvider();
     const t0 = Date.now();
+    if(p==='searxng'){
+      const out=await this.local.search(q);
+      if(!out.results.length)throw Error('BLOCKED: search failed');
+      return {provider:p,engine:out.backend,ms:Date.now()-t0,results:out.results.map((h,i)=>({...h,snippet:h.content,rank:i+1}))};
+    }
     const hits = await searchProvider(p, q, { key: await this.key(p), cx: st.research.googleCx, url: st.research.searxngUrl }, AbortSignal.timeout(20_000), { n: 5, fetchImpl: this.o.fetchImpl, bases: this.o.bases });
     return { provider: p, engine: PROVIDER_INFO[p].engine, ms: Date.now() - t0, results: hits };
   }
@@ -78,10 +86,10 @@ export class ResearchService {
     return { mode, level };
   }
 
-  async run(question: string, mode: ResearchMode, level: ResearchLevel, signal: AbortSignal, progress: (p: ResearchProgress) => void, llm?: (prompt: string, signal: AbortSignal) => Promise<string>, conversationId?: string): Promise<ResearchResult> {
+  async run(question: string, mode: ResearchMode, level: ResearchLevel, signal: AbortSignal, progress: (p: ResearchProgress) => void, llm?: (prompt: string, signal: AbortSignal) => Promise<string>, conversationId?: string,budget?:number): Promise<ResearchResult> {
     const st = this.o.settings();
-    const p = st.research.provider;
-    const r = await research(question, mode, level, { provider: p, config: { key: await this.key(p), cx: st.research.googleCx, url: st.research.searxngUrl }, fetchImpl: this.o.fetchImpl, bases: this.o.bases, llm: st.research.modelQueries ? llm : undefined, allowLocal: this.o.allowLocal }, signal, progress);
+    const {provider:p}=await this.effectiveProvider();
+    const r = p==='searxng'? await this.local.run(question,mode,level,signal,progress,budget):await research(question, mode, level, { provider: p, config: { key: await this.key(p), cx: st.research.googleCx, url: st.research.searxngUrl }, fetchImpl: this.o.fetchImpl, bases: this.o.bases, llm: st.research.modelQueries ? llm : undefined, allowLocal: this.o.allowLocal }, signal, progress);
     if (st.research.history) {
       const ins = this.o.db.prepare('INSERT INTO research_history (id, at, query, provider, mode, level, sources, conversation_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
       for (const q of r.queries) ins.run(randomUUID(), Date.now(), q.slice(0, 400), p, mode, level, r.sources.filter((s) => s.fetched).length, conversationId ?? null);
@@ -93,6 +101,7 @@ export class ResearchService {
     return this.o.db.prepare('SELECT id, at, query, provider, mode, level, sources FROM research_history ORDER BY at DESC LIMIT ?').all(limit);
   }
   clearHistory() {
+    this.o.db.prepare('DELETE FROM web_page_cache').run();
     return Number(this.o.db.prepare('DELETE FROM research_history').run().changes);
   }
 

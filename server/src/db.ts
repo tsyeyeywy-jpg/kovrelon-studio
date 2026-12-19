@@ -376,6 +376,7 @@ const MIGRATIONS: string[] = [
   CREATE INDEX cu_step_log_conv ON cu_step_log(conversation_id, at);
   `,
   `ALTER TABLE agent_runs ADD COLUMN runtime_state TEXT;`,
+  `CREATE TABLE web_page_cache(url TEXT PRIMARY KEY, snippet TEXT NOT NULL, fetched_at INTEGER NOT NULL, content_hash TEXT NOT NULL, page TEXT NOT NULL);`,
 ];
 
 export function openDb(dataDir: string, file = 'nexus.db'): DB {

@@ -552,6 +552,12 @@ function ControlPanel({ cfg, upd, mode }: { cfg: AgentSettings; upd: (p: Partial
           ))}
         </div>
       )}
+      {['build','debug','agent','plan','review','performance'].includes(mode) && (
+        <label className="flex items-center justify-between" title="Каждый внешний запрос требует подтверждения. В настройках сети должен быть разрешён веб-поиск.">
+          Веб-поиск с подтверждением
+          <input type="checkbox" checked={!!cfg.webSearch} onChange={e=>upd({webSearch:e.target.checked})}/>
+        </label>
+      )}
       {['build', 'debug', 'agent'].includes(mode) && (
         <label className="flex items-center justify-between">
           Сервер MCP

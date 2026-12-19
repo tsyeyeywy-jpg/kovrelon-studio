@@ -95,8 +95,13 @@ server/src/providers/policy.ts
 server/src/providers/service.ts
 server/src/providers/sse.ts
 server/src/providers/turn.ts
+server/src/research/answer.ts
+server/src/research/backends.ts
 server/src/research/extract.ts
+server/src/research/html.ts
+server/src/research/local.ts
 server/src/research/providers.ts
+server/src/research/publicFetch.ts
 server/src/research/quality.ts
 server/src/research/research.ts
 server/src/research/service.ts
@@ -205,6 +210,7 @@ server/test/unit/images.test.ts
 server/test/unit/inference.mock.test.ts
 server/test/unit/intel.mock.test.ts
 server/test/unit/launchResolve.mock.test.ts
+server/test/unit/localWeb.test.ts
 server/test/unit/loopGuard.mock.test.ts
 server/test/unit/media.real.test.ts
 server/test/unit/multi-analysis.test.ts
@@ -306,6 +312,7 @@ web/src/studio.css
 web/test/agentRuntime.test.tsx
 web/test/appearance.test.tsx
 web/test/computerSession.test.tsx
+web/test/localWeb.test.tsx
 web/test/overlayPhase.test.ts
 web/test/splitMessage.test.ts
 web/test/taskPlan.test.tsx
