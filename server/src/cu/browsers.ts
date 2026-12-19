@@ -110,6 +110,13 @@ export function sameUrl(shown: string, target: string): boolean {
     if (!/^[a-z]+:\/\//i.test(s)) s = `https://${s}`;
     try {
       const u = new URL(s);
+      // Google adds request identifiers and may convert encoded spaces to plus signs.
+      if (/^(www\.)?google\.com$/i.test(u.host) && u.pathname === '/search' && u.searchParams.getAll('q').length === 1) {
+        for (const key of ['ved','ei','oq','gs_lcrp','sclient','sourceid','source','ie','iflsig','sca_esv','uact','sxsrf','rlz','sei','aqs','gs_lp']) {
+          u.searchParams.delete(key);
+        }
+        u.searchParams.sort();
+      }
       return `${u.host.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}${u.search}${u.hash}`;
     } catch {
       return s.replace(/\/+$/, '');

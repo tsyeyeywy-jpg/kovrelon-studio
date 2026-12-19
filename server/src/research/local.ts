@@ -43,6 +43,23 @@ const filler = new Set(
     ' ',
   ),
 );
+export function searchTopic(question: string) {
+  return (
+    question
+      .trim()
+      .replace(
+        /^(?:пожалуйста[ ,]+)?(?:найди|поищи|загугли|погугли|посмотри)(?:\s+информацию)?(?:\s+в\s+(?:гугле|google|интернете|сети))?[\s,:]+/i,
+        '',
+      )
+      .replace(/(?<!\p{L})щас(?!\p{L})/giu, 'сейчас')
+      .trim() || question
+  );
+}
+export function calendarQuestion(question: string) {
+  return /^(?:(?:какой|какая|какое)\s+)?(?:(?:сейчас|сегодня)\s+)?(?:год|дата|число)(?:\s+(?:сейчас|сегодня))?(?: и (?:сегодняшн(?:яя|юю) )?(?:дата|дату|год|число))?[.?! ]*$/i.test(
+    searchTopic(question),
+  );
+}
 function subjects(q: string) {
   return tokens(q)
     .filter((w) => !filler.has(w) && !w.startsWith('site:'))
@@ -57,6 +74,7 @@ function topical(q: string, rows: Hit[]) {
   return rows.filter((h) => {
     const text = (h.title + ' ' + h.content + ' ' + h.url).toLowerCase();
     const matched = required.filter((t) => text.includes(/^[а-яё]{6,}$/.test(t) ? t.slice(0, -2) : t));
+    if (/^current date today year$/i.test(q)) return matched.length >= 2;
     return matched.length >= Math.min(required.length, required.every((t) => /^[а-яё]+$/.test(t)) ? 2 : 1);
   });
 }
@@ -228,7 +246,9 @@ export class LocalWeb {
     const deep = mode === 'deep' || level === 'deep' || level === 'maximum';
     let requests = 0;
     try {
-      const q = safeQuery(question);
+      const original = safeQuery(question);
+      const q = searchTopic(original);
+      const calendar = calendarQuestion(q);
       const terms = subjects(q);
       const latin = terms.filter((t) => /^[a-z][a-z0-9_]+$/.test(t));
       const mixed = /[а-яё]/i.test(q) && latin.length > 0;
@@ -236,13 +256,15 @@ export class LocalWeb {
       const focus = mixed ? latin.join(' ') : words;
       const suffix = mode === 'docs' ? 'official documentation' : mixed || !/[а-яё]/i.test(q) ? 'overview' : 'источники';
       const docSite = mode === 'docs' ? docSitesFor(question)[0] : undefined;
-      const variants = [
-        ...new Set([
-          q,
-          (docSite ? 'site:' + docSite + ' ' : '') + focus.slice(0, 200) + ' ' + suffix,
-          words.slice(0, 260) + ' ' + (mode === 'docs' ? 'examples' : 'official'),
-        ]),
-      ].slice(0, deep ? 3 : 2);
+      const variants = calendar
+        ? ['current date today year', 'сегодняшняя дата число год']
+        : [
+            ...new Set([
+              q,
+              (docSite ? 'site:' + docSite + ' ' : '') + focus.slice(0, 200) + ' ' + suffix,
+              words.slice(0, 260) + ' ' + (mode === 'docs' ? 'examples' : 'official'),
+            ]),
+          ].slice(0, deep ? 3 : 2);
       progress({ stage: 'plan', label: 'Публичные запросы', detail: variants.join(' · ') });
       for (const query of variants) {
         deadline.throwIfAborted();
@@ -265,7 +287,7 @@ export class LocalWeb {
       signal.throwIfAborted();
       notes.push(failure(e));
     }
-    const terms = subjects(question.slice(0, 300));
+    const terms = subjects(queries.join(' ').slice(0, 600));
     const rank = (hit: Hit) => {
       const title = (hit.title + ' ' + hit.url).toLowerCase();
       const score = terms.reduce((sum, t) => sum + (title.includes(t) ? 3 : hit.content.toLowerCase().includes(t) ? 1 : 0), 0);
@@ -277,7 +299,7 @@ export class LocalWeb {
         (/https?:\/\/(?:docs|developer)\./.test(hit.url) ? 2 : 0)
       );
     };
-    const ranked = [...candidates.values()].filter((hit) => topical(question, [hit]).length).sort((a, b) => rank(b) - rank(a));
+    const ranked = [...candidates.values()].sort((a, b) => rank(b) - rank(a));
     const domains = new Set<string>();
     const first = ranked.filter((h) => {
       const host = new URL(h.url).hostname;

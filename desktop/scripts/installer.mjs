@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const desk = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const release = process.argv.includes('--search') ? 'release-search' : process.argv.includes('--agent') ? 'release-agent' : process.argv.includes('--cu6') ? 'release-cu6' : process.argv.includes('--studio') ? 'release-studio' : 'release';
+const release = process.argv.includes('--search-fix') ? 'release-search-fix' : process.argv.includes('--search') ? 'release-search' : process.argv.includes('--agent') ? 'release-agent' : process.argv.includes('--cu6') ? 'release-cu6' : process.argv.includes('--studio') ? 'release-studio' : 'release';
 const src = path.join(desk, release, 'win-unpacked');
 if (!fs.existsSync(path.join(src, 'Kovrelon Studio.exe'))) {
   console.error('[installer] нет release/win-unpacked — сначала: electron-builder --win --x64 --dir');

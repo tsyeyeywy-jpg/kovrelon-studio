@@ -1,3 +1,4 @@
+import { calendarQuestion } from './local.js';
 import type { OllamaClient } from '../ollama/client.js';
 import type { ChatRequest } from '../ollama/types.js';
 import type { WorkflowStep } from '../services/conversations.js';
@@ -45,6 +46,11 @@ export async function answerFromWeb(
   signal: AbortSignal,
   structured = true,
 ) {
+  if (calendarQuestion(question)) {
+    const today = new Date().toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' });
+    const local = 'Сегодня ' + today + ' по местному времени компьютера.';
+    return evidence.trim() ? local : local + '\n\nBLOCKED: search failed';
+  }
   if (!evidence.trim() || !sources.some((s) => s.fetched && s.passages?.length)) return 'BLOCKED: search failed';
   let draft = '';
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(180000)]);

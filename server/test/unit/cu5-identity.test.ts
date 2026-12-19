@@ -91,3 +91,11 @@ describe('[unit] desktop intent and close protection', () => {
     expect(classifyAction('task', win, { type: 'click', element: 1 }, el('Математика 9Б')).risk).toBe('routine');
   });
 });
+
+it('accepts Google search tracking parameters but rejects different queries and search modes',()=>{
+  const query='https://www.google.com/search?q=какой%20год';
+  expect(sameUrl('google.com/search?sourceid=chrome&q=какой+год&ie=UTF-8',query)).toBe(true);
+  expect(sameUrl('google.com/search?q=другой',query)).toBe(false);
+  expect(sameUrl('google.com/search?q=какой+год&tbm=isch',query)).toBe(false);
+  expect(sameUrl('google.com/sorry?q=какой+год',query)).toBe(false);
+});

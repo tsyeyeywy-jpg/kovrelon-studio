@@ -414,7 +414,8 @@ export class WindowsRuntime extends EventEmitter {
             s.background = task.background;
             if (!task.keep) {
                 const old = s.workTab;
-                if (old?.id && s.task.url && s.current === old.hwnd)
+                s.reusableTab = undefined;
+                if (old?.id && s.task.url && s.current === old.hwnd && !/нов(?:ую|ой|ая)\s+вкладк|new tab/i.test(task.goal))
                     s.reusableTab = { hwnd: old.hwnd, pid: old.pid, id: old.id, url: s.task.url };
                 s.workTab = undefined;
                 s.openingTab = false;
@@ -2301,7 +2302,7 @@ export class WindowsRuntime extends EventEmitter {
         if (tool !== 'browser_switch_tab')
             s.guard.note({ tool, key: label, verdict, target: st?.url });
         this.record(s, { tool, label, window: win.title, risk, verdict, detail: check.slice(0, 200), ms: Date.now() - t0 }, ctx.conversationId);
-        if (ctx.opts?.openOnly) {
+        if (ctx.opts?.openOnly || ctx.launchOnly) {
             // The document and address have already been checked. No pixel capture or page contents needed.
             return { ok: w.loaded, output: extra + check };
         }

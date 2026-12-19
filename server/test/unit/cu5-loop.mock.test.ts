@@ -218,3 +218,15 @@ it('6.0 dedicated composer → HTTP + SSE → desktop execution without a redund
  expect(state.execution.current_state).toBe('COMPLETED');
  expect(mock.state.requests.slice(before).some(q=>q.path==='/api/chat')).toBe(false);
 });
+
+it('routes an explicit Chrome search through the chat to a verified new tab',async()=>{
+  const prior=helper.tabs.length;
+  const before=mock.state.requests.length;
+  const id=await chat('возьми управление через Computer user, потом поткрой новую вкладку в открытом Google chrome, введи запрос какой сейчас год и сегодняшнюю дату.');
+  const events=await generate(id);
+  const msg=events.find(e=>e.ev==='done')?.data.message;
+  expect(msg?.steps.find((s:any)=>s.kind==='tool')).toMatchObject({name:'computer_launch',status:'ok',args:{browser:'chrome'}});
+  expect(helper.tabs).toHaveLength(prior+1);
+  expect(new URL('https://'+helper.tabs.at(-1)!.url).searchParams.get('q')).toBe('какой сейчас год и сегодняшнюю дату');
+  expect(mock.state.requests.slice(before).some(q=>q.path==='/api/chat')).toBe(false);
+});

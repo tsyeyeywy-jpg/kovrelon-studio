@@ -772,7 +772,7 @@ export class ChatService {
         ev.done({message:flush('complete',{error:null})});
         return;
       }
-      if (pipe) {
+      if (pipe && !cuSession) {
         if (passes) (toolNotes.push('Ultra/Max не применяются в конвейере: проверку делает отдельная модель.'), (passes = 0));
         ev.stage?.({ stage: 'plan', model: pipe.plan, status: 'running', index: 0, total: 4 });
         const installed = await this.models.list().catch(() => []);
@@ -800,7 +800,8 @@ export class ChatService {
         const cc = cuSession ? t.computer : undefined;
         if (cc) (cc.arm(conversationId, ac,{goal,browser:namedBrowser,keep:isContinueMessage(goal),maxMinutes:t.settings().computerUse.maxMinutes},t.settings().computerUse.engine), (cuBegan = true));
         const fastSkill = this.enabledSkills(conv.projectId ?? undefined)['computer-use-fast'] !== false;
-        const fast = cc && !namedBrowser && fastSkill && cuMode !== 'observe' ? parseFastCuTask(goal) : null;
+        const namedPortal = namedBrowser && /classroom|класс?рум|forms|наурок|всеосв/i.test(goal);
+        const fast = cc && !namedPortal && fastSkill && cuMode !== 'observe' ? parseFastCuTask(goal) : null;
         if (cc && fast) {
           const steps: MessageStep[] = [];
           const push = (step: MessageStep) => {
@@ -811,6 +812,7 @@ export class ChatService {
           };
           const opts = await this.computerOpts(profile.capabilities.includes('vision'));
           const result = await runFastCuTask(fast, async (name, args) => {
+            if (namedBrowser && name === 'computer_launch') args = {...args,browser:namedBrowser};
             const callId = `fast.${steps.length + 1}`;
             const tool: Extract<MessageStep, { kind: 'tool' }> = { kind: 'tool', callId, name, args, source: 'native', status: 'running' };
             push(tool);

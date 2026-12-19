@@ -333,3 +333,24 @@ describe('[mock] Computer Use 5.0 — mouse and coordinates', () => {
     expect(r.output).toMatch(/подряд только смотришь/);
   });
 });
+
+import {parseFastCuTask,runFastCuTask} from '../../src/cu/fastPath.js';
+import {requestedBrowser} from '../../src/cu/browsers.js';
+import {userAskedForDesktop} from '../../src/cu/desktopIntent.js';
+
+it('dispatches the Russian new-tab search in the named Chrome without a model call',async()=>{
+  const goal='возьми управление через Computer user, потом поткрой новую вкладку в открытом Google chrome, введи запрос какой сейчас год и сегодняшнюю дату.';
+  expect(userAskedForDesktop(goal)).toBe(true);
+  const task=parseFastCuTask(goal)!;
+  expect(task).toMatchObject({query:'какой сейчас год и сегодняшнюю дату',newTab:true});
+  const browser=requestedBrowser(goal);
+  const t=setup({},goal,browser);
+  const cc=new ChatComputer(t.helper);
+  cc.arm('c5',t.ac,{goal,browser});
+  const result=await runFastCuTask(task,(name,args)=>cc.perform(name,{...args,browser},{...t.ctx,launchOnly:true}));
+  cc.finish('c5');
+  expect(result.summary).toContain('Страница загружена');
+  expect(result.ok).toBe(true);
+  expect(result.steps).toHaveLength(1);
+  expect(t.helper.acts.filter(x=>x.action.type==='key'&&x.action.keys==='ctrl+t')).toHaveLength(1);
+});

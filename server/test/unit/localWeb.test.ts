@@ -234,3 +234,15 @@ it('runs chat → retrieval → isolated answer and never streams unchecked cita
     await mock.close();
   }
 });
+
+it('uses the computer clock for current-year searches and keeps network failure visible',async()=>{
+  const {svc,backend}=setup();
+  backend.searx.mockResolvedValue([]);
+  backend.free.mockResolvedValue([]);
+  const question='поищи информацию в гугле какой щас год.';
+  const result=await svc.run(question,'google','standard',signal,()=>{});
+  expect(result.queries).toContain('current date today year');
+  const reply=await answerFromWeb({} as never,{} as never,question,result.text,[],signal);
+  expect(reply).toContain(String(new Date().getFullYear()));
+  expect(reply).toContain('BLOCKED: search failed');
+});
