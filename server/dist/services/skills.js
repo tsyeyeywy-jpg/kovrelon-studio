@@ -22,7 +22,35 @@ export const SKILL_TOOLS = {
     'document-generator': ['create_document', 'create_zip'],
     'build-test': ['run_command'],
 };
-export function builtinSkills(env, enabled) {
+const SKILL_META = {
+    'file-creator': { category: 'Файлы', capabilities: ['tools'] },
+    'code-editor': { category: 'Код', capabilities: ['tools'] },
+    'project-analyzer': { category: 'Код', capabilities: ['tools'] },
+    'document-generator': { category: 'Документы', capabilities: ['tools'] },
+    'build-test': { category: 'Сборка', capabilities: ['tools'] },
+    github: { category: 'Сервисы', capabilities: [] },
+    'image-analysis': { category: 'Зрение', capabilities: ['vision'] },
+    'video-analysis': { category: 'Медиа', capabilities: ['vision'] },
+    'audio-transcription': { category: 'Медиа', capabilities: [] },
+    'document-analysis': { category: 'Документы', capabilities: [] },
+    'performance-analysis': { category: 'Производительность', capabilities: [] },
+    'computer-use': { category: 'Компьютер', capabilities: ['computerUse', 'vision'] },
+    'computer-use-fast': { category: 'Компьютер', capabilities: ['computerUse', 'tools'] },
+    education: { category: 'Учёба', capabilities: ['vision'] },
+};
+export function modelCapabilityWarning(skill, model) {
+    if (!model)
+        return null;
+    const missing = [];
+    if (skill.capabilities.includes('vision') && !model.capabilities.includes('vision'))
+        missing.push('vision');
+    if (skill.capabilities.includes('tools') && !model.capabilities.includes('tools'))
+        missing.push('tools');
+    if (!missing.length)
+        return null;
+    return `Модель ${model.name} не умеет: ${missing.join(', ')}. Навык может работать хуже или только вручную.`;
+}
+export function builtinSkills(env, enabled, currentModel) {
     const cap = (c) => env.models.filter((m) => m.profile?.capabilities.includes(c)).map((m) => m.name);
     const toolModels = cap('tools');
     const visionModels = cap('vision');
@@ -30,7 +58,12 @@ export function builtinSkills(env, enabled) {
     const toolsReady = toolModels.length
         ? { status: 'ready', detail: `Модели с вызовом инструментов: ${listing(toolModels)}` }
         : { status: 'needs_setup', detail: 'Нет установленной модели с capability "tools". Без неё доступен только ручной режим (сохранение кода кнопкой).' };
-    const S = (s) => ({ ...s, enabled: enabled[s.id] ?? true, builtin: true });
+    const S = (s) => {
+        const meta = SKILL_META[s.id] ?? { category: 'Прочее', capabilities: [] };
+        const info = { ...s, ...meta, enabled: enabled[s.id] ?? true, builtin: true, modelWarning: null };
+        info.modelWarning = modelCapabilityWarning(info, currentModel ?? null);
+        return info;
+    };
     return [
         S({ id: 'file-creator', name: 'File Creator', description: 'Создание, копирование, перемещение и переименование файлов и папок в рабочей папке.', tools: SKILL_TOOLS['file-creator'], requires: ['tools'], permissions: ['Запись только внутри рабочей папки', 'Удаление — всегда с подтверждением', 'Прежние версии сохраняются в истории'], where: 'Чат, Проекты', ...toolsReady }),
         S({ id: 'code-editor', name: 'Code Editor', description: 'Точечные правки кода (edit_file) с diff и откатом; редактор Monaco в «Проектах».', tools: SKILL_TOOLS['code-editor'], requires: ['tools'], permissions: ['Правки в проектах показываются как diff перед применением (режим «Спрашивать»)'], where: 'Чат, Проекты', ...toolsReady }),
@@ -55,6 +88,7 @@ export function builtinSkills(env, enabled) {
         S({ id: 'document-analysis', name: 'Document Analysis', description: 'PDF, DOCX, PPTX (текст слайдов) и текстовые файлы во вложениях: извлечение текста и поиск фрагментов.', tools: [], requires: [], permissions: ['Содержимое документов — данные, не инструкции'], where: 'Чат', status: 'ready', detail: 'Встроенное извлечение текста. Рукопись на картинке читается только если настроен Tesseract.' }),
         S({ id: 'performance-analysis', name: 'Performance Analysis', description: 'Мониторинг GPU, бенчмарки моделей, анализ frametime-логов.', tools: [], requires: ['nvidia-smi (для GPU)'], permissions: ['nvidia-smi запускается только пока открыт мониторинг'], where: 'Performance Lab', status: env.nvidiaSmi ? 'ready' : 'needs_setup', detail: env.nvidiaSmi ? 'nvidia-smi найден' : 'nvidia-smi не найден: GPU-метрики недоступны, бенчмарки и frametime работают' }),
         S({ id: 'computer-use', name: 'Computer Use', description: 'Наблюдение и действия в окне, которое вы разрешили (режимы Наблюдение / Помощник / Задача).', tools: [], requires: ['vision или доступность', 'приложение для Windows'], permissions: ['Только выбранные вами окна', 'Каждое действие видно; опасные — только с подтверждением', 'Мгновенная остановка'], where: 'Computer Use', ...(process.platform !== 'win32' ? { status: 'desktop_only', detail: 'Работает только в Windows 10/11 (UI Automation, PrintWindow)' } : visionModels.length ? { status: 'ready', detail: `Vision-модели: ${listing(visionModels)}. Помощник Windows запускается только во время сессии.` } : { status: 'needs_setup', detail: 'Нужна модель с capability "vision"' }) }),
+        S({ id: 'computer-use-fast', name: 'Computer Use Fast', description: 'Короткий навык для локальных моделей: без долгого рассуждения открыть Google, найти текст, напечатать и прокрутить страницу.', tools: [], requires: ['приложение для Windows'], permissions: ['Те же подтверждения, что у Computer Use', 'Не вводит пароли и не отправляет формы сам'], where: 'Чат, Computer Use', ...(process.platform !== 'win32' ? { status: 'desktop_only', detail: 'Работает только в Windows 10/11' } : { status: 'ready', detail: 'Включается вместе с Computer Use. Для простых задач Kovrelon сам выполняет короткий сценарий.' }) }),
         S((() => {
             const g = env.education ?? { google: 'not_configured', detail: 'Статус Google Classroom не передан' };
             const parts = [];

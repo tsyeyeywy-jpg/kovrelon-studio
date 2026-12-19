@@ -25,6 +25,8 @@ export function classifyAction(mode: CuMode, win: CuWindow, action: CuAction, el
   if ('element' in action && action.element !== undefined && !el) return { risk: 'blocked', reason: `Элемента #${action.element} нет в последнем снимке окна` };
   if (action.type === 'type') {
     if (el?.password) return { risk: 'blocked', reason: 'Поле пароля: вводите пароли сами, Kovrelon их не набирает' };
+    if (el && /(login|sign in|username|e-?mail|войти|логин|почт)/i.test(`${el.name} ${el.role}`))
+      return { risk: 'sensitive', reason: 'Поле входа: подтвердите ввод сами, Kovrelon не входит в аккаунты автоматически' };
     if (action.text.length > 4000) return { risk: 'blocked', reason: 'Слишком длинный текст для ввода (больше 4000 символов)' };
     if (SHELLS.test(win.process)) return { risk: 'sensitive', reason: `Ввод в ${win.process}: текст может выполниться как команда` };
     if (/[\r\n]/.test(action.text)) return { risk: 'sensitive', reason: 'Текст содержит перевод строки (может отправить форму)' };
@@ -60,9 +62,9 @@ export function needsConfirmation(mode: CuMode, risk: CuRisk): boolean {
   return risk === 'sensitive';
 }
 
-/** Coordinates must fall inside the window. */
+/** Coordinates must fall inside the window. NaN and negatives are rejected. */
 export function pointInside(w: number, h: number, x?: number, y?: number) {
-  return x !== undefined && y !== undefined && x >= 0 && y >= 0 && x < w && y < h;
+  return x !== undefined && y !== undefined && Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < w && y < h;
 }
 
 /** Shells and system tools: starting them is allowed but always confirmed. */

@@ -171,7 +171,7 @@ export interface ModelPlan {
   context: ContextEstimate[];
   tradeoffs: string;
 }
-export interface ProjectRoot { id: string; path: string; name: string; enabled: boolean }
+export interface ProjectRoot { id: string; path: string; name: string; enabled: boolean; order?: number }
 export interface ProjectPath { rootId: string; rootName: string; relativePath: string; path: string }
 export type FileHit = ProjectPath & { line: number; text: string };
 export interface Project {
@@ -558,9 +558,11 @@ export interface CompareItem { id: string; name: string; stats: FrameStats; vsBa
 const qs = (o: Record<string, unknown>) => Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && v !== null).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
 
 export type SkillStatus = 'ready' | 'needs_setup' | 'unavailable' | 'desktop_only';
-export interface SkillInfo { id: string; name: string; description: string; tools: string[]; requires: string[]; permissions: string[]; status: SkillStatus; detail: string; enabled: boolean; builtin: boolean; where: string }
+export type SkillCapability = 'vision' | 'tools' | 'computerUse' | 'webSearch';
+export interface SkillInfo { id: string; name: string; description: string; category: string; tools: string[]; requires: string[]; permissions: string[]; capabilities: SkillCapability[]; status: SkillStatus; detail: string; enabled: boolean; builtin: boolean; where: string; modelWarning: string | null }
 export interface CustomSkill { id: string; name: string; description: string; instructions: string; tools: string[]; enabled?: boolean }
-export interface SkillsResponse { skills: SkillInfo[]; custom: CustomSkill[]; projectOverrides: Record<string, boolean>; allTools: string[]; skillTools: Record<string, string[]> }
+export interface SkillTestResult { id: string; skillId: string; ok: boolean; warning: string | null; timeline: { step: string; ok: boolean; detail: string }[] }
+export interface SkillsResponse { skills: SkillInfo[]; custom: CustomSkill[]; projectOverrides: Record<string, boolean>; allTools: string[]; skillTools: Record<string, string[]>; currentModel?: { name: string; capabilities: string[] } | null }
 
 export type CuMode = 'observe' | 'assist' | 'task';
 export interface CuWindow { hwnd: string; title: string; pid: number; process: string; protected: boolean; minimized: boolean }
@@ -569,8 +571,8 @@ export interface CuSession { id: string; mode: CuMode; model: string; task: stri
 export interface CuStatus { platform: string; available: { ok: boolean; reason?: string }; session: CuSession | null; log: CuLog[]; lastImage: { at: number; title: string } | null; chat?: CuChatStatus; enabled?: boolean }
 export interface CuSettings { enabled: boolean; confirm: 'observe' | 'assist' | 'task'; apps: string[]; maxActions: number; maxMinutes: number; retries: number; maxSide: number; imageFormat: 'png' | 'jpeg'; jpegQuality: number; lowMemory: boolean; visionModel: string | null; overlayColor: 'amber' | 'blue' | 'cyan' | 'violet' | 'green'; overlayThickness: number; overlayMotion: 'off' | 'soft' | 'strong' }
 export const CU_DEFAULTS: CuSettings = { enabled: false, confirm: 'task', apps: [], maxActions: 25, maxMinutes: 10, retries: 2, maxSide: 1280, imageFormat: 'jpeg', jpegQuality: 70, lowMemory: false, visionModel: null, overlayColor: 'amber', overlayThickness: 3, overlayMotion: 'soft' };
-export interface CuChatAction { t: number; tool: string; label: string; window: string | null; risk: string; verdict: 'changed' | 'unchanged' | 'closed' | 'failed' | 'blocked' | 'rejected' | 'info'; detail: string; ms: number }
-export interface CuChatEntry { conversationId: string; windows: string[]; apps: string[]; screens: number[]; current: string | null; running: boolean; paused: false | 'pause' | 'user'; op: string | null; pending: { text: string; risk: string; reason: string } | null; startedAt: number | null; actions: number; history: CuChatAction[]; hasPreview: boolean; frame?: { x: number; y: number; width: number; height: number; dpi: number } | null; metrics: { snapshots: number; captureMsTotal: number; lastCaptureMs: number; bytesSent: number; lastBytes: number; imagesSent: number; imagesSkipped: number; visionDescriptions: number } }
+export interface CuChatAction { t: number; tool: string; label: string; window: string | null; risk: string; verdict: 'changed' | 'unchanged' | 'closed' | 'failed' | 'blocked' | 'rejected' | 'info'; detail: string; ms: number; hash?: string }
+export interface CuChatEntry { conversationId: string; windows: string[]; apps: string[]; screens: number[]; current: string | null; running: boolean; paused: false | 'pause' | 'user'; op: string | null; pending: { text: string; risk: string; reason: string } | null; startedAt: number | null; actions: number; history: CuChatAction[]; hasPreview: boolean; previewAt?: number | null; errors?: number; shots?: { at: number; hash: string; title: string }[]; dpi?: number | null; monitors?: number; frame?: { x: number; y: number; width: number; height: number; dpi: number } | null; metrics: { snapshots: number; captureMsTotal: number; lastCaptureMs: number; bytesSent: number; lastBytes: number; imagesSent: number; imagesSkipped: number; visionDescriptions: number } }
 export interface CuChatStatus { available: { ok: boolean; reason?: string }; active: boolean; chats: CuChatEntry[] }
 export type SearchProviderId = 'google' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
 export interface ResearchInfo { enabled: boolean; provider: SearchProviderId; protection: string; providers: { id: SearchProviderId; name: string; engine: string; needs: string[]; pricing: string; limits: string; docs: string; warning?: string; hasKey: boolean | null; configured: boolean }[]; levels: Record<string, { label: string; seconds: number; requests: number; pages: number; rounds: number }> }
@@ -705,8 +707,10 @@ export const api = {
   providerPrefs: (patch: { privacy?: ProviderBoard['privacy']; requestUsd?: number | null; dailyUsd?: number | null }) => req<ProviderBoard>('PATCH', '/api/providers/prefs', patch),
   updateSettings: (p: Partial<Settings>) => req<Settings>('PATCH', '/api/settings', p),
   models: () => req<{ models: ModelEntry[]; toolTests: Record<string, ToolTest> }>('GET', '/api/models'),
-  skills: (projectId?: string) => req<SkillsResponse>('GET', `/api/skills${projectId ? `?projectId=${projectId}` : ''}`),
+  skills: (projectId?: string, model?: string) => req<SkillsResponse>('GET', `/api/skills?${[projectId ? `projectId=${projectId}` : '', model ? `model=${encodeURIComponent(model)}` : ''].filter(Boolean).join('&')}`),
   setSkill: (id: string, enabled: boolean | null, projectId?: string) => req('PUT', `/api/skills/${encodeURIComponent(id)}`, projectId ? { enabled, projectId } : { enabled }),
+  testSkill: (id: string, body: { model?: string; projectId?: string } = {}) => req<SkillTestResult>('POST', `/api/skills/${encodeURIComponent(id)}/test`, body),
+  skillRuns: (id: string) => req<{ runs: { id: string; status: string; timeline: { step: string; ok: boolean; detail: string }[]; createdAt: number }[] }>('GET', `/api/skills/${encodeURIComponent(id)}/runs`),
   saveCustomSkill: (s: Omit<CustomSkill, 'id' | 'enabled'> & { id?: string }) => req<CustomSkill>('POST', '/api/skills/custom', s),
   deleteCustomSkill: (id: string) => req('DELETE', `/api/skills/custom/${encodeURIComponent(id)}`, {}),
   importSkill: (text: string, fileName: string) => req<{ skill: { name: string; description: string; instructions: string }; ignoredTools: string[] }>('POST', '/api/skills/import', { text, fileName }),
@@ -866,6 +870,7 @@ export const api = {
   resetSettings: (scope: 'app' | 'models' | 'all') => req<Settings>('POST', '/api/settings/reset', { scope }),
   projects: () => req<{ projects: Project[] }>('GET', '/api/projects'),
   addRoot: (id: string, path: string) => req<Project>('POST', `/api/projects/${id}/roots`, { path }),
+  addRoots: (id: string, paths: string[]) => req<Project>('POST', `/api/projects/${id}/roots`, { paths }),
   toggleRoot: (id: string, rootId: string, enabled: boolean) => req<Project>('PATCH', `/api/projects/${id}/roots/${rootId}`, { enabled }),
   removeRoot: (id: string, rootId: string) => req<Project>('DELETE', `/api/projects/${id}/roots/${rootId}`),
   analyzeWorkspace: (id: string) => req<Job>('POST', `/api/projects/${id}/analyze`, {}),

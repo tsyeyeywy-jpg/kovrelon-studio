@@ -1,7 +1,7 @@
 // Narrow bridge for the Kovrelon page. Each call maps to one validated handler in
 // main.mjs; there is no way to run arbitrary programs or read arbitrary files from here
 // (the only launch is runInstaller: a checksum-verified file in data/updates, after a native confirm).
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 
@@ -10,6 +10,15 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   platform: process.platform,
   saveAs: (url, suggestedName) => call('nexus:saveAs', String(url), String(suggestedName)),
   pickFolder: (title) => call('nexus:pickFolder', title === undefined ? undefined : String(title)),
+  pickFolders: (title) => call('nexus:pickFolders', title === undefined ? undefined : String(title)),
+  pathForFile: (file) => {
+    try {
+      const p = webUtils.getPathForFile(file);
+      return p ? call('nexus:pathForDrop', String(p)) : Promise.resolve(null);
+    } catch {
+      return Promise.resolve(null);
+    }
+  },
   pickFiles: (opts) => call('nexus:pickFiles', opts && typeof opts === 'object' ? { title: opts.title, filters: opts.filters } : {}),
   openExternal: (url) => call('nexus:openExternal', String(url)),
   notify: (kind, title, body) => call('nexus:notify', String(kind), String(title), body === undefined ? '' : String(body)),

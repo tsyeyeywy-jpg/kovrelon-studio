@@ -375,6 +375,19 @@ handle('nexus:pickFolder', async (title) => {
   const r = await dialog.showOpenDialog(win, { title: str(title, 200) ?? 'Выберите папку', properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0] ?? null;
 });
+handle('nexus:pickFolders', async (title) => {
+  const r = await dialog.showOpenDialog(win, { title: str(title, 200) ?? 'Выберите папки', properties: ['openDirectory', 'multiSelections'] });
+  return r.canceled ? [] : r.filePaths;
+});
+handle('nexus:pathForDrop', async (filePath) => {
+  const p = str(filePath, 1024);
+  if (!p) return null;
+  try {
+    return fs.statSync(p).isDirectory() ? fs.realpathSync.native(p) : null;
+  } catch {
+    return null;
+  }
+});
 handle('nexus:pickFiles', async (opts) => {
   const filters = Array.isArray(opts?.filters) ? opts.filters.filter((f) => str(f?.name, 80) && Array.isArray(f.extensions)).map((f) => ({ name: f.name, extensions: f.extensions.filter((x) => typeof x === 'string' && /^[\w*]{1,10}$/.test(x)) })) : undefined;
   const r = await dialog.showOpenDialog(win, { title: str(opts?.title, 200) ?? 'Выберите файлы', properties: ['openFile', 'multiSelections'], filters });

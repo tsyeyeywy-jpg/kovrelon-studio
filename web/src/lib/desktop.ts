@@ -10,6 +10,10 @@ export interface NexusDesktop {
   saveAs(url: string, suggestedName: string): Promise<{ saved: boolean; path?: string }>;
   /** Native folder picker. */
   pickFolder(title?: string): Promise<string | null>;
+  /** Native folder picker with multi-select. */
+  pickFolders?(title?: string): Promise<string[]>;
+  /** Absolute path of a dropped folder, or null if the drop is not a directory. */
+  pathForFile?(file: File): Promise<string | null>;
   /** Native file picker (absolute paths). */
   pickFiles?(opts: { title?: string; filters?: { name: string; extensions: string[] }[] }): Promise<string[]>;
   openExternal(url: string): Promise<boolean>;

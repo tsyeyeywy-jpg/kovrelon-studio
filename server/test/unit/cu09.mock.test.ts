@@ -52,6 +52,7 @@ class StatefulHelper implements CuHelper {
   async launch(kind: string, target: string) {
     this.launched.push(`${kind}:${target}`);
     if (kind === 'steam') this.wins = [...this.wins, { hwnd: '300', title: 'Portal 2', pid: 30, process: 'portal2.exe', protected: false, minimized: false }];
+    if (kind === 'url') this.wins = [...this.wins, { hwnd: '400', title: 'Google', pid: 40, process: 'chrome.exe', protected: false, minimized: false }];
     return { ok: true, detail: `Запущено: ${target}` };
   }
   async screens(): Promise<CuScreen[]> {
@@ -164,10 +165,16 @@ describe('[mock] Computer Use 0.9', () => {
   it('launch: https opens without a question in task mode, a Steam game asks; the new window is verified', async () => {
     const t = setup();
     const u = await t.call('computer_launch', { url: 'https://www.google.com/search?q=nexus' });
-    expect(t.asked).toHaveLength(0);
-    expect(u.output).toMatch(/новой вкладкой|появились окна/);
+    expect(t.asked[0]).toMatch(/chrome\.exe/);
+    expect(u.output).toMatch(/новой вкладкой|появились окна|Текущее окно/);
+    const typed = await t.call('computer_type', { text: 'Kovrelon' });
+    expect(typed.ok).toBe(true);
+    expect(t.helper.acts.at(-1)).toMatchObject({ type: 'type', text: 'Kovrelon' });
+    const scrolled = await t.call('computer_scroll', { direction: 'down', amount: 3 });
+    expect(scrolled.ok).toBe(true);
+    expect(t.helper.acts.at(-1)).toMatchObject({ type: 'scroll', direction: 'down' });
     const g = await t.call('computer_launch', { app: 'portal' });
-    expect(t.asked[0]).toMatch(/Запустить игру Steam «Portal 2»/);
+    expect(t.asked.some((q) => /Запустить игру Steam «Portal 2»/.test(q))).toBe(true);
     expect(g.output).toMatch(/появились окна — «Portal 2»/);
     expect(t.helper.launched).toEqual(['url:https://www.google.com/search?q=nexus', 'steam:620']);
     t.setAnswer(false);

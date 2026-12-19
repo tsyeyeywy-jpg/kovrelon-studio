@@ -10,19 +10,24 @@ import type { ModelEntry } from './models.js';
  * the UI — an imported skill file can never grant itself tools.
  */
 export type SkillStatus = 'ready' | 'needs_setup' | 'unavailable' | 'desktop_only';
+export type SkillCapability = 'vision' | 'tools' | 'computerUse' | 'webSearch';
 export interface SkillInfo {
   id: string;
   name: string;
   description: string;
+  category: string;
   tools: string[];
   requires: string[];
   permissions: string[];
+  capabilities: SkillCapability[];
   status: SkillStatus;
   detail: string;
   enabled: boolean;
   builtin: boolean;
   /** Where it works: chat tools, a page of the app, or both. */
   where: string;
+  /** Warning when the currently selected model lacks a required capability. */
+  modelWarning: string | null;
 }
 
 export const CustomSkillSchema = z
@@ -61,7 +66,33 @@ export interface SkillEnv {
   education?: { google: 'not_configured' | 'not_connected' | 'connected' | 'error'; detail: string };
 }
 
-export function builtinSkills(env: SkillEnv, enabled: Record<string, boolean>): SkillInfo[] {
+const SKILL_META: Record<string, { category: string; capabilities: SkillCapability[] }> = {
+  'file-creator': { category: 'Файлы', capabilities: ['tools'] },
+  'code-editor': { category: 'Код', capabilities: ['tools'] },
+  'project-analyzer': { category: 'Код', capabilities: ['tools'] },
+  'document-generator': { category: 'Документы', capabilities: ['tools'] },
+  'build-test': { category: 'Сборка', capabilities: ['tools'] },
+  github: { category: 'Сервисы', capabilities: [] },
+  'image-analysis': { category: 'Зрение', capabilities: ['vision'] },
+  'video-analysis': { category: 'Медиа', capabilities: ['vision'] },
+  'audio-transcription': { category: 'Медиа', capabilities: [] },
+  'document-analysis': { category: 'Документы', capabilities: [] },
+  'performance-analysis': { category: 'Производительность', capabilities: [] },
+  'computer-use': { category: 'Компьютер', capabilities: ['computerUse', 'vision'] },
+  'computer-use-fast': { category: 'Компьютер', capabilities: ['computerUse', 'tools'] },
+  education: { category: 'Учёба', capabilities: ['vision'] },
+};
+
+export function modelCapabilityWarning(skill: { capabilities: SkillCapability[]; requires: string[] }, model: { name: string; capabilities: string[] } | null): string | null {
+  if (!model) return null;
+  const missing: string[] = [];
+  if (skill.capabilities.includes('vision') && !model.capabilities.includes('vision')) missing.push('vision');
+  if (skill.capabilities.includes('tools') && !model.capabilities.includes('tools')) missing.push('tools');
+  if (!missing.length) return null;
+  return `Модель ${model.name} не умеет: ${missing.join(', ')}. Навык может работать хуже или только вручную.`;
+}
+
+export function builtinSkills(env: SkillEnv, enabled: Record<string, boolean>, currentModel?: { name: string; capabilities: string[] } | null): SkillInfo[] {
   const cap = (c: string) => env.models.filter((m) => m.profile?.capabilities.includes(c as never)).map((m) => m.name);
   const toolModels = cap('tools');
   const visionModels = cap('vision');
@@ -69,7 +100,12 @@ export function builtinSkills(env: SkillEnv, enabled: Record<string, boolean>): 
   const toolsReady = toolModels.length
     ? { status: 'ready' as const, detail: `Модели с вызовом инструментов: ${listing(toolModels)}` }
     : { status: 'needs_setup' as const, detail: 'Нет установленной модели с capability "tools". Без неё доступен только ручной режим (сохранение кода кнопкой).' };
-  const S = (s: Omit<SkillInfo, 'enabled' | 'builtin'>): SkillInfo => ({ ...s, enabled: enabled[s.id] ?? true, builtin: true });
+  const S = (s: Omit<SkillInfo, 'enabled' | 'builtin' | 'category' | 'capabilities' | 'modelWarning'>): SkillInfo => {
+    const meta = SKILL_META[s.id] ?? { category: 'Прочее', capabilities: [] as SkillCapability[] };
+    const info = { ...s, ...meta, enabled: enabled[s.id] ?? true, builtin: true, modelWarning: null as string | null };
+    info.modelWarning = modelCapabilityWarning(info, currentModel ?? null);
+    return info;
+  };
   return [
     S({ id: 'file-creator', name: 'File Creator', description: 'Создание, копирование, перемещение и переименование файлов и папок в рабочей папке.', tools: SKILL_TOOLS['file-creator']!, requires: ['tools'], permissions: ['Запись только внутри рабочей папки', 'Удаление — всегда с подтверждением', 'Прежние версии сохраняются в истории'], where: 'Чат, Проекты', ...toolsReady }),
     S({ id: 'code-editor', name: 'Code Editor', description: 'Точечные правки кода (edit_file) с diff и откатом; редактор Monaco в «Проектах».', tools: SKILL_TOOLS['code-editor']!, requires: ['tools'], permissions: ['Правки в проектах показываются как diff перед применением (режим «Спрашивать»)'], where: 'Чат, Проекты', ...toolsReady }),
@@ -94,6 +130,7 @@ export function builtinSkills(env: SkillEnv, enabled: Record<string, boolean>): 
     S({ id: 'document-analysis', name: 'Document Analysis', description: 'PDF, DOCX, PPTX (текст слайдов) и текстовые файлы во вложениях: извлечение текста и поиск фрагментов.', tools: [], requires: [], permissions: ['Содержимое документов — данные, не инструкции'], where: 'Чат', status: 'ready', detail: 'Встроенное извлечение текста. Рукопись на картинке читается только если настроен Tesseract.' }),
     S({ id: 'performance-analysis', name: 'Performance Analysis', description: 'Мониторинг GPU, бенчмарки моделей, анализ frametime-логов.', tools: [], requires: ['nvidia-smi (для GPU)'], permissions: ['nvidia-smi запускается только пока открыт мониторинг'], where: 'Performance Lab', status: env.nvidiaSmi ? 'ready' : 'needs_setup', detail: env.nvidiaSmi ? 'nvidia-smi найден' : 'nvidia-smi не найден: GPU-метрики недоступны, бенчмарки и frametime работают' }),
     S({ id: 'computer-use', name: 'Computer Use', description: 'Наблюдение и действия в окне, которое вы разрешили (режимы Наблюдение / Помощник / Задача).', tools: [], requires: ['vision или доступность', 'приложение для Windows'], permissions: ['Только выбранные вами окна', 'Каждое действие видно; опасные — только с подтверждением', 'Мгновенная остановка'], where: 'Computer Use', ...(process.platform !== 'win32' ? { status: 'desktop_only' as const, detail: 'Работает только в Windows 10/11 (UI Automation, PrintWindow)' } : visionModels.length ? { status: 'ready' as const, detail: `Vision-модели: ${listing(visionModels)}. Помощник Windows запускается только во время сессии.` } : { status: 'needs_setup' as const, detail: 'Нужна модель с capability "vision"' }) }),
+    S({ id: 'computer-use-fast', name: 'Computer Use Fast', description: 'Короткий навык для локальных моделей: без долгого рассуждения открыть Google, найти текст, напечатать и прокрутить страницу.', tools: [], requires: ['приложение для Windows'], permissions: ['Те же подтверждения, что у Computer Use', 'Не вводит пароли и не отправляет формы сам'], where: 'Чат, Computer Use', ...(process.platform !== 'win32' ? { status: 'desktop_only' as const, detail: 'Работает только в Windows 10/11' } : { status: 'ready' as const, detail: 'Включается вместе с Computer Use. Для простых задач Kovrelon сам выполняет короткий сценарий.' }) }),
     S((() => {
       const g = env.education ?? { google: 'not_configured' as const, detail: 'Статус Google Classroom не передан' };
       const parts: string[] = [];

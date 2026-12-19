@@ -39,7 +39,7 @@ export interface FileInfo {
 }
 
 export interface RootRef { rootId?: string; rootName?: string }
-export interface ProjectRoot { id: string; name: string; path: string; enabled: boolean }
+export interface ProjectRoot { id: string; name: string; path: string; enabled: boolean; order: number }
 
 export class Workspace {
   readonly root: string;

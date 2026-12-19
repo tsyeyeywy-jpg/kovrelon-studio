@@ -73,19 +73,21 @@ export default function ProjectsPage() {
           ))}
         </div>
       </div>
-      {picker && <FolderPicker onPick={add} onClose={() => setPicker(false)} />}
+      {picker && <FolderPicker onPick={(p) => void add(Array.isArray(p) ? p[0]! : p)} onClose={() => setPicker(false)} />}
       {creating && <NewProjectDialog onClose={() => setCreating(false)} onCreated={async (p) => (setCreating(false), await refresh(), setCur(p))} />}
     </div>
   );
 }
 
-function FolderPicker({ onPick, onClose }: { onPick: (p: string) => void; onClose: () => void }) {
+function FolderPicker({ onPick, onClose, multi = false }: { onPick: (p: string | string[]) => void; onClose: () => void; multi?: boolean }) {
   const [d, setD] = useState<Awaited<ReturnType<typeof api.browse>> | null>(null);
   const [manual, setManual] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const go = (p?: string) => api.browse(p).then(setD).catch(() => {});
   useEffect(() => void go(), []);
+  const toggle = (p: string) => setPicked((xs) => xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p]);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6" role="dialog" aria-modal="true" aria-label="Выбор папки" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6" role="dialog" aria-modal="true" aria-label={multi ? 'Выбор папок' : 'Выбор папки'} onClick={onClose}>
       <div className="flex h-[70vh] w-full max-w-xl flex-col rounded-xl border border-line bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <div className="flex-1 truncate text-sm font-medium">{d?.path || 'Диски'}</div>
@@ -96,17 +98,24 @@ function FolderPicker({ onPick, onClose }: { onPick: (p: string) => void; onClos
             <button className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-hover" onClick={() => go(d.parent || undefined)}><ArrowUp size={14} /> ..</button>
           )}
           {d?.dirs.map((x) => (
-            <button key={x.path} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover" onClick={() => go(x.path)}>
-              {d.path ? <Folder size={14} className="text-accent" /> : <HardDrive size={14} />} {x.name}
-            </button>
+            <div key={x.path} className="flex items-center gap-1">
+              {multi && d.path && <input type="checkbox" aria-label={`Выбрать ${x.name}`} checked={picked.includes(x.path)} onChange={() => toggle(x.path)} />}
+              <button className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover" onClick={() => go(x.path)}>
+                {d.path ? <Folder size={14} className="text-accent" /> : <HardDrive size={14} />} {x.name}
+              </button>
+            </div>
           ))}
         </div>
         <div className="space-y-2 border-t border-line p-3">
           <div className="flex gap-2">
             <input className="input flex-1" placeholder="или вставьте путь: D:\Projects\MyGame" value={manual} onChange={(e) => setManual(e.target.value)} />
-            <button className="btn" disabled={!manual.trim()} onClick={() => onPick(manual.trim())}>Открыть</button>
+            <button className="btn" disabled={!manual.trim()} onClick={() => onPick(multi ? [...picked, manual.trim()] : manual.trim())}>Открыть</button>
           </div>
-          <button className="btn btn-primary w-full justify-center" disabled={!d?.path} onClick={() => d?.path && onPick(d.path)}>Выбрать папку</button>
+          {multi && <div className="text-xs text-faint">Отмечено папок: {picked.length}</div>}
+          <button className="btn btn-primary w-full justify-center" disabled={multi ? !picked.length && !d?.path : !d?.path} onClick={() => {
+            if (multi) onPick(picked.length ? picked : d?.path ? [d.path] : []);
+            else if (d?.path) onPick(d.path);
+          }}>{multi ? 'Добавить выбранные папки' : 'Выбрать папку'}</button>
         </div>
       </div>
     </div>
@@ -139,6 +148,8 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
   const [picker, setPicker] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [job, setJob] = useState<Job | null>(null);
+  const [indexFiles, setIndexFiles] = useState(0);
+  const [dropOn, setDropOn] = useState(false);
   const enabled = project.roots.filter((r) => r.enabled);
   const busy = job?.status === 'queued' || job?.status === 'running';
   const fail = (e: Error) => toast('error', e.message);
@@ -154,9 +165,22 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
     return () => clearTimeout(timer);
   }, [job, busy, project.id]);
   useEffect(() => { void api.activeFile(project.id, active).catch(() => {}); }, [project.id, active, project.roots]);
-  const add = (path: string) => {
+  const add = (path: string | string[]) => {
     setPicker(false);
-    void api.addRoot(project.id, path).then(onUpdate).catch(fail);
+    const paths = (Array.isArray(path) ? path : [path]).map((p) => p.trim()).filter(Boolean);
+    if (!paths.length) return;
+    void (paths.length === 1 ? api.addRoot(project.id, paths[0]!) : api.addRoots(project.id, paths)).then(onUpdate).catch(fail);
+  };
+  useEffect(() => { void api.projectIndex(project.id).then((s) => setIndexFiles(s.files)).catch(() => setIndexFiles(0)); }, [project.id, project.roots, treeNonce]);
+  const dropFolders = async (files: FileList) => {
+    const d = desktop();
+    const paths: string[] = [];
+    for (const file of [...files]) {
+      const p = d?.pathForFile ? await d.pathForFile(file).catch(() => null) : ((file as File & { path?: string }).path ?? null);
+      if (p) paths.push(p);
+    }
+    if (paths.length) add(paths);
+    else toast('error', 'Перетащите папки из проводника. В браузере без приложения путь к папке недоступен.');
   };
   const changeRoot = async (root: ProjectRoot, remove: boolean) => {
     const belongs = (key: string) => key.startsWith(root.id + ':');
@@ -249,8 +273,11 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
 
   return (
     <div className="flex min-w-0 flex-1">
-      {picker && <FolderPicker onPick={add} onClose={() => setPicker(false)} />}
-      <aside style={{ width: leftW }} className="flex shrink-0 flex-col border-r border-line bg-panel">
+      {picker && <FolderPicker multi onPick={add} onClose={() => setPicker(false)} />}
+      <aside style={{ width: leftW }} className={`flex shrink-0 flex-col border-r border-line bg-panel ${dropOn ? 'ring-2 ring-accent' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); setDropOn(true); }}
+        onDragLeave={() => setDropOn(false)}
+        onDrop={(e) => { e.preventDefault(); setDropOn(false); void dropFolders(e.dataTransfer.files); }}>
         <div className="flex items-center gap-1 border-b border-line px-2 py-2">
           <button className="icon-btn" onClick={onClose} title="Все проекты"><ArrowUp size={14} /></button>
           <div className="min-w-0 flex-1 truncate text-sm font-medium" title={project.root}>{project.name}</div>
@@ -266,9 +293,14 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
               <button className="btn w-full justify-center text-xs" disabled={busy} onClick={async () => {
                 const d = desktop();
                 if (!d) return setPicker(true);
-                const path = await d.pickFolder().catch(fail);
-                if (path) add(path);
-              }}><FolderPlus size={13} /> Добавить папку</button>
+                const paths = d.pickFolders ? await d.pickFolders('Добавить папки').catch(fail) : [];
+                if (paths?.length) add(paths);
+                else if (!d.pickFolders) {
+                  const path = await d.pickFolder().catch(fail);
+                  if (path) add(path);
+                }
+              }}><FolderPlus size={13} /> Добавить папки</button>
+              <div className="text-[11px] text-muted">Включено папок: {enabled.length} · файлов в индексе: {indexFiles}</div>
               {busy && job ? <div role="status">
                 <progress className="w-full" value={job.progress} max={1} />
                 <div className="break-words text-xs">{job.message}</div>
@@ -278,10 +310,13 @@ function Workspace({ project, initialFile, onClose, onUpdate }: { project: Proje
             </div>
             {project.roots.map((r) => (
               <div key={r.id} className="mb-1 border-b border-line-soft pb-1">
-                <div className="flex items-center gap-1.5 rounded bg-raised px-1.5">
-                  <input type="checkbox" aria-label={`Включить ${r.name}`} checked={r.enabled} disabled={busy} onChange={() => changeRoot(r, false)} />
-                  <span className="min-w-0 flex-1 truncate font-medium" title={r.path}>{r.name}</span>
-                  <button className="icon-btn" title="Убрать папку из проекта" disabled={busy} onClick={() => changeRoot(r, true)}><X size={13} /></button>
+                <div className="rounded bg-raised px-1.5 py-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <input type="checkbox" aria-label={`Включить ${r.name}`} checked={r.enabled} disabled={busy} onChange={() => changeRoot(r, false)} />
+                    <span className="min-w-0 flex-1 truncate font-medium" title={r.path}>{r.name}</span>
+                    <button className="icon-btn" title="Убрать папку из проекта" disabled={busy} onClick={() => changeRoot(r, true)}><X size={13} /></button>
+                  </div>
+                  <div className="truncate pl-5 text-[10px] text-faint" title={r.path}>{r.path}</div>
                 </div>
                 {r.enabled && <Tree key={treeNonce} projectId={project.id} path={`${r.id}:.`} depth={0} onOpen={openFile} active={active}
                   selected={selected} toggle={(p) => setSelected((xs) => xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p].slice(0, 64))} />}
@@ -549,7 +584,7 @@ function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         <p className="text-[11px] text-faint">Создаётся новая папка с несколькими стартовыми файлами. Существующая папка не перезаписывается.</p>
         <div className="flex justify-end gap-2"><button className="btn btn-ghost" onClick={onClose}>Отмена</button><button className="btn btn-primary" disabled={!parent.trim() || !name.trim() || busy} onClick={create}>Создать</button></div>
       </div>
-      {picker && <FolderPicker onPick={(p) => (setParent(p), setPicker(false))} onClose={() => setPicker(false)} />}
+      {picker && <FolderPicker onPick={(p) => (setParent(Array.isArray(p) ? p[0]! : p), setPicker(false))} onClose={() => setPicker(false)} />}
     </div>
   );
 }

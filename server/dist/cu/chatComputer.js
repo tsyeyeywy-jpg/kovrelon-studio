@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { planClick, screenPoint } from './clickTarget.js';
 import { appListTag, appNameScore, expectProcesses, explicitExeIssue, failedLaunchMessage, launchedWindow, launchPlan, missingLaunchMessage } from './launchResolve.js';
 import { classifyAction, classifyLaunch, needsConfirmation, pointInside } from './policy.js';
+import { explainActError, imageToWindow, sameFrame, validatePoint, windowToScreen } from './coords.js';
+import { ProgressGuard, callSignature, waitCancellable } from './guard.js';
 export function computerOptions(s) {
     // Low-memory mode: smaller and more compressed images (less RAM, VRAM and context for the model).
     return {
@@ -72,8 +74,9 @@ const ARGS = {
     computer_wait: z.object({ ms: Int.min(0).max(5000) }),
 };
 export const COMPUTER_PROMPT = `Computer Use включён пользователем: ты можешь видеть и управлять окнами Windows через инструменты computer_*. Пользуйся ими, только когда пользователь просит что-то сделать, открыть или посмотреть на компьютере; на обычные вопросы отвечай без них.
-Порядок: computer_status (подключение и список окон) → computer_open_window (пользователь разрешает приложение) → одно действие по #id → смотри на «Проверку» в результате.
-Открыть программу, клиент Steam, игру Steam, сайт или страницу параметров Windows — computer_launch (клиент Steam и игры Steam — разные вещи; уже запущенное окно показывается, а не считается отсутствующим). Потом computer_status и computer_open_window для появившегося окна. Сайт — computer_launch с url (например https://www.google.com/search?q=...). Если программа не найдена, не вызывай computer_launch с тем же именем снова: попроси полный путь к exe.
+Порядок: computer_status (подключение и список окон) → computer_open_window или computer_launch → печать computer_type → клавиши computer_key → прокрутка computer_scroll → смотри на «Проверку» в результате.
+Открыть программу, клиент Steam, игру Steam, сайт или страницу параметров Windows — computer_launch (клиент Steam и игры Steam — разные вещи; уже запущенное окно показывается, а не считается отсутствующим). Сайт — computer_launch с url (например https://www.google.com). После запуска окно само становится текущим: сразу печатай computer_type, жми computer_key и крути колесо computer_scroll. Не останавливайся после одного только открытия, если пользователь просил ввести текст или прокрутить страницу. Если программа не найдена, не вызывай computer_launch с тем же именем снова: попроси полный путь к exe.
+Печать: computer_type с text. Если видно поле поиска или Edit, передай его #id. Для поиска в Google после ввода вызови computer_key с keys=enter. Прокрутка страницы — computer_scroll direction=down или up, amount=3…8. Не утверждай, что текст набран или страница прокручена, пока проверка не показала изменение.
 Весь монитор — computer_screen (только посмотреть).
 После каждого действия Kovrelon сам делает новый снимок и сообщает, изменилось ли окно. Не говори, что действие удалось, если в «Проверке» написано, что изменений нет или окно закрылось.
 Перетаскивание — computer_drag (начало и конец: #id или x,y в пикселях последнего снимка). Если пользователь сам взял мышь или клавиатуру, Kovrelon ставит паузу и ждёт «Продолжить».
@@ -138,7 +141,12 @@ export class ChatComputer extends EventEmitter {
             actions: s.actions,
             history: s.history.slice(-40),
             hasPreview: !!s.preview,
+            previewAt: s.preview?.at ?? null,
             metrics: s.metrics,
+            errors: s.errors,
+            shots: s.shots.slice(-5),
+            dpi: s.last?.dpi ?? (s.shots.length ? 96 : null),
+            monitors: s.monitors,
         }));
         return { available: this.available, active: this.active > 0, chats };
     }
@@ -183,8 +191,11 @@ export class ChatComputer extends EventEmitter {
         this.active++;
         const s = this.state(conversationId);
         s.actions = 0;
+        s.errors = 0;
         s.startedAt = Date.now();
         s.fails.clear();
+        s.guard = new ProgressGuard();
+        s.shots = [];
         s.paused = false;
         s.inputTick = 0;
         void this.helper.pointer?.().then((p) => { const cur = this.convs.get(conversationId); if (cur && p && cur.inputTick === 0)
@@ -373,7 +384,7 @@ export class ChatComputer extends EventEmitter {
     state(id) {
         let s = this.convs.get(id);
         if (!s)
-            this.convs.set(id, (s = { allowed: new Map(), apps: new Map(), screens: new Set(), current: null, last: null, lastSentHash: null, describeCache: new Map(), windows: [], appList: [], history: [], fails: new Map(), actions: 0, startedAt: Date.now(), paused: false, inputTick: 0, waiters: [], op: null, pending: null, preview: null, aim: null, metrics: emptyMetrics() }));
+            this.convs.set(id, (s = { allowed: new Map(), apps: new Map(), screens: new Set(), current: null, last: null, lastSentHash: null, describeCache: new Map(), windows: [], appList: [], history: [], fails: new Map(), actions: 0, startedAt: Date.now(), paused: false, inputTick: 0, waiters: [], op: null, pending: null, preview: null, aim: null, metrics: emptyMetrics(), errors: 0, shots: [], monitors: 0, guard: new ProgressGuard() }));
         return s;
     }
     record(s, a) {
@@ -413,13 +424,16 @@ export class ChatComputer extends EventEmitter {
         m.snapshots++;
         m.lastCaptureMs = shot.captureMs ?? 0;
         m.captureMsTotal += m.lastCaptureMs;
-        if (shot.png)
+        if (shot.png) {
+            const shotHash = hash(shot.png);
             s.preview = { image: shot.png, mime: shot.mime ?? 'image/png', at: shot.at, title: shot.title };
+            s.shots = [...s.shots, { at: shot.at, hash: shotHash, title: shot.title }].slice(-5);
+        }
         let output = describe(shot);
         let image;
         if (shot.png) {
             const h = hash(shot.png);
-            const same = h === s.lastSentHash;
+            const same = sameFrame(h, s.lastSentHash);
             if (ctx.vision) {
                 if (same) {
                     m.imagesSkipped++;
@@ -511,6 +525,7 @@ export class ChatComputer extends EventEmitter {
             }
             const lines = s.windows.slice(0, 40).map((w, i) => `${i}. «${w.title}» (${w.process})${w.protected ? ' — защищено, недоступно' : ''}${s.allowed.has(w.hwnd) || s.apps.has(w.pid) ? ' — разрешено' : this.preApproved(o, w) ? ' — приложение в списке разрешённых' : ''}${w.minimized ? ' — свёрнуто' : ''}`);
             const screens = await this.helper.screens?.().catch(() => []);
+            s.monitors = screens?.length ?? 0;
             const mon = screens?.length ? `\nМониторы: ${screens.map((x) => `${x.index} — ${x.width}×${x.height}${x.primary ? ' (основной)' : ''}`).join('; ')}` : '';
             this.record(s, { tool: name, label: 'Проверка подключения', window: null, risk: 'look', verdict: 'info', detail: `${s.windows.length} окон`, ms: Date.now() - t0 });
             return { ok: true, output: `Подключение к компьютеру работает. Режим: ${o.confirm === 'observe' ? 'Наблюдение (только смотреть)' : o.confirm === 'assist' ? 'Помощник (каждое действие подтверждает пользователь)' : 'Задача (значимые действия подтверждает пользователь)'}.\nОткрытые окна (только заголовки, ничего не снято):\n${lines.join('\n') || '(окон нет)'}${mon}` };
@@ -579,6 +594,7 @@ export class ChatComputer extends EventEmitter {
         if (name === 'computer_screenshot') {
             if (s.current?.startsWith('screen:'))
                 s.current = null;
+            await this.ensureCurrentWindow(s, ctx, o);
             return this.snap(s, ctx);
         }
         // ---- Everything below has an effect on the computer ----
@@ -587,7 +603,7 @@ export class ChatComputer extends EventEmitter {
             return { ok: false, output: 'ЗАПРЕЩЕНО: режим «Наблюдение» — действия выключены. Можно только смотреть.' };
         }
         if (name === 'computer_wait') {
-            await new Promise((r) => setTimeout(r, Number(args.ms)));
+            await waitCancellable(Number(args.ms), ctx.signal);
             if (!s.current)
                 return { ok: true, output: `Подождал ${args.ms} мс` };
             const r = await this.snap(s, ctx);
@@ -597,7 +613,12 @@ export class ChatComputer extends EventEmitter {
             this.record(s, { tool: name, label: name, window: null, risk: 'blocked', verdict: 'blocked', detail: 'Предел действий', ms: 0 });
             return { ok: false, output: `ОСТАНОВЛЕНО: достигнут предел действий (${o.maxActions}) для этого ответа. Сообщи пользователю, что сделано, а что нет.` };
         }
-        const sig = `${name}:${JSON.stringify(args)}`;
+        const step = s.guard.beginStep();
+        if (step.stop) {
+            this.record(s, { tool: name, label: name, window: null, risk: 'blocked', verdict: 'blocked', detail: step.reason, ms: 0 });
+            return { ok: false, output: `ОСТАНОВЛЕНО: ${step.reason}. Сообщи пользователю, что сделано, а что нет.` };
+        }
+        const sig = callSignature(name, args);
         if ((s.fails.get(sig) ?? 0) > o.retries) {
             this.record(s, { tool: name, label: name, window: null, risk: 'blocked', verdict: 'blocked', detail: 'Повтор неудачного действия', ms: 0 });
             return { ok: false, output: `ЗАПРЕЩЕНО: это действие уже ${s.fails.get(sig)} раз не дало результата. Не повторяй его: попробуй другой путь или честно сообщи пользователю, что не получилось.` };
@@ -683,7 +704,7 @@ export class ChatComputer extends EventEmitter {
             // Verification: wait for a new top-level window (up to ~8 s); a browser tab may take longer.
             let fresh = [];
             for (let i = 0; i < 16 && !fresh.length && !ctx.signal.aborted; i++) {
-                await new Promise((res) => setTimeout(res, 500));
+                await waitCancellable(500, ctx.signal);
                 const now = await this.helper.windows().catch(() => []);
                 fresh = now.filter((w) => !before.has(w.hwnd) && w.title);
                 if (fresh.length)
@@ -692,21 +713,23 @@ export class ChatComputer extends EventEmitter {
             s.op = null;
             const verdict = fresh.length ? 'changed' : 'unchanged';
             this.record(s, { tool: name, label, window: fresh[0]?.title ?? null, risk: v.risk, verdict, detail: r.detail, ms: Date.now() - t0 });
+            const attached = await this.attachAfterLaunch(s, ctx, o, fresh[0] ?? null, kind);
             const check = fresh.length
-                ? `Проверка: появились окна — ${fresh.slice(0, 5).map((w) => `«${w.title}» (${w.process})`).join(', ')}. Чтобы работать с окном, вызови computer_status и computer_open_window.`
+                ? `Проверка: появились окна — ${fresh.slice(0, 5).map((w) => `«${w.title}» (${w.process})`).join(', ')}.`
                 : kind === 'url'
-                    ? 'Проверка: нового окна не появилось — вероятно, адрес открылся новой вкладкой в уже открытом браузере. Вызови computer_status, чтобы увидеть окно браузера.'
+                    ? 'Проверка: нового окна не появилось — вероятно, адрес открылся новой вкладкой в уже открытом браузере.'
                     : 'Проверка: за 8 секунд новое окно не появилось. Не сообщай об успехе, пока не увидишь окно.';
-            return { ok: true, output: `${r.detail}\n${check}` };
+            return { ok: attached.ok, output: `${r.detail}\n${check}\n${attached.output}`, image: attached.image };
         }
         // Window actions
         if (s.current?.startsWith('screen:'))
             s.current = null;
+        await this.ensureCurrentWindow(s, ctx, o);
         const win = s.current ? s.allowed.get(s.current) : undefined;
         if (!win)
             return { ok: false, output: 'Нет разрешённого окна. Сначала вызови computer_open_window (на мониторе действия не выполняются).' };
-        if (!s.last || s.last.hwnd !== win.hwnd)
-            await this.snap(s, ctx);
+        // Re-read the window rectangle and UI tree before every action: the window may have moved.
+        await this.snap(s, ctx);
         const snap = s.last;
         let action;
         let aim = null;
@@ -714,8 +737,14 @@ export class ChatComputer extends EventEmitter {
         const imageScale = snap.imageWidth && snap.width ? snap.imageWidth / snap.width : 1;
         if (name === 'computer_click') {
             const a = args;
-            if (a.element === undefined && !pointInside(snap.imageWidth ?? snap.width, snap.imageHeight ?? snap.height, a.x, a.y))
-                return { ok: false, output: 'Координаты вне окна' };
+            if (a.element === undefined) {
+                const checked = validatePoint(a.x, a.y, snap.imageWidth ?? snap.width, snap.imageHeight ?? snap.height);
+                if (!checked.ok) {
+                    s.errors++;
+                    this.record(s, { tool: name, label: 'click', window: win.title, risk: 'blocked', verdict: 'failed', detail: checked.reason, ms: Date.now() - t0 });
+                    return { ok: false, output: checked.reason };
+                }
+            }
             if (el) {
                 const point = a.x !== undefined && a.y !== undefined && imageScale > 0 ? { x: a.x / imageScale, y: a.y / imageScale } : null;
                 const decision = planClick({ role: el.role, rect: el.rect, windowW: snap.width, windowH: snap.height, patterns: el.patterns, point });
@@ -735,8 +764,10 @@ export class ChatComputer extends EventEmitter {
             }
             else {
                 action = { type: 'click', x: a.x, y: a.y, button: a.button, double: a.double, mouse: true };
-                if (a.x !== undefined && a.y !== undefined && imageScale > 0)
-                    aim = screenPoint(snap, a.x / imageScale, a.y / imageScale);
+                if (a.x !== undefined && a.y !== undefined && imageScale > 0) {
+                    const winPt = imageToWindow(a.x, a.y, imageScale);
+                    aim = snap.screenX !== undefined && snap.screenY !== undefined ? windowToScreen({ screenX: snap.screenX, screenY: snap.screenY, dpi: snap.dpi }, winPt.x, winPt.y) : screenPoint(snap, winPt.x, winPt.y);
+                }
             }
         }
         else if (name === 'computer_drag') {
@@ -788,7 +819,7 @@ export class ChatComputer extends EventEmitter {
         let r;
         try {
             if (aim && !ctx.signal.aborted)
-                await new Promise((res) => setTimeout(res, 280));
+                await waitCancellable(280, ctx.signal);
             await this.gate(s, ctx.signal);
             if (s.last !== snap)
                 return { ok: false, output: 'После паузы снимок устарел. Запроси новый снимок окна перед действием.' };
@@ -799,11 +830,15 @@ export class ChatComputer extends EventEmitter {
             if (ctx.signal.aborted)
                 throw new Error('stopped');
             s.fails.set(sig, (s.fails.get(sig) ?? 0) + 1);
-            const msg = e.message;
+            const msg = explainActError(e.message);
             const closed = this.helper.alive ? !(await this.helper.alive(win.hwnd).catch(() => false)) : /закрыт/i.test(msg);
             if (closed)
                 this.forgetWindow(s, win);
-            this.record(s, { tool: name, label: short, window: win.title, risk: v.risk, verdict: closed ? 'closed' : 'failed', detail: msg, ms: Date.now() - t0 });
+            s.errors++;
+            const stop = s.guard.noteError();
+            this.record(s, { tool: name, label: short, window: win.title, risk: v.risk, verdict: closed ? 'closed' : 'failed', detail: msg, ms: Date.now() - t0, hash: beforeHash ?? undefined });
+            if (stop.stop)
+                return { ok: false, output: `ОСТАНОВЛЕНО: ${stop.reason}. ${msg}` };
             return { ok: false, output: closed ? `Окно «${win.title}» закрылось или приложение завершилось: ${msg}. Вызови computer_status.` : `Действие не выполнено: ${msg}` };
         }
         finally {
@@ -812,7 +847,7 @@ export class ChatComputer extends EventEmitter {
                 this.emit('change');
             }
         }
-        await new Promise((res) => setTimeout(res, 350));
+        await waitCancellable(350, ctx.signal);
         // ---- Verification: a new observation of the real window ----
         if (this.helper.alive && !(await this.helper.alive(win.hwnd).catch(() => true))) {
             this.forgetWindow(s, win);
@@ -845,7 +880,7 @@ export class ChatComputer extends EventEmitter {
                 check = `Проверка: окно изменилось (${diff ? `элементов изменилось: ${diff}` : 'изменилось изображение'}).`;
             }
             else
-                check = 'Проверка: видимых изменений нет — действие могло не сработать. Не сообщай об успехе; посмотри внимательнее или попробуй иначе.';
+                check = 'NO_CHANGE: видимых изменений нет — действие могло не сработать. Не сообщай об успехе; посмотри внимательнее или попробуй иначе.';
         }
         if (appeared.length) {
             const own = appeared.filter((w) => s.apps.has(w.pid));
@@ -860,7 +895,20 @@ export class ChatComputer extends EventEmitter {
             s.fails.set(sig, (s.fails.get(sig) ?? 0) + 1);
         else
             s.fails.delete(sig);
-        this.record(s, { tool: name, label: short, window: win.title, risk: v.risk, verdict: r.ok ? verdict : 'failed', detail: r.detail, ms: Date.now() - t0 });
+        if (!r.ok || verdict === 'failed') {
+            s.errors++;
+            const stop = s.guard.noteError();
+            if (stop.stop) {
+                this.record(s, { tool: name, label: short, window: win.title, risk: v.risk, verdict: 'failed', detail: stop.reason, ms: Date.now() - t0, hash: s.last?.png ? hash(s.last.png) : undefined });
+                return { ok: false, output: `ОСТАНОВЛЕНО: ${stop.reason}` };
+            }
+        }
+        else
+            s.guard.noteSuccess();
+        const progress = s.guard.noteCall(sig, verdict === 'changed');
+        this.record(s, { tool: name, label: short, window: win.title, risk: v.risk, verdict: r.ok ? verdict : 'failed', detail: r.detail, ms: Date.now() - t0, hash: s.last?.png ? hash(s.last.png) : undefined });
+        if (progress.stop)
+            return { ok: false, output: `ОСТАНОВЛЕНО: ${progress.reason}. ${check}` };
         return { ok: r.ok, output: `${r.detail}\n\n${check}\n\nПосле действия:\n${after.output}`, image: after.image };
     }
     blockRepeat(s, sig, o) {
@@ -946,11 +994,59 @@ export class ChatComputer extends EventEmitter {
             return { ok: false, output: msg };
         }
         this.record(s, { tool: 'computer_launch', label: plan[0]?.label ?? appName, window: verified.title, risk, verdict: 'changed', detail, ms: Date.now() - t0 });
-        return { ok: true, output: `${detail}\nПроверка: появились окна — «${verified.title}» (${verified.process}). Окно на экране. Чтобы работать с ним, вызови computer_status и computer_open_window.` };
+        const attached = await this.attachAfterLaunch(s, ctx, o, verified, 'app');
+        return { ok: attached.ok, output: `${detail}\nПроверка: появились окна — «${verified.title}» (${verified.process}). Окно на экране.\n${attached.output}`, image: attached.image };
+    }
+    /** Restore the last approved window, or attach the visible browser if the model skipped open_window. */
+    async ensureCurrentWindow(s, ctx, o) {
+        if (s.current && !s.current.startsWith('screen:') && s.allowed.has(s.current))
+            return;
+        const live = await this.helper.windows().catch(() => []);
+        const allowed = [...s.allowed.values()].find((w) => live.some((x) => x.hwnd === w.hwnd));
+        if (allowed) {
+            s.current = allowed.hwnd;
+            return;
+        }
+        const browser = live.find((w) => /^(chrome|msedge|firefox|opera|brave|chromium)\.exe$/i.test(w.process) && w.title && !w.protected);
+        if (browser)
+            await this.attachAfterLaunch(s, ctx, o, browser, 'url');
+    }
+    /** After a launch, make the new window current so type/scroll can run in the same answer. */
+    async attachAfterLaunch(s, ctx, o, hint, kind) {
+        const now = await this.helper.windows().catch(() => []);
+        s.windows = now.filter((w) => !w.minimized || w.title);
+        const browser = /^(chrome|msedge|firefox|opera|brave|chromium)\.exe$/i;
+        const win = hint
+            ?? (kind === 'url' ? s.windows.find((w) => browser.test(w.process) && w.title && !w.protected) : null)
+            ?? null;
+        if (!win)
+            return { ok: true, output: 'Окно для ввода ещё не выбрано. Вызови computer_status и computer_open_window, затем computer_type или computer_scroll.' };
+        if (win.protected)
+            return { ok: false, output: `Окно «${win.title}» защищено от захвата.` };
+        if (!s.allowed.has(win.hwnd)) {
+            const sameApp = s.apps.has(win.pid);
+            if (!sameApp && !(this.preApproved(o, win) && o.confirm !== 'assist')) {
+                s.pending = { text: `Доступ к приложению ${win.process}`, risk: 'sensitive', reason: 'Доступ к окну на экране' };
+                this.emit('change');
+                const ok = await ctx.approve(`Разрешить ИИ ${o.confirm === 'observe' ? 'видеть' : 'видеть и управлять'} приложением ${win.process} (окно «${win.title}») в этом чате? Другие окна этого же приложения тоже станут доступны.`, 'sensitive', 'Доступ к окну на экране');
+                s.pending = null;
+                if (!ok)
+                    return { ok: false, output: `Пользователь не разрешил доступ к окну «${win.title}». Без этого нельзя печатать и прокручивать.` };
+            }
+            s.allowed.set(win.hwnd, win);
+            s.apps.set(win.pid, win.process.toLowerCase());
+        }
+        s.current = win.hwnd;
+        if (o.confirm === 'observe') {
+            const shot = await this.snap(s, ctx);
+            return { ok: shot.ok, output: `Открыто окно «${win.title}». Режим наблюдения: печатать и прокручивать нельзя.\n${shot.output}`, image: shot.image };
+        }
+        const shot = await this.snap(s, ctx);
+        return { ok: shot.ok, output: `Текущее окно: «${win.title}». Можно печатать computer_type, нажимать computer_key и прокручивать computer_scroll.\n${shot.output}`, image: shot.image };
     }
     async waitShown(before, signal, procs, polls) {
         for (let i = 0; i < polls && !signal.aborted; i++) {
-            await new Promise((res) => setTimeout(res, 500));
+            await waitCancellable(500, signal);
             const now = await this.helper.windows().catch(() => []);
             const win = launchedWindow(before, now, procs);
             if (win)
@@ -967,7 +1063,8 @@ export class ChatComputer extends EventEmitter {
     }
 }
 export function describe(s, maxChars = 6000) {
-    const head = `Окно «${s.title}»${s.process ? ` (${s.process})` : ''}, ${s.width}×${s.height} px${s.png ? `, изображение ${s.imageWidth}×${s.imageHeight} px (x,y — в пикселях изображения)` : ''}${s.maskedRects ? `, полей пароля закрашено: ${s.maskedRects}` : ''}.`;
+    const address = s.elements.find((e) => /address|адрес|url|omnibox/i.test(`${e.role} ${e.name}`));
+    const head = `Окно «${s.title}»${s.process ? ` (${s.process})` : ''}, ${s.width}×${s.height} px${s.png ? `, изображение ${s.imageWidth}×${s.imageHeight} px (x,y — в пикселях изображения)` : ''}${s.maskedRects ? `, полей пароля закрашено: ${s.maskedRects}` : ''}${s.dpi ? `, DPI ${s.dpi}` : ''}${address?.value ? `, адресная строка: ${address.value}` : ''}.`;
     const lines = [];
     let n = head.length;
     for (const e of s.elements) {

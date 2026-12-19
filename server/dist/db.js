@@ -338,6 +338,40 @@ const MIGRATIONS = [
   );
   CREATE INDEX runtime_events_model ON runtime_events(model, at);
   `,
+    // Multi-root order, skill settings and Computer Use step log.
+    `
+  ALTER TABLE project_roots ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
+  UPDATE project_roots SET sort_order = rowid;
+  CREATE TABLE skill_settings (
+    skill_id TEXT NOT NULL,
+    project_id TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (skill_id, project_id)
+  );
+  CREATE TABLE skill_runs (
+    id TEXT PRIMARY KEY,
+    skill_id TEXT NOT NULL,
+    project_id TEXT,
+    conversation_id TEXT,
+    status TEXT NOT NULL,
+    timeline TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    finished_at INTEGER
+  );
+  CREATE TABLE cu_step_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    tool TEXT NOT NULL,
+    args TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    result TEXT NOT NULL,
+    error TEXT,
+    screenshot_hash TEXT
+  );
+  CREATE INDEX cu_step_log_conv ON cu_step_log(conversation_id, at);
+  `,
 ];
 export function openDb(dataDir, file = 'nexus.db') {
     fs.mkdirSync(dataDir, { recursive: true });

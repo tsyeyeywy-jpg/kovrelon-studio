@@ -52,8 +52,12 @@ export async function projectRoutes(app: FastifyInstance, ctx: AppContext) {
     return projects.workspace(id).target(input, ref);
   };
   app.post('/api/projects/:id/roots', async (req, reply) => {
-    try { return projects.addRoot(P(req), z.object({ path: z.string().min(1).max(1024) }).parse(req.body).path); }
-    catch (e) { return sendWsError(reply, e); }
+    try {
+      const b = z.object({ path: z.string().min(1).max(1024).optional(), paths: z.array(z.string().min(1).max(1024)).min(1).max(16).optional() }).strict().parse(req.body);
+      const paths = b.paths ?? (b.path ? [b.path] : []);
+      if (!paths.length) throw new WorkspaceError('invalid', 'Укажите path или paths');
+      return projects.addRoots(P(req), paths);
+    } catch (e) { return sendWsError(reply, e); }
   });
   const changeRoot = (id: string, rootId: string, enabled: boolean | null) => {
     const project = projects.changeRoot(id, rootId, enabled);

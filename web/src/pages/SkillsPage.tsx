@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Puzzle, RefreshCw, Plus, Upload, Trash2, Pencil, CheckCircle2, AlertTriangle, MonitorSmartphone, XCircle, ShieldCheck, Wrench } from 'lucide-react';
+import { Puzzle, RefreshCw, Plus, Upload, Trash2, Pencil, CheckCircle2, AlertTriangle, MonitorSmartphone, XCircle, ShieldCheck, Wrench, Play } from 'lucide-react';
 import { useApp } from '../store';
-import { api, type SkillManifest, type CustomSkill, type Project, type SkillInfo, type SkillsResponse, type SkillStatus } from '../lib/api';
+import { api, type SkillManifest, type CustomSkill, type Project, type SkillInfo, type SkillsResponse, type SkillStatus, type SkillTestResult } from '../lib/api';
 import { confirmDialog } from '../components/Dialogs';
 
 const STATUS: Record<SkillStatus, { label: string; cls: string; Icon: typeof CheckCircle2 }> = {
@@ -15,11 +15,14 @@ type Draft = { id?: string; name: string; description: string; instructions: str
 
 export default function SkillsPage() {
   const { toast } = useApp();
+  const models = useApp((s) => s.models);
+  const [model, setModel] = useState('');
   const [data, setData] = useState<SkillsResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [scope, setScope] = useState<string>('');
+  const [tests, setTests] = useState<Record<string, SkillTestResult>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const extRef = useRef<HTMLInputElement>(null);
@@ -28,14 +31,14 @@ export default function SkillsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await api.skills(scope || undefined));
+      setData(await api.skills(scope || undefined, model || undefined));
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [scope]);
+  }, [scope, model]);
   useEffect(() => void load(), [load]);
   useEffect(() => void api.projects().then((r) => setProjects(r.projects)).catch(() => {}), []);
 
@@ -95,6 +98,10 @@ export default function SkillsPage() {
           <Puzzle size={20} className="text-accent" />
           <h1 className="text-xl font-semibold">Навыки</h1>
           <div className="flex-1" />
+          <select className="input w-56" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Модель для проверки возможностей">
+            <option value="">Текущая / первая модель</option>
+            {models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+          </select>
           <select className="input w-72" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Где действуют переключатели">
             <option value="">Для всех чатов и проектов</option>
             {projects.map((p) => <option key={p.id} value={p.id}>Только проект: {p.name}</option>)}
@@ -107,7 +114,14 @@ export default function SkillsPage() {
         {err && <div className="card mb-4 border-danger/40 p-4 text-sm text-danger">{err}</div>}
 
         <div className="grid gap-3 md:grid-cols-2">
-          {data?.skills.map((s) => <SkillCard key={s.id} s={s} scoped={!!scope} overridden={s.id in overrides} onToggle={toggle} onReset={resetOverride} />)}
+          {data?.skills.map((s) => <SkillCard key={s.id} s={s} scoped={!!scope} overridden={s.id in overrides} test={tests[s.id]} onToggle={toggle} onReset={resetOverride} onTest={async () => {
+            try {
+              const r = await api.testSkill(s.id, { model: model || undefined, projectId: scope || undefined });
+              setTests((t) => ({ ...t, [s.id]: r }));
+            } catch (e) {
+              toast('error', (e as Error).message);
+            }
+          }} />)}
         </div>
 
         <div className="mb-3 mt-8 flex items-center gap-3">
@@ -148,20 +162,33 @@ export default function SkillsPage() {
   );
 }
 
-function SkillCard({ s, scoped, overridden, onToggle, onReset }: { s: SkillInfo; scoped: boolean; overridden: boolean; onToggle: (id: string, v: boolean) => void; onReset: (id: string) => void }) {
+function SkillCard({ s, scoped, overridden, test, onToggle, onReset, onTest }: { s: SkillInfo; scoped: boolean; overridden: boolean; test?: SkillTestResult; onToggle: (id: string, v: boolean) => void; onReset: (id: string) => void; onTest: () => void }) {
   const st = STATUS[s.status];
+  const badges: Record<string, string> = { vision: 'зрение', tools: 'инструменты', computerUse: 'Computer Use', webSearch: 'веб-поиск' };
   return (
     <div className={`card p-4 ${s.enabled ? '' : 'opacity-70'}`}>
       <div className="flex items-center gap-2">
         <span className="font-medium">{s.name}</span>
         {s.id === 'education' && <button className="text-[11px] text-cyan underline" onClick={() => useApp.getState().setView('education')}>Открыть Учёбу</button>}
         <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${st.cls}`}><st.Icon size={12} /> {st.label}</span>
+        <span className="text-[11px] text-faint">{s.enabled ? 'включён' : 'выключен'}</span>
         <div className="flex-1" />
         {scoped && overridden && <button className="text-[11px] text-faint underline" onClick={() => onReset(s.id)}>как у всех</button>}
+        <button className="btn h-7 px-2 text-xs" onClick={onTest} title="Проверка без изменения файлов и без управления компьютером"><Play size={12} /> Проверить навык</button>
         <Switch on={s.enabled} onChange={(v) => onToggle(s.id, v)} label={`Включить ${s.name}`} />
       </div>
       <div className="mt-1 text-sm text-muted">{s.description}</div>
+      <div className="mt-1 text-[11px] text-faint">Категория: {s.category}</div>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {(s.capabilities ?? []).map((c) => <span key={c} className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">{badges[c] ?? c}</span>)}
+      </div>
+      {s.modelWarning && <div className="mt-2 rounded border border-warn/40 bg-warn/10 px-2 py-1 text-xs text-warn">{s.modelWarning}</div>}
       <div className="mt-2 text-xs text-faint">{s.detail}</div>
+      {test && (
+        <ol className="mt-2 space-y-1 rounded border border-line-soft p-2 text-[11px]">
+          {test.timeline.map((step) => <li key={step.step} className={step.ok ? 'text-ok' : 'text-warn'}>{step.ok ? 'готово' : 'внимание'} · {step.step}: {step.detail}</li>)}
+        </ol>
+      )}
       <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
         <div>
           <div className="mb-1 text-faint">Где: {s.where}</div>

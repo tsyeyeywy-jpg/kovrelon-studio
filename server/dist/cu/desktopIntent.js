@@ -3,9 +3,11 @@
  * Computer Use being enabled in settings only makes the tools available.
  * It is not itself a request, and it must not start a session.
  */
-const TARGET = /(?<![\p{L}\p{N}_])(?:steam|стим\p{L}{0,3}|classroom|классрум\p{L}{0,3}|класс рум\p{L}{0,3}|блокнот\p{L}{0,4}|notepad|калькулятор\p{L}{0,4}|проводник\p{L}{0,4}|explorer|chrome|хром\p{L}{0,3}|chromium|браузер\p{L}{0,3}|firefox|edge|окн(?:о|а|е|у|ом|ах)|экран(?:а|е|у|ом|ы)?|монитор\p{L}{0,3}|рабоч(?:ий|ем|его) стол\p{L}{0,3}|программ(?:у|ы|е|ой|ах)|приложени(?:е|я|ю|ем|и)|игр(?:у|ы|е|ой)|сайт\p{L}{0,3}|browser|window|desktop)(?![\p{L}\p{N}_])/iu;
-const VERB = /(?<![\p{L}\p{N}_])(?:открой|открыть|запусти|запустить|нажми|нажать|кликни|кликнуть|щелкни|щелкнуть|введи|напечатай|напиши в|набери|покажи|зайди|зайти|войди|войти|переключись на|перейди в|open|launch|click|double-click)(?![\p{L}\p{N}_])/iu;
-const IMPERATIVE = /(?<![\p{L}\p{N}_])(?:открой|запусти|нажми|кликни|щелкни|зайди|войди|покажи)(?![\p{L}\p{N}_])/iu;
+const TARGET = /(?<![\p{L}\p{N}_])(?:steam|стим\p{L}{0,3}|classroom|классрум\p{L}{0,3}|класс рум\p{L}{0,3}|блокнот\p{L}{0,4}|notepad|калькулятор\p{L}{0,4}|проводник\p{L}{0,4}|explorer|chrome|хром\p{L}{0,3}|chromium|браузер\p{L}{0,3}|firefox|edge|google|гугл\p{L}{0,3}|окн(?:о|а|е|у|ом|ах)|экран(?:а|е|у|ом|ы)?|монитор\p{L}{0,3}|рабоч(?:ий|ем|его) стол\p{L}{0,3}|программ(?:у|ы|е|ой|ах)|приложени(?:е|я|ю|ем|и)|игр(?:у|ы|е|ой)|сайт\p{L}{0,3}|browser|window|desktop)(?![\p{L}\p{N}_])/iu;
+const VERB = /(?<![\p{L}\p{N}_])(?:открой|открыть|запусти|запустить|нажми|нажать|кликни|кликнуть|щелкни|щелкнуть|введи|ввести|напечатай|напечатать|напиши|набери|прокрути|прокрутить|листай|покажи|зайди|зайти|войди|войти|переключись на|перейди в|open|launch|click|double-click|type|scroll)(?![\p{L}\p{N}_])/iu;
+const IMPERATIVE = /(?<![\p{L}\p{N}_])(?:открой|запусти|нажми|кликни|щелкни|зайди|войди|покажи|введи|напечатай|прокрути)(?![\p{L}\p{N}_])/iu;
+/** After a window was already allowed, these verbs continue the same desktop session. */
+const CONTINUE_ACTION = /(?<![\p{L}\p{N}_])(?:введи|ввести|напечатай|напечатать|напиши|набери|прокрути|прокрутить|листай|нажми|кликни|щелкни|колесик\p{L}*|scroll|type)(?![\p{L}\p{N}_])/iu;
 export function userAskedForDesktop(text, continueGranted = false) {
     const t = text.replace(/\s+/g, ' ').trim().toLowerCase().replace(/ё/g, 'е');
     if (!t)
@@ -13,8 +15,10 @@ export function userAskedForDesktop(text, continueGranted = false) {
     // A short "go on" only continues a chat that already has a desktop grant.
     if (continueGranted && /^(?:продолж\p{L}*|дальше|еще|continue|go on|давай дальше)(?:\s*[.!]?)?$/iu.test(t))
         return true;
+    if (continueGranted && CONTINUE_ACTION.test(t))
+        return true;
     // "How do I open Notepad?" is a question, not an order to take the desktop.
-    if (/(?:^|[.!?]\s*)как\s+(?:мне\s+)?(?:откры|запуст|нажа|кликн|щелкн|зайт|войт)/iu.test(t) && !IMPERATIVE.test(t))
+    if (/(?:^|[.!?]\s*)как\s+(?:мне\s+)?(?:откры|запуст|нажа|кликн|щелкн|зайт|войт|ввест|напечат|прокрут)/iu.test(t) && !IMPERATIVE.test(t))
         return false;
     if (/(?:управляй|управление)\s+(?:этим\s+)?(?:компьютером|окном|мышью|экраном)/iu.test(t))
         return true;
@@ -30,7 +34,7 @@ export function userAskedForDesktop(text, continueGranted = false) {
         return true;
     if (/(?<![\p{L}\p{N}_])(?:нажми|кликни|щелкни)(?![\p{L}\p{N}_])/iu.test(t))
         return true;
-    if (/\b(?:open|launch|click|double-click)\b/i.test(t) && /\b(?:steam|classroom|chrome|browser|notepad|calculator|explorer|window|desktop)\b/i.test(t))
+    if (/\b(?:open|launch|click|double-click|type|scroll)\b/i.test(t) && /\b(?:steam|classroom|chrome|browser|notepad|calculator|explorer|window|desktop|google)\b/i.test(t))
         return true;
     return false;
 }

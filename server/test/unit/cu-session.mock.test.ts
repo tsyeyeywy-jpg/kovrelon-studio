@@ -65,6 +65,12 @@ describe('[mock] desktop session is not an ordinary chat', () => {
     expect(userAskedForDesktop('Что в блокноте?')).toBe(true);
     expect(userAskedForDesktop('Нажми удалить')).toBe(true);
     expect(userAskedForDesktop('продолжай', true)).toBe(true);
+    expect(userAskedForDesktop('Открой гугл')).toBe(true);
+    expect(userAskedForDesktop('введи в поиск Google текст Kovrelon')).toBe(true);
+    expect(userAskedForDesktop('прокрути страницу вниз')).toBe(false);
+    expect(userAskedForDesktop('прокрути страницу вниз', true)).toBe(true);
+    expect(userAskedForDesktop('напечатай Привет', true)).toBe(true);
+    expect(userAskedForDesktop('Напиши функцию сортировки массива чисел на TypeScript')).toBe(false);
   });
 
   it('prepare() does not start a session; a refused tool does not touch the helper', async () => {

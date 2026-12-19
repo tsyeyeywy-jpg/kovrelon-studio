@@ -46,6 +46,20 @@ afterAll(async () => {
   fs.rmSync(temp, { recursive: true, force: true });
 });
 
+it('adds several roots at once and keeps their order', async () => {
+  const extra = [path.join(temp, 'assets'), path.join(temp, 'tools'), path.join(temp, 'docs')];
+  for (const dir of extra) fs.mkdirSync(dir);
+  fs.mkdirSync(path.join(temp, 'batch-root'));
+  fs.mkdirSync(path.join(temp, 'more'));
+  const created = ctx.projects.add(path.join(temp, 'batch-root'));
+  const p = ctx.projects.addRoots(created.id, extra);
+  expect(p.roots.map((r) => r.name)).toEqual(['batch-root', 'assets', 'tools', 'docs']);
+  expect(p.roots.every((r, i) => r.order === i + 1)).toBe(true);
+  const again = await api('POST', `/api/projects/${created.id}/roots`, { paths: [path.join(temp, 'more')] });
+  expect(again.status).toBe(200);
+  expect(again.data.roots.some((r: { name: string }) => r.name === 'more')).toBe(true);
+});
+
 it('persists root membership separately from project settings and safely detaches folders', async () => {
   const other = path.join(temp, 'other');
   fs.mkdirSync(other);

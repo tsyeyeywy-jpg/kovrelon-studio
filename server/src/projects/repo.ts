@@ -40,8 +40,12 @@ export class ProjectRepo {
   }
   activeFile(id: string) { return this.active.get(id); }
   private roots(id: string): ProjectRoot[] {
-    const rows = this.db.prepare('SELECT * FROM project_roots WHERE project_id = ? ORDER BY rowid').all(id);
-    return rows.map((r) => ({ id: String(r.id), name: String(r.label || path.basename(String(r.path))), path: String(r.path), enabled: !!r.enabled }));
+    const rows = this.db.prepare('SELECT * FROM project_roots WHERE project_id = ? ORDER BY sort_order, rowid').all(id);
+    return rows.map((r) => ({ id: String(r.id), name: String(r.label || path.basename(String(r.path))), path: String(r.path), enabled: !!r.enabled, order: Number(r.sort_order ?? 0) }));
+  }
+  private nextOrder(id: string) {
+    const row = this.db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS n FROM project_roots WHERE project_id = ?').get(id) as { n: number };
+    return Number(row.n) + 1;
   }
   constructor(private db: DB) {}
 
@@ -68,7 +72,7 @@ export class ProjectRepo {
     const now = Date.now();
     tx(this.db, () => {
       this.db.prepare('INSERT INTO projects (id, name, root, settings, created_at, opened_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, (name || path.basename(real)).slice(0, 120), real, '{}', now, now);
-      this.db.prepare('INSERT INTO project_roots (id, project_id, path) VALUES (?, ?, ?)').run(id, id, real);
+      this.db.prepare('INSERT INTO project_roots (id, project_id, path, sort_order) VALUES (?, ?, ?, ?)').run(id, id, real, 1);
     });
     return this.get(id)!;
   }
@@ -90,16 +94,33 @@ export class ProjectRepo {
     this.db.prepare('UPDATE projects SET analysis = NULL WHERE id = ?').run(id);
   }
   addRoot(id: string, dir: string): Project {
+    return this.addRoots(id, [dir]);
+  }
+  /** Add several folders in one step. Nested or duplicate paths are rejected; already added folders are skipped. */
+  addRoots(id: string, dirs: string[]): Project {
     const project = this.get(id);
     if (!project) throw new WorkspaceError('not_found', 'Проект не найден');
-    const real = this.canonical(dir);
-    if (project.roots.some((r) => isInside(r.path, real) || isInside(real, r.path)))
-      throw new WorkspaceError('conflict', 'Папки рабочей области не должны совпадать или быть вложенными');
-    const base = path.basename(real);
-    let label = base;
-    for (let i = 2; project.roots.some((r) => r.name.toLowerCase() === label.toLowerCase()); i++) label = `${base} (${i})`;
+    if (!dirs.length) throw new WorkspaceError('invalid', 'Укажите хотя бы одну папку');
+    const planned: { real: string; label: string }[] = [];
+    const names = project.roots.map((r) => r.name.toLowerCase());
+    const paths = project.roots.map((r) => r.path);
+    for (const dir of dirs) {
+      const real = this.canonical(dir);
+      if (paths.some((p) => p === real)) continue;
+      if ([...paths, ...planned.map((p) => p.real)].some((p) => isInside(p, real) || isInside(real, p)))
+        throw new WorkspaceError('conflict', 'Папки рабочей области не должны совпадать или быть вложенными');
+      const base = path.basename(real);
+      let label = base;
+      for (let i = 2; names.includes(label.toLowerCase()); i++) label = `${base} (${i})`;
+      names.push(label.toLowerCase());
+      planned.push({ real, label });
+    }
+    if (!planned.length) return project;
     tx(this.db, () => {
-      this.db.prepare('INSERT INTO project_roots (id, project_id, path, label) VALUES (?, ?, ?, ?)').run(newId(), id, real, label);
+      let order = this.nextOrder(id);
+      for (const item of planned) {
+        this.db.prepare('INSERT INTO project_roots (id, project_id, path, label, sort_order) VALUES (?, ?, ?, ?, ?)').run(newId(), id, item.real, item.label, order++);
+      }
       this.invalidate(id);
     });
     return this.get(id)!;

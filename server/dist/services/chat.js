@@ -3,7 +3,7 @@ import path from 'node:path';
 import { OllamaError } from '../ollama/errors.js';
 import { buildCompatibleRequest, CapabilityError } from '../ollama/capabilities.js';
 import { planReasoning, VERIFY_PROMPTS } from '../ollama/reasoning.js';
-import { BASE, MODE_PROMPTS } from './prompts.js';
+import { BASE, MODE_PROMPTS, PRODUCT_KNOWLEDGE } from './prompts.js';
 import { MANUAL_HINT, expandSteps, groupsForMode, runToolLoop, toolsSystemPrompt } from './chatTools.js';
 import { toolsFor } from '../toolkit/registry.js';
 import { skillToolFilter } from './skills.js';
@@ -12,6 +12,7 @@ import { chunkPages, rankChunks, selectContext } from '../docs/retrieve.js';
 import { buildContext } from '../projects/context.js';
 import { verifyCitations } from '../research/research.js';
 import { COMPUTER_OBSERVE_PROMPT, COMPUTER_PROMPT, computerOptions, computerTextPrompt } from '../cu/chatComputer.js';
+import { COMPUTER_FAST_SKILL, parseFastCuTask, runFastCuTask } from '../cu/fastPath.js';
 import { userAskedForDesktop } from '../cu/desktopIntent.js';
 import { backgroundBudgets, fitContext } from './context.js';
 import { planStage, reviewStage, verifyStage } from './pipeline.js';
@@ -283,7 +284,7 @@ export class ChatService {
         const desktopRequested = desktopAsk;
         const cuSession = cuOn && desktopRequested;
         const cuMode = st?.computerUse.confirm ?? 'task';
-        const cuInstructions = cuSession ? (cuMode === 'observe' ? COMPUTER_OBSERVE_PROMPT : COMPUTER_PROMPT) : '';
+        const cuInstructions = cuSession ? `${cuMode === 'observe' ? COMPUTER_OBSERVE_PROMPT : COMPUTER_PROMPT}\n\n${COMPUTER_FAST_SKILL}` : '';
         const cuAdapter = cuSession && cuText ? computerTextPrompt(cuMode) : '';
         const expandable = tp.active && (toolSel?.mode === 'intent' || toolSel?.mode === 'none');
         let toolDefsNow = tp.active ? [
@@ -381,7 +382,9 @@ export class ChatService {
                 return ev.error({ kind: 'aborted', message: 'stopped' });
         }
         const edu = this.tools?.educationBlock?.(conv) ?? '';
-        const system = [base, cuInstructions, cuAdapter, this.customSkillPrompt(conv.projectId ?? undefined), edu, conv.systemPrompt?.trim(), mem.text, projCtx, extra].filter(Boolean).join('\n\n');
+        const askedCtx = typeof conv.options.num_ctx === 'number' ? conv.options.num_ctx : 8192;
+        const knowledge = askedCtx >= 2048 || cuWanted ? PRODUCT_KNOWLEDGE : '';
+        const system = [base, knowledge, cuInstructions, cuAdapter, this.customSkillPrompt(conv.projectId ?? undefined), edu, conv.systemPrompt?.trim(), mem.text, projCtx, extra].filter(Boolean).join('\n\n');
         // Model defaults (Models page) sit under the conversation's own options.
         const merged = { ...this.models.getDefaults(conv.model), ...conv.options };
         const { think: rawThink, keep_alive, preset: _p, reasoning, tools: _t, pipeline: wantPipeline, knowledge: _k, web: _w, webMode: _wm, researchLevel: _rl, education: _education, educationMode: _educationMode, contextProfile: _cp, ...options } = merged;
@@ -395,6 +398,12 @@ export class ChatService {
             think = plan.think;
             if (plan.numPredict && options.num_predict === undefined)
                 options.num_predict = plan.numPredict;
+        }
+        if (cuSession) {
+            think = false;
+            if (options.num_predict === undefined || options.num_predict > 768)
+                options.num_predict = 768;
+            toolNotes.push('Computer Use: рассуждение выключено, модель сразу вызывает инструменты.');
         }
         if (choice) {
             options.num_ctx = choice.ctx;
@@ -802,6 +811,53 @@ export class ChatService {
                 const cc = cuSession ? t.computer : undefined;
                 if (cc)
                     (cc.prepare(conversationId, ac), (cuBegan = true));
+                const fastSkill = this.enabledSkills(conv.projectId ?? undefined)['computer-use-fast'] !== false;
+                const fast = cc && fastSkill && cuMode !== 'observe' ? parseFastCuTask(lastUserMsg?.content ?? '') : null;
+                if (cc && fast) {
+                    const steps = [];
+                    const push = (step) => {
+                        steps.push(step);
+                        ev.step({ index: steps.length - 1, step });
+                        loopSteps = steps;
+                        flush('streaming');
+                    };
+                    const opts = await this.computerOpts(profile.capabilities.includes('vision'));
+                    const result = await runFastCuTask(fast, async (name, args) => {
+                        const callId = `fast.${steps.length + 1}`;
+                        const tool = { kind: 'tool', callId, name, args, source: 'native', status: 'running' };
+                        push(tool);
+                        const r = await cc.call(name, args, {
+                            conversationId,
+                            vision: profile.capabilities.includes('vision'),
+                            confirm: cuMode,
+                            opts,
+                            signal,
+                            desktopRequested: true,
+                            approve: async (text, risk, reason) => {
+                                tool.status = 'awaiting_approval';
+                                tool.risk = risk;
+                                tool.reason = reason;
+                                tool.approval = { command: text };
+                                ev.step({ index: steps.length - 1, step: tool });
+                                flush('streaming');
+                                const d = await t.approvals.wait(streamId, callId, signal);
+                                tool.status = d.approve ? 'running' : 'rejected';
+                                return d.approve;
+                            },
+                        });
+                        tool.status = r.ok ? 'ok' : 'error';
+                        tool.output = r.output;
+                        ev.step({ index: steps.length - 1, step: tool });
+                        return r;
+                    });
+                    content = result.summary;
+                    push({ kind: 'text', content, thinking: null });
+                    loopSteps = steps;
+                    const msg = flush(result.ok ? 'complete' : 'interrupted', { error: null });
+                    this.autoTitle(conversationId, conv.title);
+                    ev.done({ message: msg });
+                    return;
+                }
                 // Phase 100: every file this answer changes lands in one checkpoint (undo per answer or per file).
                 t.history.beginCheckpoint(conversationId, assistant.id, (lastUserMsg?.content || 'Изменения ИИ').replace(/\s+/g, ' ').trim().slice(0, 80));
                 cpBegan = true;

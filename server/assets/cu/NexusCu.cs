@@ -1059,6 +1059,8 @@ namespace NexusCu
                 {
                     EnsureInside(el, r);
                     try { el.SetFocus(); } catch { }
+                    int cx, cy;
+                    if (TryCenter(el, r, out cx, out cy)) Click(cx, cy, "left", false);
                     if (ToBool(a, "replace", false) && el.TryGetCurrentPattern(ValuePattern.Pattern, out pat) && !((ValuePattern)pat).Current.IsReadOnly)
                     { ((ValuePattern)pat).SetValue(text); return new Dictionary<string, object> { { "ok", true }, { "detail", "Значение заменено (" + text.Length + " симв.)" } }; }
                 }
@@ -1089,20 +1091,15 @@ namespace NexusCu
                         else if (dir == "right") sp.ScrollHorizontal(ScrollAmount.SmallIncrement);
                         else sp.ScrollHorizontal(ScrollAmount.SmallDecrement);
                     }
-                    detail = "Прокрутка " + dir + " ×" + amount;
                 }
-                else
+                int x = (r.Left + r.Right) / 2, y = (r.Top + r.Bottom) / 2;
+                if (el != null)
                 {
-                    int x = (r.Left + r.Right) / 2, y = (r.Top + r.Bottom) / 2;
-                    if (el != null) { var b = el.Current.BoundingRectangle; x = (int)(b.X + b.Width / 2); y = (int)(b.Y + b.Height / 2); }
-                    Native.SetCursorPos(x, y);
-                    bool horiz = dir == "left" || dir == "right";
-                    int delta = 120 * amount * ((dir == "up" || dir == "right") ? 1 : -1);
-                    var inp = new Native.INPUT { type = 0 };
-                    inp.U.mi = new Native.MOUSEINPUT { mouseData = unchecked((uint)delta), dwFlags = horiz ? 0x01000u : 0x0800u };
-                    Native.SendInput(1, new[] { inp }, Marshal.SizeOf(typeof(Native.INPUT)));
-                    detail = "Колесо мыши " + dir + " ×" + amount;
+                    var b = el.Current.BoundingRectangle;
+                    if (b.Width >= 1 && b.Height >= 1) { x = (int)(b.X + b.Width / 2); y = (int)(b.Y + b.Height / 2); }
                 }
+                Wheel(x, y, dir, amount);
+                detail = "Колесо мыши " + dir + " ×" + amount;
             }
             else throw new Exception("Неизвестное действие " + type);
             return new Dictionary<string, object> { { "ok", true }, { "detail", detail } };
@@ -1198,8 +1195,25 @@ namespace NexusCu
             {
                 int n = Math.Min(64, list.Count - i);
                 var chunk = list.GetRange(i, n).ToArray();
-                Native.SendInput((uint)n, chunk, Marshal.SizeOf(typeof(Native.INPUT)));
+                uint sent = Native.SendInput((uint)n, chunk, Marshal.SizeOf(typeof(Native.INPUT)));
+                if (sent == 0) throw new Exception("SendInput не удался при вводе текста");
                 Thread.Sleep(10);
+            }
+        }
+
+        static void Wheel(int x, int y, string dir, int amount)
+        {
+            Native.SetCursorPos(x, y);
+            Thread.Sleep(20);
+            bool horiz = dir == "left" || dir == "right";
+            int delta = 120 * ((dir == "up" || dir == "right") ? 1 : -1);
+            for (int i = 0; i < amount; i++)
+            {
+                var inp = new Native.INPUT { type = 0 };
+                inp.U.mi = new Native.MOUSEINPUT { mouseData = unchecked((uint)delta), dwFlags = horiz ? 0x01000u : 0x0800u };
+                uint sent = Native.SendInput(1, new[] { inp }, Marshal.SizeOf(typeof(Native.INPUT)));
+                if (sent == 0) throw new Exception("SendInput не удался при прокрутке колесом мыши");
+                Thread.Sleep(30);
             }
         }
 
