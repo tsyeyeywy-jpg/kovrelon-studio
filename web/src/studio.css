@@ -1,0 +1,142 @@
+/* Workspace surfaces follow the user's selected accent and theme. */
+:root[data-theme=dark]:is([data-preset=nexus],[data-preset=""],:not([data-preset])) {
+  --bg:#0e1018; --panel:#151722; --raised:#1c1f2e; --hover:#24283a;
+  --text:#f2f3ff; --muted:#abb0c8; --faint:#858da8; --line:#31354a; --line-soft:#252939;
+}
+.app-bg {
+  background:radial-gradient(ellipse at 58% -22%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 63%),var(--bg);
+  --ring:color-mix(in srgb,var(--accent) 40%,var(--line));
+  --studio-tint:color-mix(in srgb,var(--accent) 11%,var(--panel));
+}
+.app-bg button:not(:disabled){cursor:pointer}
+.app-bg button:focus-visible {outline:2px solid var(--accent-soft);outline-offset:2px}
+.app-bg button {transition:background-color .16s,color .16s,box-shadow .16s,border-color .16s,transform .16s}
+.app-bg button:active:not(:disabled) {transform:scale(.975)}
+.studio-sidebar {background:color-mix(in srgb,var(--panel) 52%,var(--bg));border-right-color:var(--line-soft)}
+.studio-sidebar>div:first-child{height:68px}
+.studio-side-tools{display:flex;gap:7px;margin:4px 3px 16px}
+.studio-side-tools button,.studio-prompts button,.studio-hero button{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:500}
+.studio-side-tools button {height:40px;border-radius:12px}
+.studio-side-tools button:last-child{border:1px solid var(--line);background:var(--raised);width:40px;color:var(--muted)}
+.studio-side-tools button:last-child:hover{background:var(--hover);color:var(--text)}
+.studio-new,.app-bg .btn-primary,.studio-send{
+  background:linear-gradient(117deg,color-mix(in srgb,var(--accent) 81%,white),var(--accent) 50%,color-mix(in srgb,var(--accent) 78%,#4e4dd5))!important;
+  color:white;text-shadow:0 1px 3px #17123442;box-shadow:0 5px 20px -8px var(--accent),inset 0 1px 0 #ffffff42;
+}
+.studio-new{flex:1;font-size:14px;font-weight:600!important}
+.studio-new:hover,.app-bg .btn-primary:hover,.studio-send:enabled:hover{filter:brightness(1.12);box-shadow:0 5px 24px -6px var(--accent)}
+.studio-sidebar .nav-item{height:36px;border-radius:10px;font-weight:500;font-size:13.5px;position:relative}
+.studio-sidebar .nav-item[aria-current=page]{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 20%,transparent),color-mix(in srgb,var(--accent) 8%,transparent));border-color:transparent}
+.studio-sidebar .nav-item[aria-current=page]::after{content:'';position:absolute;left:0;width:3px;height:16px;border-radius:9px;background:var(--accent-soft)}
+.studio-sidebar .side-label {font-size:10.5px;letter-spacing:.09em}
+.studio-top {background:color-mix(in srgb,var(--bg) 55%,transparent);height:59px}
+.studio-top .tab {height:34px;border-radius:10px;font-weight:500}
+.studio-top .tab[aria-selected=true]{background:var(--raised);border-color:var(--line);box-shadow:0 3px 8px #0001}
+.studio-top .tab[aria-selected=true]>svg {color:var(--accent-soft)}
+.studio-top .top-icon,.app-bg .icon-btn{border-radius:10px}
+.studio-chat {container:chat / inline-size}
+.studio-start{height:100%;overflow-y:auto;display:flex;flex-direction:column;padding:24px 16px 16px}
+.studio-start-inner{margin:auto;width:min(100%,932px);display:grid;gap:clamp(12px,2vh,22px)}
+.studio-hero,.studio-cover {
+  background:linear-gradient(90deg,#0c0d27d9,#15153630 58%,transparent),url('/observatory.png') center 49% / cover;
+  border:1px solid #a99ded40;border-radius:23px;color:#fff;position:relative;isolation:isolate;
+  box-shadow:inset 0 1px 0 #ffffff19,0 12px 36px -20px #36227145;
+}
+.studio-hero{min-height:clamp(176px,28vh,266px);display:flex;align-items:flex-start;justify-content:center;flex-direction:column;padding:24px clamp(24px,4cqw,48px)}
+.studio-hero h1{font-size:clamp(30px,4.7cqw,46px);font-weight:600;line-height:1.18;letter-spacing:-.04em;margin:12px 0 20px;color:#fff}
+.studio-eyebrow{display:flex;align-items:center;gap:9px;color:#ddd8ff;letter-spacing:.14em;text-transform:uppercase;font-size:11px;font-weight:650}
+.studio-eyebrow svg{color:#c9b7ff}
+.studio-hero button{font-size:13px;border:1px solid #e5deff42;padding:8px 13px;border-radius:20px;background:#9286de23;color:#eeeaff;max-width:65%;white-space:nowrap;overflow:hidden;backdrop-filter:blur(10px)}
+.studio-hero button:hover{background:#968bec55}
+.studio-start .studio-warning{color:var(--warn);text-align:left;font-size:13px}
+.studio-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.studio-quick button{
+  position:relative;display:grid;justify-items:start;align-content:center;gap:3px;padding:16px;text-align:left;
+  border-radius:17px;background:linear-gradient(127deg,color-mix(in srgb,var(--tone) 6%,var(--panel)),var(--panel) 74%);
+  border:1px solid color-mix(in srgb,var(--tone) 13%,var(--line-soft));
+  box-shadow:inset 0 1px 0 #ffffff05,0 6px 12px -10px #0002;
+}
+.studio-quick button:hover{border-color:color-mix(in srgb,var(--tone) 54%,var(--line));transform:translateY(-3px);box-shadow:0 10px 24px -15px color-mix(in srgb,var(--tone) 35%,transparent)}
+.studio-quick button span{display:grid;place-items:center;height:36px;width:36px;margin-bottom:9px;
+  background:color-mix(in srgb,var(--tone) 14%,transparent);border:1px solid color-mix(in srgb,var(--tone) 21%,transparent);color:var(--tone);border-radius:12px}
+:root[data-theme=light] .studio-quick button span{color:color-mix(in srgb,var(--tone) 60%,black)}
+.studio-arrow{position:absolute;right:16px;top:17px;color:var(--faint)}
+.studio-quick button:hover .studio-arrow{color:var(--tone)}
+.studio-quick strong{font-weight:600;font-size:15px;letter-spacing:-.015em}
+.studio-quick small{font-size:12.5px;color:var(--muted)}
+.studio-prompts{display:flex;gap:8px;flex-wrap:wrap}
+.studio-prompts button{font-size:12.5px;color:var(--muted);background:var(--panel);border:1px solid var(--line-soft);border-radius:999px;padding:7px 12px}
+.studio-prompts button:hover {background:var(--raised);color:var(--text);border-color:var(--line)}
+.studio-prompts kbd{font-size:11px;color:var(--faint)}
+.studio-composer {padding-bottom:18px}
+.studio-composer .composer-box{background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 4%,var(--panel)),var(--panel));border-radius:21px;box-shadow:0 12px 40px -19px #0006,inset 0 1px 0 #ffffff0b}
+.studio-composer .composer-box:focus-within{border-color:var(--ring)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 7%,transparent),0 22px 52px -22px #0005}
+.studio-mode-line{display:flex;align-items:center;padding:9px 11px;border-bottom:1px solid var(--line-soft);gap:6px}
+.studio-modes{display:flex;flex-wrap:wrap;align-items:center;gap:3px;min-width:0}
+.studio-modes button {display:flex;align-items:center;gap:6px;font-size:12.5px;padding:7px 9px;font-weight:500;line-height:16px;color:var(--muted);border:1px solid transparent;border-radius:10px;white-space:nowrap}
+.studio-modes button:hover{background:var(--hover);color:var(--text)}
+.studio-modes button[aria-checked=true]{color:var(--accent-soft);background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:var(--ring);font-weight:600}
+.studio-modes button:disabled{opacity:.4}
+.studio-entry{min-height:76px;padding:12px 14px 8px}
+.studio-entry textarea {font-size:15.5px;min-height:56px}
+.studio-entry .cmp-chip{border-radius:11px;background:var(--raised);border:1px solid var(--line-soft);width:34px;padding:0}
+.studio-send:disabled{opacity:.65}
+.studio-options{margin:0 13px;padding:9px 0;gap:3px}
+.studio-options .cmp-chip {height:31px;border:1px solid transparent;background:color-mix(in srgb,var(--raised) 60%,transparent);border-radius:10px;padding:0 8px}
+.studio-options .cmp-chip:hover {border-color:var(--line);background:var(--hover)}
+.studio-options>div:first-child .cmp-chip{background:var(--studio-tint);border-color:var(--ring);color:var(--text)}
+.app-bg .pop-panel {border-radius:17px;border:1px solid var(--line);box-shadow:0 20px 60px #0005}
+.app-bg .btn {border-radius:11px;font-weight:500}
+.app-bg .input{border-radius:10px}
+.app-bg .card,.app-bg .surface{border-radius:16px}
+.studio-chat .msg-card{border:0;background:transparent;padding:17px 19px;font-size:15px}
+.studio-chat .msg-card-user {width:fit-content;max-width:89%;min-width:min(265px,100%);margin-left:auto;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line-soft));border-radius:21px 21px 6px 21px;background:var(--studio-tint)}
+.studio-chat .avatar{border-radius:11px}
+.studio-chat .msg-card-user .avatar{display:none}
+.studio-cover{padding:24px 28px;display:flex;align-items:center;gap:18px;border-radius:18px;min-height:125px;background-position:center 55%}
+.studio-cover h1{font-size:25px;font-weight:600;letter-spacing:-.02em;color:white}
+.studio-cover p{font-size:13px;color:#dfdff4;max-width:470px;margin-top:4px}
+.studio-cover>div{width:min(70%,520px)}
+.studio-cover>svg{padding:10px;width:44px;height:44px;color:#e6defe;border-radius:14px;background:#bcaeff21;border:1px solid #ffffff35}
+.studio-native{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:linear-gradient(125deg,var(--studio-tint),var(--panel));border:1px solid var(--ring);border-radius:16px;padding:16px 18px;margin:14px 0}
+.studio-native>div{flex:1;min-width:160px}
+.studio-native strong{font-size:15px;font-weight:600}
+.studio-native p{font-size:13px;color:var(--muted);margin-top:2px}
+@container chat (max-width:810px){
+ .studio-modes button{padding:6px 7px;font-size:12px}
+ .studio-quick{gap:8px}
+ .studio-quick button{padding:12px}
+ .studio-quick small{font-size:11.5px}
+ .studio-prompts button{font-size:12px}
+}
+@container chat (max-width:650px){
+ .studio-quick{grid-template-columns:1fr 1fr}
+ .studio-quick button{display:flex;align-items:center;gap:10px}
+ .studio-quick button span{margin:0}
+ .studio-quick button small,.studio-quick .studio-arrow,.studio-prompts kbd {display:none}
+ .studio-quick strong{font-size:13px}
+ .studio-mode-line{align-items:flex-start}
+ .studio-entry{flex-wrap:wrap}
+ .studio-entry textarea{flex-basis:100%}
+}
+@media (max-height:780px){
+ .studio-hero{min-height:150px;padding-block:18px}
+ .studio-hero h1{font-size:33px;margin:8px 0 14px}
+ .studio-start{padding-top:14px}
+ .studio-quick button{padding:12px 15px}
+ .studio-quick button span{margin-bottom:4px}
+ .studio-options{padding:6px 0}
+ .studio-entry{min-height:60px;padding-block:4px}
+}
+@media(prefers-reduced-motion:reduce){.app-bg button{transition:none!important;transform:none!important}}
+.low-res .studio-hero,.low-res .studio-cover{background-image:linear-gradient(107deg,#14142f,#2c2358)}
+.low-res button{transition:none!important;transform:none!important}
+
+
+.studio-composer .studio-send{color:#fff!important}
+.studio-mode-line .cmp-chip{background:var(--raised);border-color:var(--line-soft)}
+.studio-chat:has(.studio-start) .studio-history{top:8px;right:10px}
+.studio-chat:has(.studio-history button) .studio-start{padding-top:44px}
+.studio-sidebar .side-scroll{scrollbar-width:thin;scrollbar-color:transparent transparent}
+.studio-sidebar .side-scroll:hover{scrollbar-color:var(--line) transparent}
+@media(max-height:780px){.studio-sidebar .nav-item{height:33px}.studio-sidebar>div:first-child{height:56px}.studio-side-tools{margin-bottom:10px}}

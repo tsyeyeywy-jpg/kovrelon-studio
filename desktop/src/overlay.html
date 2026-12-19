@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<title>Kovrelon Computer Use</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; font: 12.5px/1.3 "Segoe UI", sans-serif; color: #f4f1ea; user-select: none; }
+  body.border { height: 100vh; }
+  #ring {
+    position: absolute; inset: 0; pointer-events: none; box-sizing: border-box;
+    border: var(--thick, 3px) solid var(--accent, #f5b942);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--accent, #f5b942) 72%, transparent), inset 0 0 12px color-mix(in srgb, var(--accent, #f5b942) 28%, transparent);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  body[data-motion="off"] #ring { animation: none; }
+  body[data-motion="strong"] #ring { animation-duration: 0.7s; }
+  @keyframes pulse { 50% { opacity: 0.45; } }
+  body.panel {
+    background: rgba(18, 16, 14, 0.94);
+    border: 1px solid color-mix(in srgb, var(--accent, #f5b942) 65%, #3a342c);
+    border-radius: 14px;
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; height: 100vh; box-sizing: border-box;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+  .mark { width: 22px; height: 22px; border-radius: 6px; background: var(--accent, #f5b942); flex: none; }
+  .meta { min-width: 0; flex: 1; }
+  .row { display: flex; align-items: baseline; gap: 8px; }
+  .brand { font-weight: 650; letter-spacing: 0.01em; }
+  .phase { color: var(--accent, #f5b942); font-size: 11px; }
+  .time { margin-left: auto; font-variant-numeric: tabular-nums; color: #b7b1a6; }
+  .op { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #d9d3c7; }
+  button { background: #2a261f; color: inherit; border: 1px solid #4a4338; border-radius: 8px; padding: 5px 8px; cursor: pointer; }
+  button.stop { color: #ffb4b4; }
+  body.cursor { width: 28px; height: 28px; pointer-events: none; background: transparent; }
+  .arrow {
+    width: 0; height: 0; margin: 0;
+    border-top: 16px solid var(--accent, #f5b942);
+    border-right: 11px solid transparent;
+    filter: drop-shadow(0 0 2px #1a1408) drop-shadow(0 0 6px var(--accent, #f5b942));
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<script>
+  const role = new URLSearchParams(location.search).get('role');
+  document.body.className = role === 'panel' ? 'panel' : role === 'cursor' ? 'cursor' : 'border';
+  let started = null;
+  if (role === 'panel') {
+    document.body.innerHTML = '<div class="mark"></div><div class="meta"><div class="row"><span class="brand">Kovrelon</span><span class="phase" id="phase">Подключение</span><span class="time" id="time"></span></div><div class="op" id="op"></div></div><button id="pause" type="button">Пауза</button><button id="hand" type="button">Вернуть управление</button><button id="stop" class="stop" type="button">Стоп</button>';
+    const cmd = (name) => { if (window.cuOverlay) void window.cuOverlay.command(name); };
+    document.getElementById('pause').onclick = () => cmd('toggle');
+    document.getElementById('hand').onclick = () => cmd('user');
+    document.getElementById('stop').onclick = () => cmd('stop');
+    setInterval(() => {
+      const el = document.getElementById('time');
+      if (!el) return;
+      if (!started) { el.textContent = ''; return; }
+      const s = Math.max(0, Math.round((Date.now() - started) / 1000));
+      el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }, 500);
+  } else if (role === 'cursor') {
+    document.body.innerHTML = '<div class="arrow"></div>';
+  } else {
+    document.body.innerHTML = '<div id="ring"></div>';
+  }
+  const onState = (s) => {
+    const accent = typeof s.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.accent) ? s.accent : '#f5b942';
+    const thick = Math.max(1, Math.min(8, Number(s.thickness) || 3));
+    document.documentElement.style.setProperty('--accent', accent);
+    document.documentElement.style.setProperty('--thick', thick + 'px');
+    document.body.dataset.motion = s.motion === 'off' || s.motion === 'strong' ? s.motion : 'soft';
+    const phase = document.getElementById('phase');
+    if (phase) phase.textContent = s.label || (s.paused ? 'Пауза' : 'Наблюдение');
+    const op = document.getElementById('op');
+    if (op) op.textContent = s.op || s.title || '';
+    const b = document.getElementById('pause');
+    if (b) b.textContent = s.paused ? 'Продолжить' : 'Пауза';
+    started = Number.isFinite(Number(s.startedAt)) ? Number(s.startedAt) : null;
+  };
+  if (window.cuOverlay) window.cuOverlay.onState(onState);
+</script>
+</body>
+</html>

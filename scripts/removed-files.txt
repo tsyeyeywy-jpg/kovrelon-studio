@@ -1,0 +1,9 @@
+# Source files that earlier releases shipped and later versions deleted.
+# When a new release is unpacked over an old folder these stay behind and can
+# break the TypeScript build; scripts/clean-stale.mjs moves them aside.
+# Only files listed here are ever moved. Add a line whenever a source file is deleted.
+web/src/pages/ComingSoon.tsx
+web/src/components/RightPanel.tsx
+web/src/components/ModelPicker.tsx
+web/src/pages/ComputerUsePage.tsx
+web/src/components/ComputerBanner.tsx

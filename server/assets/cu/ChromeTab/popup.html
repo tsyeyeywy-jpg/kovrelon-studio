@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Kovrelon</title>
+<style>
+body{width:276px;background:#191916;color:#faf9f4;padding:12px;font:14px/1.5 system-ui}
+h2{margin:0;color:#f5b942;font-size:17px}
+input,button{box-sizing:border-box;border-radius:8px;padding:9px;border:0}
+input{width:100%;margin-bottom:10px}
+button{cursor:pointer;font-weight:600;background:#f5b942}
+#off{background:#393830;color:white}
+</style>
+<h2>Фоновая вкладка ИИ</h2>
+<p>Скопируйте код из настроек Computer Use в Kovrelon. ИИ сможет открывать и читать только указанный сайт в одной новой вкладке этого окна.</p>
+<input type="text" id="domain" placeholder="Сайт, например classroom.google.com">
+<input type="password" autocomplete="off" id="code" placeholder="Код подключения">
+<button id="pair">Подключить</button> <button id="off">Отключить</button>
+<p id="state" role="status"></p>
+<script src="popup.js"></script></html>

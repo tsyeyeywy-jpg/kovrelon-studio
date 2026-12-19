@@ -1,0 +1,38 @@
+{
+  "name": "kovrelon-studio",
+  "version": "1.0.0-rc.3",
+  "private": true,
+  "description": "Kovrelon Studio — local-first AI development environment for Ollama",
+  "license": "MIT",
+  "author": "Kovrelon Studio contributors",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tsyeyeywy-jpg/kovrelon-studio.git"
+  },
+  "homepage": "https://github.com/tsyeyeywy-jpg/kovrelon-studio",
+  "bugs": {
+    "url": "https://github.com/tsyeyeywy-jpg/kovrelon-studio/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "prebuild": "node scripts/clean-stale.mjs",
+    "build": "npm run build -w web && npm run build -w server",
+    "start": "node server/dist/index.js",
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "test": "npm run test -w server && npm run test -w web",
+    "test:integration": "npm run test:integration -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "release:manifest": "node scripts/write-manifest.mjs",
+    "pretypecheck": "node scripts/clean-stale.mjs"
+  },
+  "overrides": {
+    "katex": "^0.19.1"
+  }
+}

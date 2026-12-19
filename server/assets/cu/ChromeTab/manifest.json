@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Kovrelon • Фоновая вкладка",
+  "version": "5.2.0",
+  "description": "Одна фоновая вкладка для чтения страниц локальным помощником Kovrelon.",
+  "permissions": ["scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_popup": "popup.html" }
+}

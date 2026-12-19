@@ -1,0 +1,29 @@
+[package]
+name = "kovrelon-studio"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+rusqlite = { version = "0.34", features = ["bundled"] }
+image = {version = "0.25", default-features = false, features = ["png", "jpeg"]}
+base64 = "0.22"
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2.12", default-features = false, features = ["json"] }
+url = "2"
+regex = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+quick-xml = "0.37"
+pdf-extract = "0.8"
+windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse","Win32_Graphics_Gdi","Win32_Storage_Xps"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 2
+strip = true
+

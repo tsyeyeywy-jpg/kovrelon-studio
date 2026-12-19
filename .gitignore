@@ -1,0 +1,16 @@
+node_modules/
+data/
+*.log
+.env
+.env.*
+dist/
+!web/dist/
+!server/dist/
+
+# build outputs and local data
+desktop/bundle/
+desktop/release/
+desktop/release-fresh/
+**/.vitest/
+.cursor/
+*.map

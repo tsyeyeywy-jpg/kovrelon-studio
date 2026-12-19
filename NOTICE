@@ -1,0 +1,11 @@
+Kovrelon Studio
+Copyright (c) 2026 Kovrelon Studio contributors
+
+This product is licensed under the MIT License. See LICENSE.
+
+Third-party packages and fonts keep their own licenses:
+- licenses/THIRD_PARTY.md
+- licenses/DejaVu.txt
+
+Ollama models are not part of this repository and are distributed under
+their own licenses.
