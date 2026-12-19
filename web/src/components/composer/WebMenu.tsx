@@ -27,6 +27,7 @@ const PROVIDER_NAME: Record<string, string> = {
   google: 'Google',
   serpapi: 'Google (SerpApi)',
   brave: 'Brave',
+  tavily: 'Tavily',
   searxng: 'SearXNG',
   duckduckgo: 'DuckDuckGo',
 };

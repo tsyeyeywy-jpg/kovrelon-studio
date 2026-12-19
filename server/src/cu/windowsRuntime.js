@@ -9,7 +9,7 @@ import { LoopGuard } from './antiLoop.js';
 import { BROWSER_INFO, browserOfProcess, chooseBrowserToLaunch, hostOf, isBrowserWindow, normalizeUrl, pageTitleFromWindow, pickBrowserWindow, sameUrl } from './browsers.js';
 import { planClick, screenPoint } from './clickTarget.js';
 import { appListTag, appNameScore, expectProcesses, explicitExeIssue, failedLaunchMessage, launchedWindow, launchPlan, missingLaunchMessage } from './launchResolve.js';
-import { classifyAction, classifyLaunch, needsConfirmation, pointInside } from './policy.js';
+import { sensitiveInput, classifyAction, classifyLaunch, needsConfirmation, pointInside } from './policy.js';
 import { PHASE_LABELS, TaskState } from './taskState.js';
 import { WindowRegistry, windowLine } from './windowRegistry.js';
 /** Coordinate space a vision model was trained on (from its name/family). */
@@ -936,6 +936,8 @@ export class WindowsRuntime extends EventEmitter {
             if(typeof value!=='number' && !(typeof value==='string' && /^-?\d+(?:\.\d+)?$/.test(value)))
                 return {ok:false,error:'Ожидается число: '+key};
         }
+        if ((name === 'browser_type' || name === 'computer_type') && typeof a.text === 'string' && sensitiveInput(a.text, String(a.field ?? '')))
+            return {ok:false,error:'Секреты вводит только пользователь.'};
         const p = schema.strict().safeParse(a);
         return p.success ? { ok: true, args: p.data } : { ok: false, error: `Неверные аргументы: ${p.error.issues.map((i) => i.message).join('; ')}` };
     }
@@ -1004,10 +1006,10 @@ export class WindowsRuntime extends EventEmitter {
                     this.forgetWindow(s, win);
                     return `Окно «${win.title}» закрыто. Не действуй в другом окне вместо него: вызови computer_status.`;
                 }
-                return null;
+                return 'Не удалось проверить процесс окна. Ввод остановлен.';
             }
         }
-        if (this.helper.alive && !(await this.helper.alive(win.hwnd).catch(() => true))) {
+        if (this.helper.alive && !(await this.helper.alive(win.hwnd).catch(() => false))) {
             this.forgetWindow(s, win);
             return `Окно «${win.title}» закрыто. Вызови computer_status.`;
         }
@@ -1066,6 +1068,8 @@ export class WindowsRuntime extends EventEmitter {
     async executeCall(name, args, ctx) {
         if (ctx.signal.aborted)
             throw new Error('stopped');
+        if ((name === 'computer_type' || name === 'browser_type') && sensitiveInput(String(args.text), String(args.field ?? '')))
+            return {ok:false,stop:true,output:'PERMISSION_DENIED: секреты вводит только пользователь.'};
         if (ctx.desktopRequested === false) {
             return { ok: false, output: 'Computer Use не активирован: пользователь не просил управлять компьютером в этом сообщении. Не вызывай computer_* и ответь текстом.' };
         }
@@ -1648,7 +1652,7 @@ export class WindowsRuntime extends EventEmitter {
             action = { type: 'type', element: args.element, text: String(args.text), replace: !!args.replace };
             if (args.element === undefined && this.helper.focused) {
                 const f = await this.helper.focused(win.hwnd).catch(() => null);
-                if (f?.password)
+                if (f?.password || sensitiveInput(String(args.text), f?.name))
                     return { ok: false, output: 'ЗАПРЕЩЕНО: в фокусе поле пароля. Пароли вводит пользователь сам.' };
             }
         }
@@ -1812,7 +1816,7 @@ export class WindowsRuntime extends EventEmitter {
             throw new Error('stopped');
         const nowWins = probe?.windows ?? await this.helper.windows().catch(() => []);
         const current = nowWins.find(w => w.hwnd === win.hwnd);
-        if ((current && current.pid !== win.pid) || ((!probe || !current) && this.helper.alive && !(await this.helper.alive(win.hwnd).catch(() => true)))) {
+        if ((current && current.pid !== win.pid) || ((!probe || !current) && this.helper.alive && !(await this.helper.alive(win.hwnd).catch(() => false)))) {
             this.addTime('verify', Date.now() - verifyStart);
             this.forgetWindow(s, win);
             const same = nowWins.filter((w) => w.pid === win.pid && w.title);
@@ -2566,7 +2570,7 @@ export class WindowsRuntime extends EventEmitter {
             element = hit.id;
         }
         const el = element !== undefined ? s.last?.elements.find((e) => e.id === element) : undefined;
-        if (el?.password)
+        if (el?.password || sensitiveInput(String(args.text), el?.name))
             return { ok: false, output: 'ЗАПРЕЩЕНО: это поле пароля. Пароли вводит пользователь сам.' };
         if (element !== undefined) {
             const c = await this.windowAction(s, ctx, o, 'computer_click', { element }, sigOf('computer_click', { element }), t0, { forceMouse: true, label: `Клик в поле «${el?.name ?? element}»` });

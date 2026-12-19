@@ -1,6 +1,10 @@
+import {redact} from '../lib/redact.js';
+import {clockAnswer,compareCalendar} from '../services/runtimeContext.js';
 /** Fast path for simple Computer Use requests: open Google, search, scroll. */
 
 export interface FastCuTask {
+  calendar?: boolean;
+  windows?: boolean;
   openGoogle: boolean;
   url?: string;
   query: string | null;
@@ -48,6 +52,8 @@ export function parseFastCuTask(text: string): FastCuTask | null {
     .replace(/^возьми управление(?: через computer (?:user|use)| пк)?[,. ]+(?:потом |затем )?/i, '')
     .replace(/^поткрой /i, 'открой ');
   if (/(?:^|\s)не\s+(?:откр|введ|ищ|переход|запус)|(?:удали|оплати|отправь|скачай|установи|пароль|войти|авторизуй)/i.test(t)) return null;
+  if (/^(?:покажи|перечисли|назови)(?: все)? (?:открытые )?окна(?: и покажи, какое сейчас активно)?[.!?]?$/i.test(t))
+    return {windows:true,openGoogle:false,query:null,newTab:false,scroll:null};
   const destination = t
     .replace(/\s*[.!]?\s*возьми управление пк[.!]?$/i, '')
     .replace(/^открой (?:гугл|google) и (?:потом |затем )?(?:в (?:г[уц]гле|google) )?(?=открой )/i, '');
@@ -80,6 +86,8 @@ export function parseFastCuTask(text: string): FastCuTask | null {
     return null;
   if (/^(?:не\s|как\s|что\s|почему\s|объясни\s|расскажи\s)/i.test(t)) return null;
   if (!OPEN.test(t) && !SEARCH.test(t) && !SCROLL.test(t)) return null;
+  if (/^(?:открой (?:google|гугл)(?: через computer use)?[, ]+(?:и )?)?(?:проверь|найди|покажи)(?: в (?:google|гугле))? (?:сегодняшнюю дату|какая сегодня дата|какое сегодня число)(?: и (?:назови|скажи) (?:мне )?(?:её|ее|дату))?[.!?]*$/i.test(t))
+    return {calendar:true,openGoogle:true,query:'какая сегодня дата',newTab:false,scroll:null};
   const quoted = /[«"']([^«"']{1,120})[»"']/.exec(t)?.[1]?.trim();
   const after = /(?:поиск|search|текст|запрос)\s*[:—]?\s+(?:google\s+)?(?:текст\s+)?(.+?)(?:\s+и\s+нажми|\s+потом|\s+затем|,|$)/i
     .exec(t)?.[1]
@@ -116,13 +124,24 @@ export async function runFastCuTask(
     steps.push({ name, args, ok: r.ok, output: r.output });
     return r;
   };
+  if (task.windows) {
+    const status=await run('computer_status');
+    if(!status.ok) return {ok:false,summary:status.output,steps};
+    const active=await run('computer_get_active_window');
+    const clean=(text:string)=>redact(text).replace(/[\r\n]+/g,' ').replace(/[\x60<>[\]*_]/g,'');
+    const windows=status.output.split('\n').filter(line=>/^w\d+ /i.test(line)).map(line=>'- '+clean(line));
+    return {ok:active.ok,summary:'Активное окно — '+clean(active.output)+'\n\n'+(windows.join('\n')||'Список окон пуст.'),steps};
+  }
   if (task.newTab && !task.openGoogle && !task.url && !task.query) {
     const tab = await run('browser_new_tab');
     return { ok: tab.ok, summary: tab.ok ? 'Открыта новая вкладка.' : tab.output, steps };
   }
   const url = task.url ?? (task.query ? `https://www.google.com/search?q=${encodeURIComponent(task.query)}` : 'https://www.google.com/');
   const launched = await run('computer_launch', { url });
-  if (!launched.ok) return { ok: false, summary: launched.output, steps };
+  const failure = (reason:string) => ({ok:false,steps,summary:task.calendar
+    ? clockAnswer('date')+'\n\nGoogle не подтвердил дату. '+(/\/sorry\/|captcha/i.test(reason)?'Google запросил проверку пользователя.':reason)
+    : reason});
+  if (!launched.ok) return failure(launched.output);
   let summary = task.query
     ? `Запрос «${task.query}» передан браузеру.`
     : `Адрес ${new URL(url).hostname} передан браузеру. Загрузка страницы не проверена.`;
@@ -132,17 +151,28 @@ export async function runFastCuTask(
       try {
         const actual = new URL(/^https?:\/\//i.test(address) ? address : 'https://' + address);
         if (
+          actual.protocol!=='https:' || actual.username || actual.password || actual.port || actual.searchParams.getAll('q').length!==1 ||
           !/^(www\.)?google\.com$/i.test(actual.hostname) ||
           actual.pathname !== '/search' ||
           actual.searchParams.get('q') !== task.query
         ) {
-          return { ok: false, summary: 'Браузер открыл другую страницу. Проверьте вкладку и возможный запрос согласия.', steps };
+          return failure(actual.pathname.startsWith('/sorry/')?'Google запросил проверку пользователя.':'Браузер открыл другую страницу. Проверьте вкладку и возможный запрос согласия.');
         }
       } catch {
-        return { ok: false, summary: 'Не удалось проверить адрес поиска в браузере.', steps };
+        return failure('Не удалось проверить адрес поиска в браузере.');
       }
     }
     summary = address ? 'Страница загружена. Адрес в браузере — ' + address : summary;
+  }
+  if (task.calendar) {
+    if (!/Проверка: страница загружена/.test(launched.output) || !/Адрес: .+?; заголовок:/.test(launched.output))
+      return { ok:false, summary:clockAnswer('date')+'\n\nАдрес выдачи Google не подтверждён.', steps };
+    const page = await run('browser_read_page',{max_chars:6000});
+    const now = new Date();
+    const body = page.output.split('\n').slice(1).join('\n');
+    const blocked = !page.ok || !body.trim() || /captcha|unusual traffic|подозрител[ьа-я]* трафик|не робот|страница пуста/i.test(page.output);
+    const comparison = blocked ? 'Не удалось прочитать выдачу Google. Проверьте доступ к вкладке.' : compareCalendar([body],now);
+    return {ok:!blocked,summary:clockAnswer('date',now)+'\n\nGoogle · '+comparison,steps};
   }
   if (task.scroll) {
     const scrolled = await run('computer_scroll', { direction: task.scroll, amount: 5 });

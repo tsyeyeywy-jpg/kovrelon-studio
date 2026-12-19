@@ -53,8 +53,12 @@ export function ModeMenu({ policy }: { policy: 'off' | 'ask' | 'auto' }) {
   const current = useApp((s) => s.current);
   const modes = useApp((s) => s.modes);
   const update = useApp((s) => s.updateConversation);
-  const cuSet = useApp((s) => s.settings?.computerUse);
-  const saveSettings = useApp((s) => s.saveSettings);
+  const create = useApp(s=>s.newConversation);
+  const toast = useApp(s=>s.toast);
+  const choose = async (id: Mode) => {
+    try {const c=current ?? await create(); await update(c.id,{mode:id});}
+    catch(e){toast('error',(e as Error).message)}
+  };
   const mode = modes.find((m) => m.id === (current?.mode ?? 'chat'));
   const Icon = MODE_ICON[mode?.id ?? 'chat'];
   return (
@@ -62,8 +66,8 @@ export function ModeMenu({ policy }: { policy: 'off' | 'ask' | 'auto' }) {
       title={mode ? `Режим: ${mode.label} — ${mode.description}` : 'Режим'}
       label="Режим работы"
       width={600}
-      align="right"
-      trigger={<><Icon size={14} className="text-accent" /><span className="hidden sm:inline">Права</span><ChevronDown size={12} className="text-faint" /></>}
+      align="left"
+      trigger={<><Icon size={14} className="text-accent" /><span>{mode?.label ?? 'Чат'}</span><ChevronDown size={12} className="text-faint" /></>}
     >
       {(close) => (
         <div role="menu">
@@ -72,7 +76,7 @@ export function ModeMenu({ policy }: { policy: 'off' | 'ask' | 'auto' }) {
           {modes.map((m) => {
             const I = MODE_ICON[m.id];
             return (
-              <MenuItem key={m.id} active={m.id === current?.mode} disabled={!m.available || !current} onClick={() => (current && void update(current.id, { mode: m.id }), close())} title={m.available ? undefined : `Появится в ${m.since}`}>
+              <MenuItem key={m.id} active={m.id === (current?.mode ?? 'chat')} disabled={!m.available} onClick={() => (void choose(m.id), close())} title={m.available ? undefined : `Появится в ${m.since}`}>
                 <I size={15} className="mt-0.5 shrink-0 text-accent" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium text-text">{m.label}</span>

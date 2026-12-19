@@ -203,7 +203,7 @@ const CATS: { id: string; title: string; words: string }[] = [
   { id: 'providers', title: 'AI провайдеры', words: 'провайдер openai anthropic gemini grok ключ ollama локальные облачные свой сервер приватность лимит' },
   { id: 'verify', title: 'Проверка кода', words: 'компилятор заголовки sdk directx msvc' },
   { id: 'computer', title: 'Computer Use', words: 'компьютер окна экран монитор приложения управление снимки esc' },
-  { id: 'web', title: 'Веб-поиск', words: 'google brave serpapi searxng duckduckgo ключ исследование источники история' },
+  { id: 'web', title: 'Веб-поиск', words: 'google brave tavily serpapi searxng duckduckgo ключ исследование источники история' },
   { id: 'voice', title: 'Голос', words: 'голос whisper озвучивание' },
   { id: 'education', title: 'Учёба', words: 'учёба education classroom квиз google oauth' },
   { id: 'network', title: 'Сеть и приватность', words: 'сеть github загрузка моделей интернет приватность' },

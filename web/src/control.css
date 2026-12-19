@@ -192,37 +192,18 @@
   position: absolute;
   bottom: -3%;
   width: 100%;
-  height: 90%;
+  height: 68%;
+  opacity:.62;
   pointer-events: none;
 }
 .cu-message {
   text-align: center;
   color: #f6f5ff;
-  transform: translateY(-14%);
+  transform: translateY(-8%);
   z-index: 1;
   text-shadow: 0 2px 8px #101022;
 }
-.cu-screen-icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  margin: 0 auto 15px;
-  width: 75px;
-  height: 75px;
-  color: #e2daff;
-  border-radius: 24px;
-  background: linear-gradient(145deg, #9982fa47, #514a9a2e);
-  border: 1px solid #cab8ff40;
-  box-shadow:
-    0 0 48px #8b69ff29,
-    inset 1px 2px #ffffff10;
-}
-.cu-screen-icon svg + svg {
-  position: absolute;
-  bottom: 12px;
-  right: 10px;
-  filter: drop-shadow(0 2px 3px #131025);
-}
+.cu-art {margin:0 auto 14px; filter:drop-shadow(0 10px 18px #07052266)}
 .cu-message h2 {
   font-size: clamp(17px, 2.15cqw, 24px);
   font-weight: 560;
@@ -557,6 +538,7 @@
   .cu-layout {
     display: flex;
     flex-direction: column;
+    flex:none;
     min-height: auto;
   }
   .cu-stage {
@@ -610,4 +592,111 @@
 }
 .ext-grid > article > p:last-of-type {
   margin-top: auto;
+}
+
+/* Shared controls across chat, permissions and the desktop workspace. */
+.app-bg {
+  --control-radius: 10px;
+  --control-height: 34px;
+  --control-active: color-mix(in srgb,var(--accent) 14%,var(--panel));
+}
+.app-bg :is(.btn,.cu-button,.cu-start,.cmp-chip,.studio-side-tools button,.icon-btn) {
+  border-radius:var(--control-radius);
+  font-weight:500;
+}
+.app-bg :is(.cu-button,.cu-start,.cu-compose label,.studio-options .cmp-chip) {
+  min-height:var(--control-height);
+  padding:6px 10px;
+}
+.app-bg :is(.studio-new,.btn-primary,.studio-send,.cu-start) {
+  background:color-mix(in srgb,var(--accent) 82%,#5c42cc)!important;
+  box-shadow:inset 0 1px 0 #ffffff26;
+  color:white;
+}
+.app-bg :is(.studio-new,.btn-primary,.studio-send,.cu-start):enabled:hover {
+  filter:brightness(1.1);
+  box-shadow:inset 0 1px 0 #ffffff30;
+}
+.app-bg :is(.btn,.cmp-chip,.cu-button,.cu-start,.studio-send):disabled {
+  opacity:.48;
+  cursor:not-allowed;
+}
+.app-bg :is(.cmp-chip[aria-expanded=true],.cu-button[aria-pressed=true],.cu-compose label:focus-within){
+  background:var(--control-active);
+  border-color:var(--ring);
+}
+.app-bg .studio-sidebar .nav-item[aria-current=page]{box-shadow:none}
+.app-bg .studio-sidebar .nav-item[aria-current=page]:after{left:4px}
+.studio-chat .studio-composer .composer-box{border-radius:18px;box-shadow:0 4px 24px #06051012}
+.studio-composer .studio-entry{align-items:center;flex-wrap:nowrap;padding:12px 14px 8px;gap:5px}
+.studio-composer .studio-entry textarea{flex:1;line-height:1.55;font-size:15px}
+.studio-entry .attach-menu>.relative>.cmp-chip,.studio-composer .studio-send,.studio-composer .studio-stop{
+  border-radius:50%;height:36px;width:36px;justify-content:center;
+}
+.studio-entry .attach-menu>.relative>.cmp-chip:hover{background:var(--hover)}
+.studio-composer .studio-options{padding:10px 0;gap:4px}
+.studio-options .cmp-chip{background:transparent}
+.studio-options>.relative:first-child .cmp-chip{background:var(--control-active);border-color:transparent}
+.studio-chat .studio-quick button{border-radius:14px}
+.studio-chat .studio-quick button:hover{transform:translateY(-1px);box-shadow:none}
+.studio-chat .studio-prompts button{border-color:transparent;background:transparent}
+.studio-chat .studio-prompts button:hover{background:var(--hover)}
+.studio-chat .studio-hero{border-radius:18px}
+.studio-chat .msg-card-user{border-radius:18px 18px 5px 18px;padding:13px 16px}
+.cu6 {gap:16px;padding:clamp(14px,1.7vw,26px);background:var(--bg)}
+.cu6 .cu-panel{border-radius:16px;border-color:color-mix(in srgb,var(--line) 65%,transparent)}
+.cu6 .cu-compose:focus-within{border-color:var(--ring)}
+.cu6 .cu-head h1{font-size:21px;margin-right:4px}
+.cu-head h1 svg{color:var(--accent-soft)}
+.cu-connection{font-size:12px;padding:5px 9px;border-radius:20px;background:var(--panel)}
+.cu-connection:hover,.cu6 .cu-button:not(.stop):enabled:hover,.cu-side .cu-log:hover{background:var(--hover)}
+.cu6 .cu-button:not(.stop){background:var(--panel);border-color:var(--line-soft)}
+.cu6 .cu-signal.on i{box-shadow:none;background:var(--ok,#50cd9f)}
+.cu-stage.enlarged{position:fixed;inset:16px;z-index:40;box-shadow:0 0 0 100vw #050513bc;height:auto}
+.cu-coords,.cu-timer{color:var(--muted);font:12px ui-monospace,monospace}
+.cu-controls{flex-wrap:wrap}
+.cu-stage>.cu-controls {height:auto;min-height:46px;padding:6px 12px}
+.cu-stage>.cu-row .cu-signal{white-space:nowrap}
+.cu-compose textarea{field-sizing:content;min-height:62px;max-height:18vh;line-height:1.55}
+.cu-compose select{background:transparent}
+.cu-compose select option{background:var(--panel)}
+.cu-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 2px 0;color:var(--faint);font-size:11.5px}
+.cu-meta>span+span:not(.cu-space){border-left:1px solid var(--line);padding-left:8px}
+.cu-suggestions{display:grid;gap:10px}
+.cu-suggestions h2{font-size:17px;font-weight:580;letter-spacing:-.3px}
+.cu-suggestions p,.cu-side .cu-safety small,.cu-suggestions small{color:var(--muted);line-height:1.5;font-size:12px;font-weight:400}
+.cu-suggestions p{margin:-5px 0 5px}
+.cu-suggestions button,.cu-safety{display:flex;gap:10px;align-items:flex-start;text-align:left}
+.cu-suggestions button{padding:14px 12px;background:var(--raised);border-radius:12px;border:1px solid transparent;font-weight:560}
+.cu-suggestions button:hover{background:var(--control-active);border-color:var(--ring)}
+.cu-suggestions button svg,.cu-safety svg{color:var(--accent-soft);flex:none;margin-top:2px}
+.cu-suggestions button svg:last-child{color:var(--faint);margin-left:auto}
+.cu-suggestions small,.cu-safety small{display:block;margin-top:4px}
+.cu-safety{padding:16px;border-top:1px solid var(--line-soft)}
+.cu-feed article>div{min-width:0}
+.cu-side .cu-alert,.cu-alert{background:color-mix(in srgb,var(--warn) 8%,var(--panel));color:var(--warn);border-radius:10px;padding:10px;font-size:12px}
+.cu-alert button{margin-left:12px}
+.cu-feed .cu-result{white-space:pre-wrap;padding:12px;background:var(--control-active);border-radius:12px}
+@container (max-width: 530px){
+  .cu-compose>.cu-row>label{flex:1 1 145px}
+  .cu-compose>.cu-row>.cu-start{flex:1 0 100%}
+  .cu-meta .cu-space{display:none}
+  .cu-suggestions button{padding:10px}
+  .cu6 .cu-head h1{font-size:19px;width:auto}
+}
+@media (prefers-reduced-motion:reduce){
+  .app-bg button,.app-bg .pop-panel{transition:none;animation:none}
+}
+
+.studio-composer {container:composer / inline-size}
+.studio-composer .studio-options .cmp-chip {padding-inline:7px;gap:5px}
+.studio-composer .studio-options .cmp-chip>.hidden:not(.truncate){display:none}
+.studio-composer .studio-options .cmp-chip[aria-label="Computer Use"]>.hidden{display:inline}
+.studio-options .cmp-chip[aria-label="Веб-поиск"]>span{display:inline}
+@container composer (max-width:890px) {
+ .studio-composer .studio-options .cmp-chip[aria-label="Computer Use"]>.hidden,
+ .studio-options .cmp-chip[aria-label="Веб-поиск"]>span.hidden,
+ .studio-options .cmp-chip>.hidden.truncate{display:none}
+ .studio-composer .studio-options{gap:2px}
+ .studio-composer .studio-options .cmp-chip {padding-inline:6px}
 }

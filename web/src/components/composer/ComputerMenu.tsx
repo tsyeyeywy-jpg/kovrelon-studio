@@ -1,9 +1,9 @@
-import { Eye, Hand, MousePointerClick, Power, Settings2 } from 'lucide-react';
+import { Eye, Hand, MousePointerClick, Monitor, Settings2 } from 'lucide-react';
 import { useApp } from '../../store';
 import { CU_MODES, useCuSettings, AppPicker } from '../computer/ComputerSettings';
 import { MenuItem, Popover } from './Popover';
 
-const ICON = { off: Power, observe: Eye, assist: Hand, task: MousePointerClick } as const;
+const ICON = { off: Monitor, observe: Eye, assist: Hand, task: MousePointerClick } as const;
 
 /** Phase 114: Computer Use control in the composer — mode, approved applications, settings. */
 export function ComputerMenu() {
@@ -16,7 +16,7 @@ export function ComputerMenu() {
       title={`Computer Use: ${CU_MODES.find((m) => m.id === mode)?.title}`}
       label="Computer Use"
       width={380}
-      trigger={<><I size={15} className={on ? 'text-cyan' : ''} />{on && <span className="hidden text-[11.5px] 2xl:inline">{mode === 'observe' ? 'Наблюдение' : mode === 'assist' ? 'Помощь' : 'Задача'}</span>}</>}
+      trigger={<><I size={15} className={on ? 'text-cyan' : ''} />{!on && <span className="hidden xl:inline">Computer Use</span>}{on && <span className="hidden text-[11.5px] 2xl:inline">{mode === 'observe' ? 'Наблюдение' : mode === 'assist' ? 'Помощь' : 'Задача'}</span>}</>}
     >
       {(close) => (
         <div>

@@ -67,8 +67,22 @@ it('opens local search details with URLs, queries, engines, errors and evidence 
       }}
     />,
   );
-  fireEvent.click(screen.getByText(/Поиск → Источники → Извлечение/));
+  expect(screen.getByText('Нет подтверждения')).toBeTruthy();
+  fireEvent.click(screen.getByText(/free-search-mcp · прочитано 1 из 2/));
   expect(screen.getByRole('link', { name: url }).getAttribute('href')).toBe(url);
   for (const part of ['free-search-mcp', 'duckduckgo', 'Ollama cli', '2 фрагм.', 'timeout', 'Ollama manual excerpt'])
     expect(document.body.textContent).toContain(part);
+});
+
+it('never shows a success badge for URL matches and retries only the last answer',()=>{
+  const regenerate=vi.fn();
+  useApp.setState({messages:[{id:'m'} as never],stream:null,regenerate});
+  const {container}=render(<SourcesPanel m={{id:'m'} as never} step={{phase:'sources',content:'',
+    research:{provider:'brave',engine:'Brave',mode:'google',level:'quick',queries:['test'],requests:2,domains:1,ms:210,notes:[],
+      check:{cited:[1],invalid:[],weak:[],uncited:[],unverifiedApis:[]}},
+    sources:[{kind:'web',n:1,fetched:true,title:'test',url:'https://example.com',snippet:'result',passages:['a passage']}]
+  }}/>);
+  expect(container.querySelector('.badge-ok')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Повторить поиск'}));
+  expect(regenerate).toHaveBeenCalledOnce();
 });

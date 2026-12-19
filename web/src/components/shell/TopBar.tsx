@@ -5,7 +5,7 @@ import { desktop, isDesktop } from '../../lib/desktop';
 import { relTime } from '../../lib/format';
 import { GhIcon } from '../icons';
 
-const VIEW_TITLES: Record<string, string> = { models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', memory: 'Память', knowledge: 'База знаний', arena: 'Арена моделей', prompts: 'Библиотека промптов', computer: 'Computer User',mcp:'MCP-серверы',plugins:'Плагины','cu-history':'История действий', education: 'Учёба' };
+const VIEW_TITLES: Record<string, string> = { models: 'Модели', settings: 'Настройки', diagnostics: 'Диагностика', projects: 'Проекты', images: 'Изображения', media: 'Медиа', github: 'GitHub', perf: 'Performance Lab', skills: 'Навыки', memory: 'Память', knowledge: 'База знаний', arena: 'Арена моделей', prompts: 'Библиотека промптов', computer: 'Computer Use',mcp:'MCP-серверы',plugins:'Плагины','cu-history':'История действий', education: 'Учёба' };
 
 /**
  * 0.9 top bar (concept): chat tabs on the left, GitHub / preview / notifications / settings /

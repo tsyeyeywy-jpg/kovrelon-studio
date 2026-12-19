@@ -2,6 +2,7 @@
  * Research service: settings + encrypted API keys + history + export. Network use only when the user
  * switched web search on (Settings → Network) and picked a mode for the chat.
  */
+import { getCurrentDatetime } from '../services/runtimeContext.js';
 import { LocalBackends } from './backends.js';
 import { LocalWeb } from './local.js';
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ import { makeDocx, makePdf } from '../toolkit/docgen.js';
 import { PROVIDER_INFO, searchProvider, type SearchProviderId } from './providers.js';
 import { LEVELS, research, wantsSearch, type ResearchLevel, type ResearchMode, type ResearchProgress, type ResearchResult } from './research.js';
 
-const KEY_NAME: Partial<Record<SearchProviderId, string>> = { google: 'search-google', serpapi: 'search-serpapi', brave: 'search-brave' };
+const KEY_NAME: Partial<Record<SearchProviderId, string>> = { google: 'search-google', serpapi: 'search-serpapi', brave: 'search-brave', tavily:'search-tavily' };
 
 export class ResearchService {
   readonly local:LocalWeb;
@@ -55,7 +56,7 @@ export class ResearchService {
   configured(p: SearchProviderId) {
     const st = this.o.settings();
     if (p === 'google') return this.o.secrets.has('search-google') && !!st.research.googleCx.trim();
-    if (p === 'serpapi' || p === 'brave') return this.o.secrets.has(KEY_NAME[p]!);
+    if (p === 'serpapi' || p === 'brave' || p==='tavily') return this.o.secrets.has(KEY_NAME[p]!);
     if (p === 'searxng') return !!st.research.searxngUrl.trim();
     return true;
   }
@@ -88,11 +89,28 @@ export class ResearchService {
 
   async run(question: string, mode: ResearchMode, level: ResearchLevel, signal: AbortSignal, progress: (p: ResearchProgress) => void, llm?: (prompt: string, signal: AbortSignal) => Promise<string>, conversationId?: string,budget?:number): Promise<ResearchResult> {
     const st = this.o.settings();
-    const {provider:p}=await this.effectiveProvider();
-    const r = p==='searxng'? await this.local.run(question,mode,level,signal,progress,budget):await research(question, mode, level, { provider: p, config: { key: await this.key(p), cx: st.research.googleCx, url: st.research.searxngUrl }, fetchImpl: this.o.fetchImpl, bases: this.o.bases, llm: st.research.modelQueries ? llm : undefined, allowLocal: this.o.allowLocal }, signal, progress);
+    const wantsGoogle = /(?:^|\s)(?:в google|в гугле|через google|через гугл|погугли|загугли|google search)(?=\s|[,.:?!]|$)/i.test(question);
+    const google = wantsGoogle && (['google','serpapi'] as const).find(id=>this.configured(id));
+    const {provider:p,note}=google ? {provider:google,note:null} : await this.effectiveProvider();
+    let r = p==='searxng'? await this.local.run(question,mode,level,signal,progress,budget):await research(question, mode, level, { provider: p, config: { key: await this.key(p), cx: st.research.googleCx, url: st.research.searxngUrl }, fetchImpl: this.o.fetchImpl, bases: this.o.bases, llm: st.research.modelQueries ? llm : undefined, allowLocal: this.o.allowLocal }, signal, progress);
+    signal.throwIfAborted();
+    if(note) r.notes.unshift(note);
+    const history = [r];
+    if(p!=='searxng' && !r.sources.some(s=>s.fetched && s.passages.length) && this.o.settings().network.web) {
+      progress({stage:'search',label:r.engine+' не дал подтверждения. Проверяю локальный поиск.'});
+      const backup=await this.local.run(question,mode,level,signal,progress,budget);
+      signal.throwIfAborted();
+      backup.notes.unshift(r.engine+' не дал пригодных фрагментов. Резервный поиск — '+backup.engine+'.',...r.notes);
+      history.push(backup);
+      const queries=[...r.queries,...backup.queries];
+      backup.ms+=r.ms;
+      backup.requests+=r.requests;
+      r={...backup,queries};
+    }
+    if(wantsGoogle && !/google/i.test(r.engine)) r.notes.unshift('Google не подтверждён как источник выдачи. Использован '+r.engine+'.');
     if (st.research.history) {
       const ins = this.o.db.prepare('INSERT INTO research_history (id, at, query, provider, mode, level, sources, conversation_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-      for (const q of r.queries) ins.run(randomUUID(), Date.now(), q.slice(0, 400), p, mode, level, r.sources.filter((s) => s.fetched).length, conversationId ?? null);
+      for (const run of history) for (const q of run.queries) ins.run(randomUUID(), Date.now(), q.slice(0, 400), run.engine, mode, level, run.sources.filter((s) => s.fetched).length, conversationId ?? null);
     }
     return r;
   }
@@ -109,7 +127,7 @@ export class ResearchService {
   async export(o: { title: string; question: string; answer: string; sources: NonNullable<import('../services/conversations.js').WorkflowStep['sources']>; research?: import('../services/conversations.js').WorkflowStep['research']; format: 'md' | 'html' | 'txt' | 'docx' | 'pdf' }) {
     const web = o.sources.filter((s) => s.kind === 'web');
     const r = o.research;
-    const date = new Date().toISOString().slice(0, 10);
+    const date = getCurrentDatetime().date;
     const lines = [
       `# ${o.title}`,
       '',

@@ -1,100 +1,64 @@
-<p align="center">
-  <img src="docs/assets/icon.png" alt="Kovrelon Studio" width="88" height="88">
-</p>
-
+<p align="center"><img src="docs/assets/icon.png" alt="Kovrelon Studio" width="80"></p>
 <h1 align="center">Kovrelon Studio</h1>
-
-[Веб-поиск для Ollama без API-ключей](LOCAL-WEB-SEARCH.md) · Включается отдельно в чате. Использует локальный SearXNG и резервный free-search-mcp через uvx.
-
+<p align="center">Локальная среда для Ollama на Windows. Общайтесь с моделями, работайте с проектами и управляйте компьютером с явным контролем доступа.</p>
 <p align="center">
-  Локальная среда для работы с моделями Ollama на Windows.<br>
-  Чаты, код, проекты, медиа и Computer Use остаются на вашем компьютере.
+  <img src="https://img.shields.io/badge/version-1.0.0--rc.3-8055e9" alt="Версия 1.0.0-rc.3">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-1486ad" alt="Windows 10 и 11">
+  <img src="https://img.shields.io/badge/license-MIT-37a879" alt="MIT">
+  <img src="https://img.shields.io/badge/models-Ollama-373a4a" alt="Ollama">
 </p>
+<p align="center"><a href="#быстрый-старт">Быстрый старт</a> · <a href="docs/README.md">Документация</a> · <a href="TEST_REPORT.md">Проверки</a> · <a href="KNOWN_ISSUES.md">Ограничения</a></p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.0--rc.3-f59e0b" alt="version">
-  <img src="https://img.shields.io/badge/license-MIT-22c55e" alt="license">
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0ea5e9" alt="platform">
-  <img src="https://img.shields.io/badge/runtime-Ollama-111827" alt="Ollama">
-</p>
-
-<p align="center">
-  <a href="docs/INSTALL.md">Установка</a> ·
-  <a href="docs/README.md">Документация</a> ·
-  <a href="CHANGELOG.md">Изменения</a> ·
-  <a href="docs/KNOWN_LIMITATIONS.md">Ограничения</a>
-</p>
-
-![Главный экран Kovrelon Studio](docs/assets/studio-home.png)
-
-**Версия 1.0.0-rc.3 для Windows** · [Сборка с модулем Rust и примеры команд](docs/STUDIO.md) · [Учёба и тесты](docs/assets/studio-tests.png) · [План](docs/assets/studio-plan.png)
-
-Для полной настольной версии используйте `BUILD_STUDIO.ps1`. В ней доступны управление выбранным окном, локальные тесты из файлов и запуск проверок проекта.
+![Чат Kovrelon Studio](docs/assets/studio-chat-current.png)
 
 ## Возможности
 
 | Раздел | Что умеет |
-|---|---|
-| Чат | История, Markdown, формулы, код, изображения, документы |
-| Модели | Список Ollama, скачивание, загрузка и выгрузка из памяти |
-| Проекты | Несколько папок, редактор, поиск, правки с diff и откатом |
-| Computer Use | Открыть программу или сайт, напечатать текст, прокрутить страницу |
-| Учёба и тесты | На Урок, Всеосвіта, собственные ссылки, самопроверка из файла |
-| Навыки | Встроенные и свои навыки, проверка без побочных действий |
-| Медиа | Видео, кадры, аудио, транскрипция через whisper.cpp |
-| Performance Lab | nvidia-smi, бенчмарки моделей, логи кадров |
+| --- | --- |
+| Чат | Локальные модели, Markdown, код, документы, изображения и история |
+| Проекты | Файлы, поиск, правки с подтверждением и проверка команд |
+| Computer Use | Наблюдение за окнами, просмотр действий, управление доступом, пауза и остановка |
+| Поиск | Чтение страниц, источники, проверка дат и резервные провайдеры |
+| Дополнительно | Навыки, медиа, MCP и Performance Lab |
 
-Сервер слушает только `127.0.0.1`. Модели Ollama в репозиторий не входят.
+### Computer Use
+
+![Рабочая область Computer Use](docs/assets/studio-computer-current.png)
+
+Задача запускается с выбранным уровнем доступа. Рабочая область показывает состояние подключения и ход выполнения. Операции с файлами и рабочим столом требуют соответствующих разрешений.
 
 ## Быстрый старт
 
-Нужны Windows 10/11, [Node.js 22+](https://nodejs.org) и [Ollama](https://ollama.com/download).
+Нужны Windows 10/11, [Node.js 22+](https://nodejs.org) и [Ollama](https://ollama.com/download). Модели скачиваются отдельно.
 
-```bat
+```powershell
 git clone https://github.com/tsyeyeywy-jpg/kovrelon-studio.git
-cd kovrelon-studio
-INSTALL_KOVRELON.cmd
-START_KOVRELON.cmd
+Set-Location kovrelon-studio
+.\INSTALL_KOVRELON.cmd
+.\START_KOVRELON.cmd
 ```
 
-Откроется `http://127.0.0.1:3210`. Остановка: `STOP_KOVRELON.cmd`.
+Откройте `http://127.0.0.1:3210`. Для остановки используйте `.\STOP_KOVRELON.cmd`. Настольную версию можно собрать командой `.\BUILD_STUDIO.ps1 -Reliability`. Инструкции по установке и настройке находятся в [документации](docs/README.md).
 
-Подробности: [установка](docs/INSTALL.md), [настройка](docs/CONFIGURATION.md), [если не запускается](docs/TROUBLESHOOTING.md).
+## Разработка и проверка
 
-## Структура репозитория
-
-```text
-server/          локальный сервер Fastify
-web/             интерфейс React
-desktop/         приложение Electron для Windows
-docs/            руководства пользователя и разработчика
-docs/reports/    отчёты, замеры и ТЗ
-licenses/        лицензии сторонних пакетов и шрифтов
-scripts/         установка, манифест, очистка
-```
-
-В корне остаются только файлы запуска, лицензии и описание проекта.
-
-## Разработка
-
-```bat
-INSTALL_KOVRELON.cmd --dev
-npm run build
+```powershell
+.\INSTALL_KOVRELON.cmd --dev
+npm run typecheck
 npm test
+npm run build
 ```
 
-Правила для изменений: [CONTRIBUTING.md](CONTRIBUTING.md).
+Последняя локальная проверка прошла 457 серверных, 20 клиентских и 8 интеграционных тестов с Ollama. Условия и границы проверок описаны в [TEST_REPORT.md](TEST_REPORT.md). Для интеграционных тестов нужны установленные модели и переменные `NEXUS_TEST_MODEL` и `NEXUS_TEST_VISION_MODEL`.
 
-## Лицензия
+## Документы
 
-Kovrelon Studio распространяется по лицензии [MIT](LICENSE).
+- [Архитектура](ARCHITECTURE.md) и [план развития](AGENT_ROADMAP.md)
+- [Известные ограничения](KNOWN_ISSUES.md) и [история изменений](CHANGELOG.md)
+- [Правила участия](CONTRIBUTING.md), [лицензия MIT](LICENSE) и [уведомления](NOTICE)
 
-- [NOTICE](NOTICE) — copyright и что не входит в поставку
-- [licenses/THIRD_PARTY.md](licenses/THIRD_PARTY.md) — пакеты npm
-- [licenses/DejaVu.txt](licenses/DejaVu.txt) — шрифты DejaVu для PDF
-
-Модели Ollama распространяются по своим лицензиям.
+Kovrelon Studio работает с локальным сервером на `127.0.0.1`. Веб-поиск включается отдельно. Установщик Windows пока не подписан, а живое чтение результатов Google может потребовать проверки пользователя.
 
 ## English
 
-Kovrelon Studio is a local-first Windows workspace for Ollama. It includes chat, projects, media, skills, and Computer Use. The server binds to localhost. Install with `INSTALL_KOVRELON.cmd` and start with `START_KOVRELON.cmd`. Licensed under MIT.
+Kovrelon Studio is a local Windows workspace for Ollama with chat, projects, web research and permission-controlled Computer Use. See the [installation guide](docs/INSTALL.md) and [test report](TEST_REPORT.md). Licensed under MIT.

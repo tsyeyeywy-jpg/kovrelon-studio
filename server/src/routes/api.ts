@@ -1,3 +1,4 @@
+import {getCurrentDatetime,getRuntimeContext,getTimezone} from '../services/runtimeContext.js';
 import { CapabilityProber } from '../services/probes.js';
 import { runToolTest, toolTests } from '../toolkit/tooltest.js';
 import fs from 'node:fs';
@@ -37,6 +38,22 @@ export async function apiRoutes(app: FastifyInstance, ctx: AppContext) {
   const { repo, models, chat, settings, streams, cfg } = ctx;
   const uploadsDir = path.join(cfg.dataDir, 'uploads');
 
+  app.get('/api/runtime/get_current_datetime', async () => getCurrentDatetime());
+  app.get('/api/runtime/get_timezone', async () => ({ timezone:getTimezone() }));
+  app.get('/api/runtime/get_runtime_context', async (req,reply) => {
+    const {conversationId}=z.object({conversationId:z.string().uuid().optional()}).parse(req.query);
+    const system=['get_current_datetime','get_timezone','get_runtime_context'];
+    if(!conversationId)return getRuntimeContext('system',system,[],streams.size?'running':'idle');
+    const conv=repo.get(conversationId);
+    if(!conv)return reply.code(404).send({error:'Чат не найден'});
+    const caps=conv.model && !conv.model.startsWith('prov:') ? (await models.profile(conv.model).catch(()=>null))?.capabilities??[] : [];
+    const plan=chat.toolPlan(conv,caps);
+    const execution=ctx.computer.execution(conversationId);
+    const task=ctx.computer.armed.has(conversationId) ? execution?.state ?? 'desktop' :
+      streams.list().some(s=>s.conversationId===conversationId)?'running':'idle';
+    return {...getRuntimeContext(conv.mode,[...system,...(plan.active?plan.names:[])],caps,task),
+      model:conv.model,workspace:plan.active?plan.scope.label:undefined};
+  });
   app.get('/api/health', async () => ({ ok: true, app: 'kovrelon-studio', version: ctx.version, activeStreams: streams.size }));
 
   // ---------- Ollama status & diagnostics ----------

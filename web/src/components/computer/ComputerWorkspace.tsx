@@ -55,11 +55,9 @@ export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{
   const [snapshot, setSt] = useState<CuChatStatus | null>(null);
   const st=controllerOnly?status:snapshot;
   const [open, setOpen] = useState(true);
-  const [tick, setTick] = useState(0);
   const [fit, setFit] = useState(true);
   const [zoom, setZoom] = useState(1);
-  const [folds, setFolds] = useState({ think: false, shots: true, acts: true, errs: true });
-  const [hold, setHold] = useState(8);
+  const [folds, setFolds] = useState({ shots: true, acts: true, errs: true });
   const mine: CuChatEntry | undefined = st?.chats.find((c) => c.conversationId === currentId);
   const sessionOn = computerSessionVisible({ enabled, conversationId: currentId, running: !!mine?.running });
   const acting = streaming && sessionOn;
@@ -70,7 +68,7 @@ export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{
     let alive = true;
     const load = () => api.cuStatus().then((r) => alive && setSt(r.chat ?? null)).catch(() => {});
     void load();
-    const h = streaming ? setInterval(() => (void load(), setTick((t) => t + 1)), 1200) : null;
+    const h = streaming ? setInterval(load, 1200) : null;
     return () => {
       alive = false;
       if (h) clearInterval(h);
@@ -129,13 +127,6 @@ export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{
   }, [sessionOn, mine, currentId, pending, phaseInfo?.phase, phaseInfo?.label, overlayColor, overlayThickness, overlayMotion]);
 
   const elapsed = useElapsed(acting ? mine?.startedAt ?? null : null);
-  useEffect(() => {
-    if (mine?.paused !== 'user') return setHold(8);
-    setHold(8);
-    const h = setInterval(() => setHold((n) => Math.max(0, n - 1)), 1000);
-    return () => clearInterval(h);
-  }, [mine?.paused]);
-
   if (controllerOnly || !sessionOn || !st || !mine || !currentId) return null;
 
   const stop = async () => {
@@ -154,7 +145,6 @@ export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{
   const title = mine.current || mine.windows[0] || 'окно не выбрано';
   const done = mine.history.filter((h) => h.tool !== 'computer_status');
   const errors = done.filter((h) => h.verdict === 'failed' || h.verdict === 'blocked');
-  const thinking = [...messages].reverse().find((m) => m.role === 'assistant')?.thinking;
   const dpi = mine.dpi ?? mine.frame?.dpi ?? null;
   return (
     <div className="mx-auto mb-2 w-full max-w-[920px] px-3 sm:px-4" data-testid="cu-workspace">
@@ -183,7 +173,7 @@ export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{
         {state === 'user' && (
           <div className="mx-3 mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-[12.5px]">
             <Hand size={14} className="shrink-0 text-warn" />
-            <span className="min-w-0 flex-1">Вы управляете — ИИ ждёт{hold > 0 ? ` · ${hold} с` : ''}</span>
+            <span className="min-w-0 flex-1">Управление у вас. Агент ждёт продолжения.</span>
             <button className="btn btn-primary h-7 px-2 text-xs" onClick={() => void resume()}>Продолжить</button>
             <button className="btn h-7 px-2 text-xs" onClick={() => void pause('pause')}>Пауза</button>
           </div>
@@ -201,7 +191,7 @@ export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{
           </div>
         )}
         {open && (mine.running || done.length > 0) && (
-          <div className="space-y-2 border-t border-line-soft p-3">
+          <div className="max-h-[36vh] space-y-2 overflow-auto border-t border-line-soft p-3">
             <Fold title="Скриншоты" open={folds.shots} onToggle={() => setFolds((f) => ({ ...f, shots: !f.shots }))}>
               <div className="mb-1 flex items-center gap-2 text-[11px] text-faint">
                 <button className="btn h-6 px-2 text-[11px]" onClick={() => setFit(true)}>Вписать</button>
@@ -211,7 +201,7 @@ export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{
               </div>
               <div className="min-h-[120px] overflow-auto rounded-xl border border-line-soft bg-code">
                 {acting && mine.hasPreview ? (
-                  <img key={tick} src={`/api/cu/chat/preview?conversationId=${encodeURIComponent(currentId)}&t=${tick}`} alt={`Живой снимок окна ${mine.current ?? ''}`} className={fit ? 'max-h-[260px] w-full object-contain' : 'max-w-none'} style={fit ? undefined : { width: `${zoom * 100}%` }} />
+                  <img src={`/api/cu/chat/preview?conversationId=${encodeURIComponent(currentId)}&t=${mine.previewAt}`} alt={`Живой снимок окна ${mine.current ?? ''}`} className={fit ? 'max-h-[260px] w-full object-contain' : 'max-w-none'} style={fit ? undefined : { width: `${zoom * 100}%` }} />
                 ) : (
                   <div className="grid h-full min-h-[120px] place-items-center px-4 text-center text-[12px] text-faint">{acting ? 'Снимка ещё нет: ИИ пока не смотрел на окно' : 'Превью показывается только во время ответа. Снимки не сохраняются на диск.'}</div>
                 )}
@@ -239,9 +229,7 @@ export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{
                 <ul className="space-y-1 text-[12px] text-danger">{errors.slice(-8).reverse().map((h, i) => <li key={`${h.t}${i}`}>{h.tool}: {h.detail || h.label}</li>)}</ul>
               )}
             </Fold>
-            <Fold title="Рассуждения модели" open={folds.think} onToggle={() => setFolds((f) => ({ ...f, think: !f.think }))}>
-              <div className="max-h-[140px] overflow-y-auto whitespace-pre-wrap text-[12px] text-muted">{thinking || 'Рассуждений в этом ответе нет.'}</div>
-            </Fold>
+            {mine.execution?.next_action && <p className="text-xs text-warn">{mine.execution.next_action}</p>}
           </div>
         )}
         <div className="border-t border-line-soft px-3 py-1 text-[11px] text-faint">

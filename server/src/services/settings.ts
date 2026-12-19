@@ -120,7 +120,7 @@ export const SettingsSchema = z.object({
    */
   research: z
     .object({
-      provider: z.enum(['google', 'serpapi', 'brave', 'searxng', 'duckduckgo']).default('searxng'),
+      provider: z.enum(['google', 'serpapi', 'brave', 'tavily', 'searxng', 'duckduckgo']).default('searxng'),
       googleCx: z.string().max(200).default(''),
       searxngUrl: z.string().max(500).default('http://127.0.0.1:11888'),
       fetchLimit: z.number().int().min(1000).max(40000).default(12000),

@@ -2,7 +2,7 @@ import { reasoningLoop } from '../cu/loopGuard.js';
 import {rewriteComputerCall} from '../cu/aliases.js';
 import {announcesAction,asksUser,refuses} from '../cu/antiLoop.js';
 import {actionKey} from '../cu/engine.js';
-import { COMPUTER_TOOLS, COMPUTER_TOOL_NAMES, computerTools, type ChatComputer, type ComputerConfirm, type ComputerOptions } from '../cu/chatComputer.js';
+import { computerTextPrompt, COMPUTER_TOOLS, COMPUTER_TOOL_NAMES, computerTools, type ChatComputer, type ComputerConfirm, type ComputerOptions } from '../cu/chatComputer.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ChatMessage, ChatRequest, ToolCall } from '../ollama/types.js';
@@ -115,6 +115,7 @@ export class ApprovalHub {
         resolve(d);
       };
       const onAbort = () => done({ approve: false, note: 'остановлено' });
+      if(signal.aborted) return onAbort();
       this.pending.set(streamId, { callId, resolve: done });
       signal.addEventListener('abort', onAbort, { once: true });
     });
@@ -211,6 +212,8 @@ export async function runToolLoop(p: {
   const desktop=p.computer;
   const engine=desktop?.cc.execution(desktop.conversationId);
   let finalRound=false;
+  let textOnly=p.native===false;
+  let schemaEnabled=true;
   const cuDefs = desktop ? computerTools(desktop.confirm,desktop.profile) : [];
   let tools = [...p.tools];
   let request = p.request;
@@ -242,7 +245,10 @@ export async function runToolLoop(p: {
   let lastSig = '';
   let sameInRow = 0;
   const giveUp = (why: string) => {
-    if(engine?.state!=='WAITING_FOR_USER')engine?.finish('FAILED');
+    if(engine && engine.state!=='WAITING_FOR_USER' && !engine.terminal){
+      engine.feedback=why;
+      engine.finish('FAILED');
+    }
     pushStep({ kind: 'text', content: `_Остановлено: ${why}. Уточните задачу или исправьте причину и напишите «продолжай»._` });
     flush();
     return { steps, artifacts: [...artifacts.values()], metrics, content: contentOf(), limitHit: true };
@@ -269,10 +275,10 @@ export async function runToolLoop(p: {
     let lastFlush = Date.now();
     let produced = false;
     let doneReason = '';
-    metrics.tools_count = p.native === false ? 0 : defs.length;
+    metrics.tools_count = textOnly ? 0 : defs.length;
     if(desktop)compactComputerHistory(messages);
     if (maxPrompt > 0) {
-      const c = compactMessages(messages, p.native === false ? undefined : defs, maxPrompt, p.context?.factor ?? 1);
+      const c = compactMessages(messages, textOnly ? undefined : defs, maxPrompt, p.context?.factor ?? 1);
       if (!c.fits) throw new OllamaError('request_too_large', 'Текущий шаг требует около ' + c.tokens + ' токенов при бюджете ' + maxPrompt + '. Увеличьте контекст или разделите задачу.');
       if (c.shortened || c.deduplicated || c.imagesDropped) metrics.ctx_compactions = (metrics.ctx_compactions ?? 0) + c.shortened + c.deduplicated + c.imagesDropped;
     }
@@ -285,17 +291,22 @@ export async function runToolLoop(p: {
     // Some Qwen 3 builds count their preamble as output even with think disabled.
     const slowTools=/qwen3/i.test(request.model);
     const options=actionRound?{...request.options,num_predict:Math.min(slowTools?1024:256,budget)}:request.options;
-    const repair=actionRound && engine && engine.missing>0 && (p.native===false || engine.missing>=2);
-    const format=repair ? {type:'object',properties:{name:{type:'string',enum:offered},arguments:{type:'object'}},required:['name','arguments'],additionalProperties:false} : request.format;
+    const repair=actionRound && engine && engine.missing>0 && (textOnly || engine.missing>=2);
+    const simplified=repair ? cuDefs.filter(d=>/^(computer_(status|screenshot|focus_window|launch|click|type|key)|browser_(navigate|read_page|find_element|click|type))$/.test(d.function.name)) : [];
+    const repairDefs=simplified.length?simplified:cuDefs;
+    const format=repair && schemaEnabled ? {oneOf:repairDefs.map(({function:f})=>({
+      type:'object',properties:{name:{const:f.name},arguments:{...f.parameters,additionalProperties:false}},
+      required:['name','arguments'],additionalProperties:false
+    }))} : request.format;
     try {
-    for await (const ch of p.client.chat({ ...request, messages, options, format, ...(actionRound?{keep_alive:-1}:{}),tools: p.native === false || finalRound || repair ? undefined : defs }, roundSignal)) {
+    for await (const ch of p.client.chat({ ...request, messages, options, format, ...(actionRound?{keep_alive:request.keep_alive ?? '5m'}:{}),...(repair && typeof request.think==="boolean"?{think:false}:{}),tools: textOnly || finalRound || repair ? undefined : defs }, roundSignal)) {
       const c = ch.message?.content ?? '';
       const t = ch.message?.thinking ?? '';
       if (round === 1 && metrics.ttft_ms === undefined && (c || t || ch.message?.tool_calls?.length)) metrics.ttft_ms = Date.now() - t0;
       if(desktop){
         prose+=c;
         thought+=t;
-        if(!finalRound && ch.message?.tool_calls?.length){
+        if(!textOnly && !repair && !finalRound && ch.message?.tool_calls?.length){
           calls=ch.message.tool_calls;
           if(!ch.done){ roundAbort.abort(); break; }
         }
@@ -325,11 +336,28 @@ export async function runToolLoop(p: {
       if (Date.now() - lastFlush > 1500) (flush(), (lastFlush = Date.now()));
     }
     } catch (e) {
-      if(timeout?.aborted && !p.signal.aborted)return giveUp('истёк тайм-аут ответа модели');
+      if(timeout?.aborted && !p.signal.aborted){
+        if(engine && !finalRound && engine.noCall('Тайм-аут модели до выполнения действия')){
+          messages.push({role:'user',content:'[Kovrelon] '+engine.feedback});
+          continue;
+        }
+        return giveUp(engine?.feedback || 'истёк тайм-аут ответа модели');
+      }
       if(!roundAbort.signal.aborted || p.signal.aborted){
       // Phase 99: a round that failed before the model produced anything (dropped connection,
       // Ollama restarted, model reload) is retried once; the retry is shown, never hidden.
       const kind = e instanceof OllamaError ? e.kind : 'http';
+      if(actionRound && engine && !produced && !p.signal.aborted && e instanceof OllamaError){
+        const unsupportedTools=!textOnly && !repair && kind==='unsupported' && /tool|function.call/i.test(e.message);
+        const unsupportedFormat=repair && schemaEnabled && /schema|format|grammar/i.test(e.message) && (kind==='unsupported'||e.status===400);
+        if(unsupportedTools || unsupportedFormat){
+          if(!engine.noCall(unsupportedTools?'Модель отклонила вызов инструментов. Перехожу на JSON':'Сервер отклонил схему. Проверю JSON локально'))return giveUp(engine.feedback);
+          textOnly=true;
+          if(unsupportedFormat)schemaEnabled=false;
+          messages.push({role:'user',content:'[Kovrelon] '+computerTextPrompt(desktop.confirm,desktop.profile)});
+          continue;
+        }
+      }
       // Context Engine: a crashed runner / OOM / overflow is retried with a safer configuration.
       // Earlier rounds' tool results stay in `messages`, so no external action is executed twice.
       if (!p.signal.aborted && !produced && p.context?.recover && (kind === 'runner_crash' || kind === 'out_of_memory' || kind === 'context_overflow')) {
@@ -354,6 +382,7 @@ export async function runToolLoop(p: {
       continue;
       }
     }
+    if(p.signal.aborted) throw new OllamaError('aborted','stopped');
     metrics.wall_ms = (metrics.wall_ms ?? 0) + (Date.now() - t0);
     let source: 'native' | 'text' = 'native';
     if (carried) {
@@ -373,7 +402,7 @@ export async function runToolLoop(p: {
     if(desktop){
       if(finalRound) calls=[];
       const first=calls[0]?.function;
-      if(first && !offered.includes(first.name) && first.arguments && typeof first.arguments==='object' && !Array.isArray(first.arguments)){
+      if(first && typeof first.name==='string' && !offered.includes(first.name) && first.arguments && typeof first.arguments==='object' && !Array.isArray(first.arguments)){
         const alias=rewriteComputerCall(first.name,first.arguments);
         if(alias && offered.includes(alias.name))calls=[{function:{name:alias.name,arguments:alias.args}}];
       }
@@ -382,8 +411,9 @@ export async function runToolLoop(p: {
         const malformed=/^\s*(?:<tool|[{[]|\x60{3})/.test(said);
         const missing=cut || malformed || !said || (!question && (announcesAction(said) || /i should|i need to|мне нужно|следует|надо нажать/i.test(said) || !engine?.canComplete() || doneReason==='length'));
         if(missing && !finalRound){
-          if(!engine?.noCall())return giveUp('модель не вернула исполнимое действие');
-          const hint=engine.missing>=2 || p.native===false ? ' Return JSON only {"name":"tool name","arguments":{...}}. '+cuDefs.map(d=>d.function.name+'('+Object.keys(d.function.parameters.properties??{}).join(',')+')').join(' ') : '';
+          const reason=cut || doneReason==='length'?'Исчерпан бюджет ответа':malformed?'Неверный JSON или схема действия':!said?'Пустой ответ':'Вместо действия получен текст';
+          if(!engine?.noCall(reason))return giveUp((engine?.feedback || reason)+'. Проверьте поддержку инструментов или выберите другую локальную модель');
+          const hint=engine.missing>=2 || textOnly ? ' Return JSON only {"name":"tool name","arguments":{...}}. '+cuDefs.map(d=>d.function.name+'('+Object.keys(d.function.parameters.properties??{}).join(',')+')').join(' ') : '';
           messages.push({role:'user',content:'[Kovrelon] '+(refuses(said)?'Это неверно, инструменты подключены. ':'Задача ещё не завершена. ')+JSON.stringify(engine.compact())+hint});
           metrics.missing_actions=engine.missing;
           continue;
@@ -415,9 +445,9 @@ export async function runToolLoop(p: {
       flush();
       return { steps, artifacts: [...artifacts.values()], metrics, content: contentOf(), limitHit: false };
     }
-    const invalid=calls.some(({function:f})=>!f || typeof f.name!=='string'||!f.arguments||typeof f.arguments!=='object'||Array.isArray(f.arguments));
+    const invalid=calls.some(c=>!c?.function || typeof c.function.name!=='string'||!c.function.arguments||typeof c.function.arguments!=='object'||Array.isArray(c.function.arguments));
     if(invalid || (desktop && !offered.includes(calls[0]!.function.name))){
-      if(engine?.noCall()){
+      if(engine?.noCall('Неизвестный инструмент или неверный объект arguments')){
         messages.push({role:'user',content:'INVALID_ACTION: выбери доступный инструмент и передай объект arguments.'});
         continue;
       }
@@ -440,6 +470,7 @@ export async function runToolLoop(p: {
         const step:Extract<MessageStep,{kind:'tool'}>={kind:'tool',name:tool.label,args,callId,source,status:'awaiting_approval',risk:'external',reason:'Передача данных расширению',approval:{command:tool.label+' '+JSON.stringify(args)}};
         const i=pushStep(step);flush();
         const d=await p.approvals.wait(p.streamId,callId,p.signal);
+        p.signal.throwIfAborted();
         if(!d.approve){step.status='rejected';update(i);return giveUp('вызов отклонён')}
         step.status='running';update(i);
         try{step.output=await tool.run(args,p.signal);step.status='ok'}
@@ -569,7 +600,10 @@ export function compactComputerHistory(messages:ChatMessage[],keep=2){
 export function desktopJSON(text:string,offered:string[]){
   const empty={rest:text,calls:[]};
   try {
-    const obj=JSON.parse(text.trim().replace(/^(?:<tool_call>|\x60{3}(?:json)?)/i,'').replace(/(?:<\/tool_call>|\x60{3})$/i,''));
+    let obj=JSON.parse(text.trim().replace(/^(?:<tool_call>|\x60{3}(?:json)?)/i,'').replace(/(?:<\/tool_call>|\x60{3})$/i,''));
+    if(Array.isArray(obj) && obj.length===1) obj=obj[0];
+    if(obj && Object.keys(obj).join()==='function') obj=obj.function;
+    if(obj && typeof obj.arguments==='string') obj.arguments=JSON.parse(obj.arguments);
     if(!obj || Object.keys(obj).sort().join(',')!=='arguments,name' || !offered.includes(obj.name) || !obj.arguments || typeof obj.arguments!=='object' || Array.isArray(obj.arguments))return empty;
     return {rest:'',calls:[{name:String(obj.name),arguments:obj.arguments as Record<string,unknown>}]};
   }catch{return empty}
@@ -590,7 +624,7 @@ async function runComputerCall(
     x.messages.push({ role: 'tool', tool_name: name, content: `Ошибка вызова: ${v.error}` });
     x.flush();
     const engine=c.cc.execution(c.conversationId);
-    if(engine && !engine.noCall())return {stop:true,output:'Модель не исправила аргументы вызова.',ok:false,done:false};
+    if(engine && !engine.noCall(redact(v.error || 'Неверные аргументы').slice(0,180)))return {stop:true,output:engine.feedback,ok:false,done:false};
     return;
   }
   const i = x.pushStep({ kind: 'tool', callId, name, args: shortArgs(v.args), source, risk: 'safe', reason: 'Computer Use', status: 'running' });
@@ -642,7 +676,7 @@ async function runComputerCall(
 function shortArgs(a: unknown): Record<string, unknown> {
   const o = a && typeof a === 'object' ? (a as Record<string, unknown>) : {};
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(o)) out[k] = typeof v === 'string' && v.length > 4000 ? `${v.slice(0, 4000)}… (${v.length} символов)` : v;
+  for (const [k, v] of Object.entries(o)) out[k] = typeof v === 'string' ? redact(v).slice(0,4000) : v;
   return out;
 }
 

@@ -1,3 +1,4 @@
+import { redact } from '../lib/redact.js';
 import type { CuAction, CuElement, CuMode, CuWindow } from './types.js';
 
 /**
@@ -19,12 +20,17 @@ const SENSITIVE_NAMES = /(bank|security|password|private|credit|payment|account|
 const SYSTEM_KEYS = /(^|\+)(win|meta|super|cmd)(\+|$)|ctrl\+alt\+(del|delete|end)|ctrl\+shift\+esc|alt\+tab|alt\+esc|alt\+f4/i;
 const DANGEROUS_KEYS = /(^|\+)(enter|return|delete|del|space)$|ctrl\+(shift\+)?(s|w|q|p|enter|d|delete|f4|v)$|shift\+delete/i;
 
+export function sensitiveInput(value: string, field = '') {
+  return redact(value)!==value || /(?:парол[ья]|токен|ключ api)\s*[:=]\s*\S|bearer\s+\S{10,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]+/i.test(value)
+    || /password|парол|токен|access token|api[ _-]?key|одноразов|one.time code/i.test(field);
+}
+
 export function classifyAction(mode: CuMode, win: CuWindow, action: CuAction, el?: CuElement): CuVerdict {
   if (mode === 'observe') return { risk: 'blocked', reason: 'Режим «Наблюдение»: действия выключены' };
   if (win.protected) return { risk: 'blocked', reason: 'Окно защищено от захвата: работа с ним запрещена' };
   if ('element' in action && action.element !== undefined && !el) return { risk: 'blocked', reason: `Элемента #${action.element} нет в последнем снимке окна` };
   if (action.type === 'type') {
-    if (el?.password) return { risk: 'blocked', reason: 'Поле пароля: вводите пароли сами, Kovrelon их не набирает' };
+    if (el?.password || sensitiveInput(action.text,el?.name)) return { risk: 'blocked', reason: 'Поле пароля: вводите пароли сами, Kovrelon их не набирает' };
     if (el && /(login|sign in|username|e-?mail|войти|логин|почт|карты|card|cvv|passport|паспорт|банк|payment|security|безопасн)/i.test(`${el.name} ${el.role}`))
       return { risk: 'sensitive', reason: 'Поле входа: подтвердите ввод сами, Kovrelon не входит в аккаунты автоматически' };
     if (action.text.length > 4000) return { risk: 'blocked', reason: 'Слишком длинный текст для ввода (больше 4000 символов)' };

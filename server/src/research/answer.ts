@@ -1,3 +1,5 @@
+import {clockAnswer,compareCalendar} from '../services/runtimeContext.js';
+import {numbers} from './freshness.js';
 import { calendarQuestion } from './local.js';
 import type { OllamaClient } from '../ollama/client.js';
 import type { ChatRequest } from '../ollama/types.js';
@@ -33,6 +35,9 @@ export function verifiedAnswer(raw: string, sources: Sources) {
   )
     return 'NO_DATA';
   if (!direct.size && !used.size) return 'NO_DATA';
+  const evidence = pages.filter(p=>used.has(p.url!) || direct.has(p.url!)).flatMap(p=>p.passages??[]).join(' ');
+  const observed = new Set(numbers(evidence));
+  if(numbers(draft.replace(/https?:\/\/\S+|\[\d+\]/g,'')).some(n=>!observed.has(n))) return 'NO_DATA';
   const missing = [...used].filter((u) => !direct.has(u));
   return draft + (missing.length ? '\n\n' + missing.map((u) => '<' + u + '>').join('\n') : '');
 }
@@ -47,9 +52,9 @@ export async function answerFromWeb(
   structured = true,
 ) {
   if (calendarQuestion(question)) {
-    const today = new Date().toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' });
-    const local = 'Сегодня ' + today + ' по местному времени компьютера.';
-    return evidence.trim() ? local : local + '\n\nBLOCKED: search failed';
+    const now = new Date();
+    const passages=sources.filter(s=>s.fetched && !s.outdated).flatMap(s=>s.passages??[]);
+    return clockAnswer('date',now)+'\n\n'+(evidence.trim()?compareCalendar(passages,now):'BLOCKED: search failed');
   }
   if (!evidence.trim() || !sources.some((s) => s.fetched && s.passages?.length)) return 'BLOCKED: search failed';
   let draft = '';
@@ -88,7 +93,7 @@ export async function answerFromWeb(
       format,
       options: { ...request.options, temperature: 0, num_predict: predict && predict > 0 ? Math.min(1600, predict) : 1600 },
       messages,
-      think: false as never,
+      ...(typeof request.think==='boolean'?{think:false}:{}),
     },
     timeout,
   )) {

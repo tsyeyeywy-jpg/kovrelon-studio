@@ -23,7 +23,7 @@ export default function ComputerHistory() {
         <div className="cu-head">
           <History size={22} />
           <h1>
-            История действий <small>Computer User</small>
+            История действий <small>Computer Use</small>
           </h1>
         </div>
         <details className="surface p-4">

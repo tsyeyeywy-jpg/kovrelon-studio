@@ -3,7 +3,7 @@
  * themselves. No scraping of google.com, no unofficial endpoints, no silent fallback: if the chosen
  * provider is not configured or fails, the research reports that instead of switching providers.
  */
-export type SearchProviderId = 'google' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
+export type SearchProviderId = 'google' | 'serpapi' | 'brave' | 'tavily' | 'searxng' | 'duckduckgo';
 export interface SearchHit {
   title: string;
   url: string;
@@ -45,6 +45,12 @@ export const PROVIDER_INFO: Record<SearchProviderId, ProviderInfo> = {
     limits: 'Собственный индекс Brave. Ограничение частоты зависит от тарифа.',
     docs: 'https://api-dashboard.search.brave.com/documentation',
   },
+  tavily: {
+    id:'tavily', name:'Tavily Search', engine:'Tavily', needs:['key'],
+    pricing:'Требуется ключ Tavily. Расход зависит от тарифа.',
+    limits:'Базовый поиск до 10 результатов. Страницы читает Kovrelon.',
+    docs:'https://docs.tavily.com/documentation/api-reference/endpoint/search',
+  },
   searxng: {
     id: 'searxng', name: 'SearXNG · локально', engine: 'SearXNG', needs: ['url'],
     pricing: 'Без ключей. Автозапуск через uvx или ваш локальный сервер с JSON.',
@@ -67,8 +73,8 @@ export interface ProviderConfig {
 
 const UA = 'KovrelonStudio/0.9 (+local desktop app; research)';
 
-async function getJson(f: typeof fetch, url: string, signal: AbortSignal, headers: Record<string, string> = {}) {
-  const r = await f(url, { headers: { 'user-agent': UA, accept: 'application/json', ...headers }, signal: AbortSignal.any([AbortSignal.timeout(15_000), signal]) });
+async function getJson(f: typeof fetch, url: string, signal: AbortSignal, headers: Record<string, string> = {}, body?: string) {
+  const r = await f(url, { method:body?'POST':'GET',body,redirect:'error',headers: { 'user-agent': UA, accept: 'application/json', ...headers }, signal: AbortSignal.any([AbortSignal.timeout(15_000), signal]) });
   const text = await r.text();
   if (r.status === 429) throw new Error('Провайдер ограничил частоту запросов (HTTP 429). Подождите или проверьте тариф.');
   if (r.status === 401 || r.status === 403) throw new Error(`Провайдер отказал в доступе (HTTP ${r.status}): проверьте ключ и права.`);
@@ -114,6 +120,15 @@ export async function searchProvider(id: SearchProviderId, query: string, cfg: P
     const key = need('key', 'API-ключ Brave');
     const j = await getJson(f, `${b.brave ?? 'https://api.search.brave.com'}/res/v1/web/search?count=${n}&q=${q}`, signal, { 'x-subscription-token': key });
     return (j.web?.results ?? []).slice(0, n).map((it: { title: string; url: string; description?: string; page_age?: string; age?: string }, i: number) => ({ title: stripTags(it.title), url: it.url, snippet: stripTags(it.description ?? ''), date: it.page_age ?? it.age, rank: i + 1 }));
+  }
+  if (id === 'tavily') {
+    const key=need('key','API-ключ Tavily');
+    const j=await getJson(f,(b.tavily ?? 'https://api.tavily.com')+'/search',signal,
+      { authorization:'Bearer '+key,'content-type':'application/json' },
+      JSON.stringify({query:query.slice(0,400),search_depth:'basic',max_results:n,include_published_date:true,include_answer:false}));
+    if(!Array.isArray(j.results)) throw Error('Tavily вернул ответ без списка результатов');
+    return j.results.slice(0,n).flatMap((it:{url?:string;title?:string;content?:string;published_date?:string},i:number)=>
+      it.url && /^https?:\/\//i.test(it.url) ? [{url:it.url,title:stripTags(it.title??it.url),snippet:stripTags(it.content??''),date:it.published_date,rank:i+1}] : []);
   }
   if (id === 'searxng') {
     const base = need('url', 'адрес сервера SearXNG').replace(/\/+$/, '');

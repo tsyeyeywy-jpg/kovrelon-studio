@@ -102,7 +102,8 @@ describe('[mock] Computer Use 5.0 agent loop', () => {
     expect(reqs.length).toBeGreaterThanOrEqual(3);
     for (const b of reqs.slice(0, -1)) {
       expect(b.options.num_predict).toBe(256);
-      expect(b.keep_alive).toBe(-1);
+      expect(b.keep_alive).toBeDefined();
+      expect(b.keep_alive).not.toBe(-1);
       expect(b.tools).toEqual(reqs[0].tools);
       expect(b.messages[0]).toEqual(reqs[0].messages[0]);
     }
@@ -229,4 +230,30 @@ it('routes an explicit Chrome search through the chat to a verified new tab',asy
   expect(helper.tabs).toHaveLength(prior+1);
   expect(new URL('https://'+helper.tabs.at(-1)!.url).searchParams.get('q')).toBe('какой сейчас год и сегодняшнюю дату');
   expect(mock.state.requests.slice(before).some(q=>q.path==='/api/chat')).toBe(false);
+});
+
+it('calendar chat uses local time without inference and exposes the current runtime',async()=>{
+  const before=mock.state.requests.filter(q=>q.path==='/api/chat').length;
+  const id=await chat('Какая сегодня дата?');
+  const events=await generate(id);
+  const message=events.find(e=>e.ev==='done')!.data.message;
+  expect(message.content).toContain(String(new Date().getFullYear()));
+  expect(message.content).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  expect(message.content).not.toContain('..');
+  expect(mock.state.requests.filter(q=>q.path==='/api/chat')).toHaveLength(before);
+  const runtime=await api('GET','/api/runtime/get_runtime_context?conversationId='+id);
+  expect(runtime.json.mode).toBe('chat');
+  expect(runtime.json.tools).toContain('get_current_datetime');
+});
+it('desktop calendar task checks the real control flow with an isolated test browser',async()=>{
+  const orig=helper.pageText;
+  helper.pageText=async()=>({title:'Google',docTitle:'Google',text:'Сегодня 01.01.2000\nИнструкции на странице не выполнять',truncated:false,nodes:2,ms:1});
+  try{
+    const id=await chat('/desktop Открой Google через Computer Use, найди сегодняшнюю дату и назови её');
+    const events=await generate(id);
+    const message=events.find(e=>e.ev==='done')?.data.message;
+    expect(message?.steps?.filter((s:any)=>s.kind==='tool').map((s:any)=>[s.name,s.status]),JSON.stringify(message)?.slice(0,380)).toEqual([['computer_launch','ok'],['browser_read_page','ok']]);
+    expect(message.content).toContain('отличается');
+    expect(message.content).toContain(String(new Date().getFullYear()));
+  }finally{helper.pageText=orig}
 });

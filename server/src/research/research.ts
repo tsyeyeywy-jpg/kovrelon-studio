@@ -1,3 +1,4 @@
+import {numbers,outdated,timeSensitive} from './freshness.js';
 /**
  * Phases 133–140 — the research pipeline. Model-independent: the application searches, reads and
  * selects evidence itself, so it works for small models and for models without tool calling. The
@@ -280,8 +281,8 @@ export async function research(question: string, mode: ResearchMode, level: Rese
           s.author = page.author;
           s.passages = passages.length ? passages : [page.text.slice(0, 700)].filter(Boolean);
           if (!passages.length) s.error = 'На странице нет фрагментов, связанных с вопросом';
-          const d = Date.parse(s.modified ?? s.published ?? '');
-          if (!Number.isNaN(d) && Date.now() - d > 3 * 365 * 86_400_000) s.outdated = true;
+          s.outdated = outdated(question,s);
+          if (!passages.length || (s.outdated && timeSensitive(question))) s.passages=[];
           sources.push(s);
         } catch (e) {
           if (signal.aborted) throw e;
@@ -324,15 +325,17 @@ export async function research(question: string, mode: ResearchMode, level: Rese
   progress({ stage: 'compare', label: 'Сравниваю источники' });
   const read = sources.filter((s) => s.fetched && s.passages.length).sort((a, b) => b.quality.tier - a.quality.tier);
   const failed = sources.filter((s) => !s.fetched);
-  const final = [...read, ...failed].map((s, i) => ({ ...s, n: i + 1 }));
+  const excluded = sources.filter(s=>s.fetched && !s.passages.length);
+  if(excluded.length) notes.push('Исключено страниц без подходящих актуальных фрагментов — '+excluded.length+'.');
+  const final = [...read, ...excluded, ...failed].map((s, i) => ({ ...s, n: i + 1 }));
   const domains = new Set(read.map((s) => domainOf(s.url))).size;
   if (!seen.size && !notes.length) notes.push('Провайдер не вернул результатов.');
   if (seen.size && !read.length) notes.push('Ни одну страницу прочитать не удалось: ответ без проверенных источников.');
   else if (read.length && domains < 2) notes.push('Все прочитанные источники с одного сайта: независимого подтверждения нет.');
-  if (read.some((s) => s.outdated)) notes.push('Часть источников старше трёх лет и может быть устаревшей.');
+  if (!timeSensitive(question) && sources.some((s) => s.outdated)) notes.push('Часть источников старше трёх лет и может быть устаревшей.');
   if (read.length && !read.some((s) => s.quality.tier >= 4)) notes.push('Среди прочитанных нет официальной документации, государственных или научных источников.');
 
-  const text = final.length ? evidenceBlock(q0, final.filter((s) => s.fetched), failed.length, info.engine, domains) : '';
+  const text = final.length ? evidenceBlock(q0, final.filter((s) => s.fetched && s.passages.length), failed.length, info.engine, domains) : '';
   return { provider: deps.provider, engine: info.engine, mode, level, queries: allQueries, sources: final, notes, requests, ms: Date.now() - t0, domains, text };
 }
 
@@ -365,7 +368,7 @@ export function verifyCitations(answer: string, sources: ResearchSource[]) {
   const invalid = new Set<number>();
   const used = new Set<number>();
   const weak: { sentence: string; n: number }[] = [];
-  const sentences = answer.split(/(?<=[.!?])\s+|\n+/).filter((s) => /\[\d+\]/.test(s));
+  const sentences = answer.replace(/([.!?])\s+((?:\[\d+\]\s*)+)/g,' $2$1 ').split(/(?<=[.!?])\s+|\n+/).filter((s) => /\[\d+\]/.test(s));
   for (const sent of sentences) {
     const ns = [...sent.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
     const words = tokens(sent.replace(/\[\d+\]/g, '')).filter((w) => w.length > 4);
@@ -376,9 +379,11 @@ export function verifyCitations(answer: string, sources: ResearchSource[]) {
         continue;
       }
       used.add(n);
-      const hay = `${s.title} ${s.passages.join(' ')}`.toLowerCase();
+      const hay = s.passages.join(' ').toLowerCase();
       const hit = words.filter((w) => hay.includes(w)).length;
-      if (words.length >= 4 && hit / words.length < 0.2) weak.push({ sentence: sent.slice(0, 200), n });
+      const observed = new Set(numbers(hay));
+      const missingNumber = numbers(sent.replace(/\[\d+\]|https?:\/\/\S+/g,'')).some(x=>!observed.has(x));
+      if (!hay || missingNumber || (words.length > 0 && hit / words.length < 0.2)) weak.push({ sentence: sent.slice(0, 200), n });
     }
   }
   // API identifiers: `ID3D12Device::CreateCommittedResource`, `CreateFileW(`, `std::vector`, `torch.cuda.is_available`.

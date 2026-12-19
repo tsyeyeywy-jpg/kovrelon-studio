@@ -11,7 +11,7 @@ import { confirmDialog, promptDialog } from './Dialogs';
 type Icon = typeof MessageSquare;
 /** Phase 127: main sections in a logical order; less frequent tools are under «Ещё». */
 const MAIN: { view: View; icon: Icon; key?: TKey; label?: string }[] = [
-  { view:'computer',icon:MousePointerClick,label:'Computer User' },
+  { view:'computer',icon:MousePointerClick,label:'Computer Use' },
   { view: 'chat', icon: MessageSquare, key: 'nav.chats' },
   { view: 'projects', icon: FolderGit2, key: 'nav.projects' },
   { view: 'models', icon: Boxes, key: 'nav.models' },

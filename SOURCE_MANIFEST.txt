@@ -98,6 +98,7 @@ server/src/providers/turn.ts
 server/src/research/answer.ts
 server/src/research/backends.ts
 server/src/research/extract.ts
+server/src/research/freshness.ts
 server/src/research/html.ts
 server/src/research/local.ts
 server/src/research/providers.ts
@@ -149,6 +150,7 @@ server/src/services/pipeline.ts
 server/src/services/plugins.ts
 server/src/services/probes.ts
 server/src/services/prompts.ts
+server/src/services/runtimeContext.ts
 server/src/services/settings.ts
 server/src/services/skills.ts
 server/src/services/streams.ts
@@ -219,6 +221,7 @@ server/test/unit/perf.mock.test.ts
 server/test/unit/probes.mock.test.ts
 server/test/unit/providers.mock.test.ts
 server/test/unit/reasoning.test.ts
+server/test/unit/reliability.test.ts
 server/test/unit/research.mock.test.ts
 server/test/unit/runtime.test.ts
 server/test/unit/skills-settings.test.ts

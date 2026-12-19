@@ -58,6 +58,28 @@ afterAll(async () => {
 });
 
 describe('[mock+real fs] agent approvals and checkpoints', () => {
+  it('reads a broken module, approves a patch, then verifies it with a real Node syntax check', async () => {
+    const file = path.join(proj,'src/check.js');
+    fs.writeFileSync(file,'const answer = ;\n');
+    const command = 'node --check src/check.js';
+    script([
+      [{ name: 'read_file', arguments: { path: 'src/check.js' } }],
+      [{ name: 'edit_file', arguments: { path: 'src/check.js', old_text: 'answer = ;', new_text: 'answer = 42;' } }],
+      [{ name: 'run_command', arguments: {command} }],
+      null
+    ]);
+    const {id}=(await api('POST','/api/agent/runs',{projectId,task:'Найди ошибку и проверь исправление',settings:settings({mode:'agent',buildCommands:[command]})})).json;
+    for (const name of ['edit_file','run_command']) {
+      const r=await waitFor(id,x=>x.status==='awaiting_approval' && x.events.some((e:any)=>e.type==='approval' && e.name===name));
+      const ap=r.events.find((e:any)=>e.type==='approval' && e.name===name);
+      if(name==='edit_file')expect(ap.diff).toContain('+const answer = 42;');
+      await api('POST','/api/agent/runs/'+id+'/approve',{callId:ap.callId,approve:true});
+    }
+    const done=await waitFor(id,x=>x.status==='done');
+    expect(done.events.filter((e:any)=>e.type==='tool_result' && e.ok).map((e:any)=>e.name)).toEqual(['read_file','edit_file','run_command']);
+    expect(fs.readFileSync(file,'utf8')).toContain('answer = 42;');
+  },20000);
+
   it('CODE: edit needs approval with a diff; approve applies; rollback restores', async () => {
     script([
       [{ name: 'read_file', arguments: { path: 'src/shadow.cpp' } }],

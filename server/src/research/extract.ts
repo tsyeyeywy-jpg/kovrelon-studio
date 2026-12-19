@@ -3,6 +3,7 @@
  * assessment needs (site name, title, author, publication date). HTML and PDF. No JavaScript is run,
  * no cookies or credentials are sent; pages behind a sign-in are reported as unavailable.
  */
+import { getCurrentDatetime } from '../services/runtimeContext.js';
 import { mainText } from './html.js';
 
 export interface PageMeta {
@@ -37,8 +38,10 @@ function jsonLdDate(html: string, key: 'datePublished' | 'dateModified' | 'autho
 /** Normalize a date to YYYY-MM-DD when it can be parsed; otherwise keep the provider's text. */
 export function normDate(d?: string): string | undefined {
   if (!d) return undefined;
+  // A date without a time zone is already a calendar day. Convert actual timestamps to host time.
+  if (/^\d{4}-\d\d-\d\d$/.test(d.trim())) return d.trim();
   const t = Date.parse(d);
-  if (!Number.isNaN(t) && t > Date.UTC(1990, 0, 1) && t < Date.now() + 86_400_000 * 2) return new Date(t).toISOString().slice(0, 10);
+  if (!Number.isNaN(t) && t > Date.UTC(1990, 0, 1) && t < Date.now() + 86_400_000 * 2) return getCurrentDatetime(new Date(t)).date;
   return /\d{4}/.test(d) ? d.slice(0, 40) : undefined;
 }
 

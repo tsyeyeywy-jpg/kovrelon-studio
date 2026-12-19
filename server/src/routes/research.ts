@@ -8,7 +8,7 @@ import { googleSearchUrl } from '../research/providers.js';
 /** Phases 132–142: provider settings, encrypted keys, check, history, export of a cited report. */
 export async function researchRoutes(app: FastifyInstance, ctx: AppContext) {
   const r = ctx.research;
-  const Provider = z.enum(['google', 'serpapi', 'brave', 'searxng', 'duckduckgo']);
+  const Provider = z.enum(['google', 'serpapi', 'brave', 'tavily', 'searxng', 'duckduckgo']);
   app.get('/api/research/info', async () => {
     if(ctx.settings.get().network.web)await r.local.health();
     return r.info();

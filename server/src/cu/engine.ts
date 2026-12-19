@@ -89,7 +89,8 @@ export function outcome(ok: boolean, output: string, changed?: boolean): Outcome
 export class Execution {
   state: ExecutionState = 'IDLE';
   readonly limits: Limits;
-  readonly history: { at: number; state: ExecutionState; tool: string; outcome?: Outcome }[] = [];
+  readonly startedAt = Date.now();
+  readonly history: { at: number; state: ExecutionState; tool: string; reason?: string; outcome?: Outcome }[] = [];
   private samples: { action: string; observation: string; failed: boolean }[] = [];
   private stagnant = 0;
   private failures = 0;
@@ -103,6 +104,7 @@ export class Execution {
   toolErrorCount = 0;
   recoveryCount = 0;
   missing = 0;
+  repairCount = 0;
   lastAction = '';
   lastObservation: Outcome | undefined;
   progressScore = 0;
@@ -130,21 +132,24 @@ export class Execution {
     if (this.terminal || (!['CANCELLED', 'FAILED'].includes(next) && !(graph[this.state] as string[]).includes(next)))
       throw Error('Invalid transition ' + this.state + ' → ' + next);
     this.state = next;
-    this.history.push({ at: Date.now(), state: next, tool: this.lastAction, outcome: this.lastObservation });
+    this.history.push({ at: Date.now(), state: next, tool: this.lastAction, reason: next==='RECOVERING'||next==='FAILED' ? this.feedback : undefined, outcome: this.lastObservation });
     if (this.history.length > 80) this.history.shift();
     this.notify();
   }
   finish(state: 'FAILED' | 'CANCELLED' | 'COMPLETED') {
     if (!this.terminal) this.transition(state);
   }
-  noCall() {
+  noCall(reason = 'Модель не выбрала действие') {
     this.missing++;
+    this.feedback = reason + ' · повторов ' + Math.min(this.missing,this.limits.retries) + '/' + this.limits.retries;
+
     if (this.missing > this.limits.retries) {
       this.finish('FAILED');
       return false;
     }
+    this.repairCount++;
     this.transition('RECOVERING');
-    this.feedback = 'MISSING_ACTION: верни один вызов инструмента с аргументами по схеме. Без плана.';
+    this.feedback += '. Верни один вызов с аргументами по схеме без плана.';
     this.transition('PLANNING');
     return true;
   }
@@ -152,6 +157,7 @@ export class Execution {
     this.lastAction = name;
     this.actionFingerprint = actionKey(name, args);
     this.attemptCount++;
+    if (this.missing) this.feedback = '';
     this.missing = 0;
     this.transition('ACTION_READY');
     this.transition('EXECUTING');
@@ -237,6 +243,7 @@ export class Execution {
       (this.feedback.startsWith('Нет прогресса')?'NO_PROGRESS':'WAITING_APPROVAL'):this.state;
     return {
       phase,
+      startedAt:this.startedAt,
       ...this.compact(),
       targetWindow: this.targetWindow,
       targetApplication: this.targetApplication,
@@ -246,6 +253,7 @@ export class Execution {
       progressScore: this.progressScore,
       actionFingerprint: this.actionFingerprint,
       observationFingerprint: this.observationFingerprint,
+      repairCount: this.repairCount,
       recoveryCount: this.recoveryCount,
       history: this.history.slice(-24),
     };

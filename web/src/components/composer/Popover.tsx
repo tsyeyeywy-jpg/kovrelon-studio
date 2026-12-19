@@ -72,7 +72,7 @@ export function Popover({
   const close = () => set(false);
   return (
     <div ref={ref} className={`relative ${className}`}>
-      <button ref={btn} type="button" className="cmp-chip" title={title} aria-haspopup="dialog" aria-expanded={open} onClick={() => set(!open)}>
+      <button ref={btn} type="button" className="cmp-chip" title={title} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => set(!open)}>
         {trigger}
       </button>
       {open && (

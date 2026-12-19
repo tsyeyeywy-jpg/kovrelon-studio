@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, BookOpen, CheckCircle2, ChevronRight, Download, ExternalLink, Globe, Loader2, ShieldCheck, Search, FileSearch, GitCompare, PenLine, ListChecks } from 'lucide-react';
+import { AlertTriangle, BookOpen, CheckCircle2, ChevronRight, Download, ExternalLink, Globe, Loader2, Search, FileSearch, GitCompare, PenLine, ListChecks } from 'lucide-react';
 import type { Message } from '../../lib/api';
 import { api } from '../../lib/api';
 import { desktop } from '../../lib/desktop';
@@ -25,16 +25,25 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
   const read = web.filter((s) => s.fetched);
   const failed = web.filter((s) => !s.fetched);
   const check = r?.check;
+  const retry = useApp(s=>s.regenerate);
+  const canRetry = useApp(s=>!s.stream && s.messages.at(-1)?.id === m.id);
+  const stale = read.some(s=>s.outdated);
+  const weak = !read.length || !check?.cited.length || check.invalid.length || check.weak.length || check.unverifiedApis.length;
+
   return (
     <div className="surface-flat mb-3 text-[12.5px]" data-testid="sources">
-      <button className="flex w-full items-center gap-2 px-3 py-2 text-left" onClick={() => setOpenP(!openP)} aria-expanded={openP}>
+      <button className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left" onClick={() => setOpenP(!openP)} aria-expanded={openP}>
         <ChevronRight size={13} className={`text-faint transition-transform ${openP ? 'rotate-90' : ''}`} />
         <Globe size={14} style={{ color: 'var(--accent-soft)' }} />
-        <span className="font-medium">{r?.keyless?'Поиск → Источники → Извлечение':'Источники'} ({read.length}{kb.length ? ` + ${kb.length} из базы знаний` : ''})</span>
-        {r && <span className="text-faint">· {r.engine} · {LEVEL[r.level] ?? r.level} · {r.domains} независ. сайт(а) · {(r.ms / 1000).toFixed(1)} с</span>}
+        <span className="font-medium">{r ? r.engine+' · прочитано '+read.length+' из '+web.length : 'База знаний · '+kb.length}</span>
+        {r && <span className="text-faint">{(r.ms/1000).toFixed(1)} с</span>}
         <div className="flex-1" />
-        {check && (check.invalid.length || check.unverifiedApis.length) ? <span className="badge badge-warn"><AlertTriangle size={11} /> есть непроверенное</span> : check && check.cited.length ? <span className="badge badge-ok"><ShieldCheck size={11} /> URL совпадают</span> : null}
+        {r && <span className={weak || stale?'badge badge-warn':'badge'}>{(weak || stale) && <AlertTriangle size={12}/>}{weak?'Нет подтверждения':stale?'Проверьте дату':'Ссылки найдены'}</span>}
       </button>
+      {r && <div className="flex items-center gap-2 px-3 pb-2 text-xs text-muted">
+        <Search size={13}/><span className="min-w-0 flex-1 truncate" title={r.queries.join(' · ')}>{r.queries[0] || 'Запрос не отправлен'}</span>
+        {canRetry && <button className="btn btn-ghost text-xs" onClick={()=>void retry()} title="Заново выполнить поиск и заменить последний ответ">Повторить поиск</button>}
+      </div>}
       {!openP && read.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
           {read.slice(0, 6).map((s) => (
@@ -46,6 +55,7 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
       )}
       {openP && (
         <div className="space-y-2 border-t border-line-soft p-3">
+          {r && <p className="text-muted">Совпадение ссылок и слов не доказывает точность ответа. Проверьте фрагменты и даты публикаций.</p>}
           {r?.keyless && <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <span className={r.searxng?'badge badge-ok':'badge badge-warn'}>SearXNG · {r.searxng?'запущен':'недоступен'}</span>
             <span>{r.queries.length} запр. · {r.evidence??0} фрагм.</span>
@@ -55,7 +65,7 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
             <div className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-warn">
               {check.invalid.length > 0 && <div>Ссылки на источники, которых нет: {check.invalid.map((n) => `[${n}]`).join(', ')} — эти утверждения не подтверждены.</div>}
               {check.unverifiedApis.length > 0 && <div>Не найдены в прочитанных источниках (не проверены): <span className="font-mono">{check.unverifiedApis.join(', ')}</span></div>}
-              {check.weak.length > 0 && <div>Слабая опора на источник: {check.weak.length} утвержд. (слова фразы почти не встречаются в цитируемом фрагменте).</div>}
+              {check.weak.length > 0 && <div>Требуют проверки слова или числа в {check.weak.length} утверждениях.</div>}
             </div>
           )}
           {read.map((s) => <SourceCard key={s.url} s={s} />)}
@@ -95,14 +105,19 @@ function SourceCard({ s }: { s: Src }) {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-medium text-text">{s.title}</span>
             <span className="text-faint">{s.site}</span>
-            {s.engine&&<span className="badge badge-ok">ok · {s.engine}{!s.passages?.length?' · без фрагментов':''}{s.cached?' · кэш':''}</span>}
+            {s.engine&&<span className="badge">{s.engine}{!s.passages?.length?' · без фрагментов':''}{s.cached?' · кэш':''}</span>}
             {s.fetchedAt&&<span className="text-faint">Прочитано {new Date(s.fetchedAt).toLocaleString('ru-RU')}</span>}
-            {s.published && <span className="text-faint">· {s.published}</span>}
+            {(s.modified || s.published) && <span className="text-faint">{s.modified?'Обновлено':'Опубликовано'} {s.modified ?? s.published}</span>}
+            {!s.published && !s.modified && <span className="text-faint">Дата неизвестна</span>}
             {s.outdated && <span className="badge badge-warn">может быть устаревшим</span>}
           </div>
           <a className="block truncate text-[11.5px] text-cyan hover:underline" href={s.url} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => desktop() && (e.preventDefault(), open(s.url!))}>{s.url}</a>
           {!s.passages?.length&&s.snippet&&<p className="text-muted">{s.snippet}</p>}
           {s.passages?.[0] && <blockquote className="mt-1.5 border-l-2 border-line pl-2.5 text-muted">«{s.passages[0].slice(0, 360)}{s.passages[0].length > 360 ? '…' : ''}»</blockquote>}
+          {s.passages && (s.passages.length>1 || s.passages[0]?.length>360) && <details className="mt-2 text-muted">
+            <summary className="cursor-pointer">Все фрагменты ({s.passages.length})</summary>
+            {s.passages.map((p,i)=><p className="my-2" key={i}>{p}</p>)}
+          </details>}
           {s.quality && <div className="mt-1.5"><span className={TIER_CLS(s.quality.tier)}>{s.quality.label}</span></div>}
         </div>
         <button className="icon-btn" title="Открыть страницу" onClick={() => open(s.url!)}><ExternalLink size={13} /></button>

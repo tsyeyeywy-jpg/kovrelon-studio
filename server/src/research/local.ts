@@ -1,3 +1,5 @@
+import {outdated,timeSensitive} from './freshness.js';
+import {clockIntent} from '../services/runtimeContext.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { DB } from '../db.js';
@@ -48,7 +50,7 @@ export function searchTopic(question: string) {
     question
       .trim()
       .replace(
-        /^(?:пожалуйста[ ,]+)?(?:найди|поищи|загугли|погугли|посмотри)(?:\s+информацию)?(?:\s+в\s+(?:гугле|google|интернете|сети))?[\s,:]+/i,
+        /^(?:пожалуйста[ ,]+)?(?:найди|поищи|загугли|погугли|посмотри|проверь)(?:\s+информацию)?(?:\s+(?:в|через)\s+(?:гугле?|google|интернете|сети))?[\s,:]+/i,
         '',
       )
       .replace(/(?<!\p{L})щас(?!\p{L})/giu, 'сейчас')
@@ -56,9 +58,7 @@ export function searchTopic(question: string) {
   );
 }
 export function calendarQuestion(question: string) {
-  return /^(?:(?:какой|какая|какое)\s+)?(?:(?:сейчас|сегодня)\s+)?(?:год|дата|число)(?:\s+(?:сейчас|сегодня))?(?: и (?:сегодняшн(?:яя|юю) )?(?:дата|дату|год|число))?[.?! ]*$/i.test(
-    searchTopic(question),
-  );
+  return clockIntent(searchTopic(question)) === 'date';
 }
 function subjects(q: string) {
   return tokens(q)
@@ -142,14 +142,14 @@ export class LocalWeb {
       Object.assign(this.status, { backend, detail, ms: Date.now() - start });
     }
   }
-  async fetch(raw: string, signal = AbortSignal.timeout(16000)) {
+  async fetch(raw: string, signal = AbortSignal.timeout(16000), bypassCache=false) {
     this.enabled();
     signal.throwIfAborted();
     const u = publicURL(raw);
     u.hash = '';
     const url = u.href;
     const { history, fetchLimit } = this.settings().research;
-    if (history) {
+    if (history && !bypassCache) {
       const row = this.db.prepare('SELECT fetched_at,page FROM web_page_cache WHERE url=? AND fetched_at>?').get(url, Date.now() - 900000);
       if (row) {
         const page = JSON.parse(String(row.page)) as PageMeta;
@@ -328,7 +328,7 @@ export class LocalWeb {
         published: hit.date,
       };
       try {
-        const page = await this.fetch(hit.url, deadline);
+        const page = await this.fetch(hit.url, deadline, timeSensitive(question) || calendarQuestion(question));
         if (!page.cached) requests++;
         Object.assign(src, {
           url: page.url,
@@ -336,11 +336,16 @@ export class LocalWeb {
           site: page.site,
           quality: assess(page.url),
           published: page.published ?? hit.date,
+          modified: page.modified,
+          author: page.author,
           cached: page.cached,
           fetchedAt: page.fetchedAt,
           fetched: true,
         });
-        src.passages = bestPassages(
+        src.outdated = outdated(question,src);
+        if(src.outdated && (timeSensitive(question) || calendarQuestion(question))) {
+          notes.push(src.site+' · дата источника не подходит для текущего запроса.');
+        } else src.passages = bestPassages(
           page.text,
           terms.join(' ') || question,
           level === 'maximum' ? 4 : deep ? 3 : level === 'quick' ? 1 : 2,
@@ -389,6 +394,7 @@ export class LocalWeb {
     for (const s of sources) s.passages = selected.get(s.n) ?? [];
     progress({ stage: 'extract', label: 'Отобрано фрагментов · ' + evidence, done: evidence });
     progress({ stage: 'compare', label: 'Сверяю ссылки и фрагменты' });
+    if(evidence && new Set(sources.filter(s=>s.passages.length).map(s=>domainOf(s.url))).size<2) notes.push('Нет независимого подтверждения с другого сайта.');
     if (!evidence) notes.push('BLOCKED: search failed');
     this.status.ms = Date.now() - start;
     return {

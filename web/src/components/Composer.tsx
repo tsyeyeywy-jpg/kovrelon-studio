@@ -1,6 +1,6 @@
 import { routeStudy } from './StudioTools';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Paperclip, Square, X, AlertTriangle, ImagePlus, Code2, SendHorizontal } from 'lucide-react';
+import { Paperclip, Square, X, AlertTriangle, ImagePlus, Code2, ArrowUp } from 'lucide-react';
 import { useApp, selectCurrentModel } from '../store';
 import { api, uploadUrl, type Attachment } from '../lib/api';
 import { ACCEPTED, normalizeImage } from '../lib/image';
@@ -21,7 +21,7 @@ import { VoicePanel } from './composer/VoicePanel';
 import { WebMenu } from './composer/WebMenu';
 import { ComputerMenu } from './composer/ComputerMenu';
 import { EducationMenu } from './composer/EducationMenu';
-import { ModeChips } from './composer/ModeChips';
+import { Popover, MenuItem } from './composer/Popover';
 
 const DOC_ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.csv,.tsv,.json,.yaml,.yml,.log,.ini,.toml,.xml,.c,.h,.cpp,.cc,.hpp,.cs,.py,.js,.ts,.tsx,.jsx,.html,.css,.rs,.go,.java,.lua,.hlsl,.hlsli,.fx,.glsl,.vert,.frag,.comp,.shader,.sh,.ps1,.bat,.cmd,.cmake,.sql';
 const MAX_DOCS = 8;
@@ -182,12 +182,16 @@ export function Composer() {
             )}
           </div>
         )}
-        <div className="studio-mode-line">
-          <ModeChips />
-          <div className="flex-1" />
-          <ModeMenu policy={policy.effective} />
-        </div>
         <div className="studio-entry flex items-end gap-1.5 px-2.5 pt-2">
+          <div className="attach-menu pb-1">
+            <Popover title="Добавить файл, изображение или код" label="Вложения" width={255} trigger={<Paperclip size={17}/>}>
+              {close => <div role="menu">
+                <MenuItem onClick={()=>{close();fileRef.current?.click()}}><Paperclip size={16}/>Прикрепить файлы</MenuItem>
+                <MenuItem onClick={()=>{close();imgRef.current?.click()}}><ImagePlus size={16}/>Изображение{!hasVision?' · нужна vision':''}</MenuItem>
+                <MenuItem onClick={() => { close(); setText((t) => `${t}${t && !t.endsWith('\n') ? '\n' : ''}\`\`\`\n\n\`\`\``); setTimeout(() => { const el = ta.current; if (el) { el.focus(); const p = el.value.length - 4; el.setSelectionRange(p, p); } }, 0); }}><Code2 size={16}/>Блок кода</MenuItem>
+              </div>}
+            </Popover>
+          </div>
           <textarea
             ref={ta}
             rows={2}
@@ -207,18 +211,16 @@ export function Composer() {
           <div className="flex shrink-0 items-center gap-1 pb-1">
             <input ref={fileRef} type="file" accept={[...ACCEPTED, DOC_ACCEPT].join(',')} multiple hidden onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ''))} />
             <input ref={imgRef} type="file" accept={ACCEPTED.join(',')} multiple hidden onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ''))} />
-            <button type="button" className="cmp-chip h-9 w-9 justify-center" style={{ borderColor: 'var(--line)' }} title={`Приложить файлы: изображения${hasVision ? '' : ' (нужна vision-модель)'}, PDF, DOCX, код, логи, CSV. Можно перетащить или вставить из буфера.`} onClick={() => fileRef.current?.click()} aria-label={t('chat.attach')}><Paperclip size={16} /></button>
-            <button type="button" className="cmp-chip h-9 w-9 justify-center" style={{ borderColor: 'var(--line)' }} title={hasVision ? 'Приложить изображение' : 'Приложить изображение (у текущей модели нет vision)'} onClick={() => imgRef.current?.click()} aria-label="Приложить изображение"><ImagePlus size={16} /></button>
-            <button type="button" className="cmp-chip h-9 w-9 justify-center" style={{ borderColor: 'var(--line)' }} title="Вставить блок кода" aria-label="Вставить блок кода" onClick={() => { setText((t) => `${t}${t && !t.endsWith('\n') ? '\n' : ''}\`\`\`\n\n\`\`\``); setTimeout(() => { const el = ta.current; if (el) { el.focus(); const p = el.value.length - 4; el.setSelectionRange(p, p); } }, 0); }}><Code2 size={16} /></button>
             {busy ? (
-              <button className="grid h-9 w-9 place-items-center rounded-xl bg-text text-bg transition-transform hover:scale-105" onClick={stop} title={`${t('chat.stop')} (Esc)`} aria-label={t('chat.stop')}><Square size={13} className="fill-current" /></button>
+              <button className="studio-stop grid h-9 w-9 place-items-center rounded-xl bg-text text-bg transition-transform hover:scale-105" onClick={stop} title={`${t('chat.stop')} (Esc)`} aria-label={t('chat.stop')}><Square size={13} className="fill-current" /></button>
             ) : (
-              <button className="studio-send grid h-9 w-9 place-items-center rounded-xl text-white shadow-[0_6px_20px_-6px] shadow-accent transition-transform enabled:hover:scale-105 disabled:opacity-40 disabled:shadow-none" style={{ background: 'linear-gradient(145deg, var(--accent-strong), var(--accent))' }} onClick={submit} disabled={(!text.trim() && !atts.length) || uploading > 0 || routing} title={model ? `${t('chat.send')} (Enter, Shift+Enter — новая строка)` : t('chat.noModel')} aria-label={t('chat.send')}><SendHorizontal size={16} strokeWidth={2.2} /></button>
+              <button className="studio-send grid h-9 w-9 place-items-center rounded-xl text-white shadow-[0_6px_20px_-6px] shadow-accent transition-transform enabled:hover:scale-105 disabled:opacity-40 disabled:shadow-none" style={{ background: 'linear-gradient(145deg, var(--accent-strong), var(--accent))' }} onClick={submit} disabled={(!text.trim() && !atts.length) || uploading > 0 || routing} title={model ? `${t('chat.send')} (Enter, Shift+Enter — новая строка)` : t('chat.noModel')} aria-label={t('chat.send')}><ArrowUp size={16} strokeWidth={2.2} /></button>
             )}
           </div>
         </div>
         <div className="studio-options mx-2.5 mt-1 flex flex-wrap items-center gap-0.5 border-t border-line-soft py-1.5">
           <ModelMenu />
+          <ModeMenu policy={policy.effective} />
           {current && model && (
             <ReasoningMenu value={current.options.reasoning} plan={plan} onChange={(v) => updateConversation(current.id, { options: { ...current.options, reasoning: v, think: undefined } })} />
           )}

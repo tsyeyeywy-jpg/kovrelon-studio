@@ -2,7 +2,8 @@
 // MOCK status payload. The panel must stay hidden while Computer Use is enabled
 // and the chat is streaming, unless the server reports a running desktop session.
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import ComputerPage from '../src/pages/ComputerPage';
+import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { api, type CuStatus, type Settings } from '../src/lib/api';
 import { useApp } from '../src/store';
 import { ComputerWorkspace } from '../src/components/computer/ComputerWorkspace';
@@ -86,4 +87,38 @@ it('shows the panel when a desktop session is actually running', async () => {
     await pending;
   });
   expect(screen.getByTestId('cu-workspace')).toBeTruthy();
+});
+
+it('offers an editable draft without starting a task or acquiring desktop permissions', async()=>{
+  vi.spyOn(api,'cuStatus').mockResolvedValue(payload(false));
+  const send=vi.fn();
+  useApp.setState({settings:{computerUse:{enabled:false}} as Settings,current:null,currentId:null,stream:null,messages:[],models:[],send});
+  render(<ComputerPage/>);
+  await screen.findByText('Сервис доступен');
+  fireEvent.click(screen.getByText('Поиск в Google'));
+  const input=screen.getByLabelText('Задача') as HTMLTextAreaElement;
+  expect(input.value).toContain('найди сегодняшнюю дату');
+  expect(input).toBe(document.activeElement);
+  fireEvent.keyDown(input,{key:'Enter'});
+  expect(send).not.toHaveBeenCalled();
+});
+it('sends takeover and resume to the active chat, then stops the stream',async()=>{
+  armOrdinaryChat();
+  const running=payload(true);
+  const held=payload(true);
+  held.chat!.chats[0]!.paused='user';
+  const pause=vi.spyOn(api,'cuChatPause').mockResolvedValue(held.chat!);
+  const resume=vi.spyOn(api,'cuChatResume').mockResolvedValue(running.chat!);
+  const cancel=vi.spyOn(api,'cuStop').mockResolvedValue({} as never);
+  const stop=vi.fn();
+  vi.spyOn(api,'cuStatus').mockResolvedValue(running);
+  useApp.setState({current:{id:'c1',options:{}} as never,messages:[{role:'user',content:'/desktop read'} as never],models:[],stop});
+  render(<ComputerPage/>);
+  fireEvent.click(await screen.findByText('Взять управление'));
+  await waitFor(()=>expect(pause).toHaveBeenCalledWith('c1','user'));
+  fireEvent.click(await screen.findByText('Продолжить'));
+  await waitFor(()=>expect(resume).toHaveBeenCalledWith('c1'));
+  fireEvent.click(screen.getByText('Стоп'));
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(stop).toHaveBeenCalledOnce();
 });
