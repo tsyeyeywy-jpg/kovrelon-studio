@@ -197,9 +197,18 @@ export interface FileData extends Partial<ProjectPath> {
   sha256: string;
   content: string;
 }
-export type AgentMode = 'code_analysis' | 'perf_analysis' | 'patch_review' | 'log_analysis' | 'ask' | 'plan' | 'code' | 'build' | 'agent' | 'bypass';
+export type AgentMode = 'review'|'debug'|'performance'|'code_analysis' | 'perf_analysis' | 'patch_review' | 'log_analysis' | 'ask' | 'plan' | 'code' | 'build' | 'agent' | 'bypass';
 export type ToolName = 'list_dir' | 'read_file' | 'search' | 'write_file' | 'edit_file' | 'delete_file' | 'run_command' | 'git_status' | 'git_diff';
 export interface AgentSettings {
+  roles?:{planner?:string;reviewer?:string;auto:boolean};
+  criteria?:string;
+  temperature?:number;
+  mcpId?:string;
+  maxErrors?:number;
+  modelTimeoutMs?:number;
+  reasoningTokens?:number;
+  toolTimeoutMs?:number;
+  policy?:'default'|'read_only'|'always_ask'|'custom'|'deny';
   openFiles?: string[];
   selected?: string[];
   contextLimit?: number;
@@ -218,11 +227,11 @@ export interface AgentSettings {
   routineApprovals: boolean;
   confirmBypass?: boolean;
 }
-export type RunStatus = 'running' | 'paused' | 'awaiting_approval' | 'done' | 'stopped' | 'error' | 'limit';
+export type RunStatus = 'no_progress'|'running' | 'paused' | 'awaiting_approval' | 'done' | 'stopped' | 'error' | 'limit';
 export interface AgentEvent {
   seq: number;
   t: number;
-  type: 'status' | 'step' | 'assistant' | 'tool_call' | 'tool_result' | 'approval' | 'decision' | 'note' | 'error';
+  type:'phase'|'usage'|'task'| 'status' | 'step' | 'assistant' | 'tool_call' | 'tool_result' | 'approval' | 'decision' | 'note' | 'error';
   [k: string]: any;
 }
 export interface AgentChange extends Partial<ProjectPath> {
@@ -576,7 +585,7 @@ export interface CuPoint {x:number;y:number}
 export interface CuChatEntry {
   previewMime?:string;cursor?:CuPoint;aim?:CuPoint;highlight?:CuPoint & {width:number;height:number};
   motion?:{start:CuPoint;end:CuPoint;at:number;type:string;direction?:string};
-  execution?:{goal:string;current_state:string;last_action:string;last_observation?:string;next_action:string;attempts:number;recoveryCount:number;toolErrorCount:number;history:{at:number;state:string;tool:string;outcome?:string}[]};
+  execution?:{phase?:string;goal:string;current_state:string;last_action:string;last_observation?:string;next_action:string;attempts:number;recoveryCount:number;toolErrorCount:number;history:{at:number;state:string;tool:string;outcome?:string}[]};
  conversationId: string; windows: string[]; apps: string[]; screens: number[]; current: string | null; running: boolean; paused: false | 'pause' | 'user'; op: string | null; pending: { text: string; risk: string; reason: string } | null; startedAt: number | null; actions: number; history: CuChatAction[]; hasPreview: boolean; previewAt?: number | null; errors?: number; shots?: { at: number; hash: string; title: string }[]; dpi?: number | null; monitors?: number; previewFrame?:{x:number;y:number;width:number;height:number}|null; frame?: { x: number; y: number; width: number; height: number; dpi: number } | null; metrics: { snapshots: number; captureMsTotal: number; lastCaptureMs: number; bytesSent: number; lastBytes: number; imagesSent: number; imagesSkipped: number; visionDescriptions: number } }
 export interface CuChatStatus { available: { ok: boolean; reason?: string }; active: boolean; chats: CuChatEntry[] }
 export type SearchProviderId = 'google' | 'serpapi' | 'brave' | 'searxng' | 'duckduckgo';
@@ -890,9 +899,11 @@ export const api = {
   searchProject: (id: string, q: string, glob?: string) => req<{ hits: FileHit[] }>('GET', `/api/projects/${id}/search?q=${encodeURIComponent(q)}${glob ? `&glob=${encodeURIComponent(glob)}` : ''}`),
   browse: (path?: string) => req<{ path: string; parent: string | null; dirs: { name: string; path: string }[] }>('GET', `/api/fs/browse${path ? `?path=${encodeURIComponent(path)}` : ''}`),
   startAgent: (projectId: string, task: string, settings: AgentSettings) => req<{ id: string; status: RunStatus }>('POST', '/api/agent/runs', { projectId, task, settings }),
+  restartAgent:(id:string)=>req<{id:string;status:RunStatus}>('POST','/api/agent/runs/'+id+'/restart',{}),
+  agentServers:()=>req<{id:string;online:boolean;enabled:boolean;allow:string[]}[]>('GET','/api/mcp'),
   agentRuns: (projectId: string) => req<{ runs: { id: string; mode: AgentMode; task: string; status: RunStatus; createdAt: number; changed: number }[] }>('GET', `/api/agent/runs?projectId=${projectId}`),
   agentRun: (id: string) => req<AgentRunInfo>('GET', `/api/agent/runs/${id}`),
-  agentDecide: (id: string, callId: string, approve: boolean, note?: string) => req('POST', `/api/agent/runs/${id}/approve`, { callId, approve, note }),
+  agentDecide: (id: string, callId: string, approve: boolean, note?: string,session=false) => req('POST', `/api/agent/runs/${id}/approve`, { callId, approve, note, session }),
   agentControl: (id: string, action: 'pause' | 'resume' | 'stop') => req<{ status: RunStatus }>('POST', `/api/agent/runs/${id}/${action}`, {}),
   agentChanges: (id: string) => req<{ changes: AgentChange[] }>('GET', `/api/agent/runs/${id}/changes`),
   agentRollback: (id: string, paths?: string[], force = false) => req<{ restored: string[]; skipped: { path: string; reason: string }[] }>('POST', `/api/agent/runs/${id}/rollback`, { paths, force }),

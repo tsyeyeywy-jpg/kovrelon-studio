@@ -20,6 +20,9 @@ export const IGNORED_DIRS = new Set([
   '.git', 'node_modules', '.vs', '.vscode-test', '.idea', 'dist', 'build', 'out', 'target', 'bin', 'obj', '__pycache__', '.venv', 'venv',
   'Binaries', 'Intermediate', 'DerivedDataCache', 'Saved', '.cache', '.next', '.turbo', 'coverage',
 ]);
+/** Canonical paths hidden from automatic retrieval and project-agent tools. */
+export const privateFile=/(^|\/)(\.git(\/.*)?|\.env(\..*)?|\.npmrc|\.netrc|\.pypirc|id_rsa|id_ed25519|credentials\.json|.*\.(pem|key|pfx|p12))$/i;
+export const privateExclusions=['.env','.env.*','.npmrc','.netrc','.pypirc','id_rsa','id_ed25519','credentials.json','*.pem','*.key','*.pfx','*.p12'].map(name=>':(exclude,icase,glob)**/'+name);
 /** Paths the agent must never write, even inside the workspace. */
 const WRITE_DENY = [/^\.git(\/|$)/i, /(^|\/)\.env(\.|$)/i, /(^|\/)id_(rsa|ed25519)(\.pub)?$/i, /\.(pem|pfx|p12|key)$/i];
 
@@ -224,7 +227,7 @@ export class Workspace {
   }
 
   /** Plain-text search (case-insensitive) over text files, skipping ignored and large files. */
-  async search(query: string, opts: { glob?: string; limit?: number; maxFileBytes?: number; names?: boolean; signal?: AbortSignal } = {}): Promise<{ path: string; line: number; text: string }[]> {
+  async search(query: string, opts: { glob?: string; limit?: number; maxFileBytes?: number; names?: boolean; protect?:boolean; signal?: AbortSignal } = {}): Promise<{ path: string; line: number; text: string }[]> {
     const q = query.toLowerCase();
     if (!q) return [];
     const limit = opts.limit ?? 200;
@@ -232,6 +235,7 @@ export class Workspace {
     const hits: { path: string; line: number; text: string }[] = [];
     const files = (await this.list('.', 12, 20000)).filter((f) => f.type === 'file' && !f.path.split('/').some((s) => IGNORED_DIRS.has(s)));
     for (const f of files) {
+      if(opts.protect && privateFile.test(this.rel(this.resolve(f.path))))continue;
       if (ext && !f.path.toLowerCase().endsWith(`.${ext}`)) continue;
       this.check();
       opts.signal?.throwIfAborted();

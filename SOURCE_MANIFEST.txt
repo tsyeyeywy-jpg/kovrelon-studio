@@ -19,6 +19,8 @@ native/src/style.rs
 native/src/worker.rs
 server/src/agent/analysis.ts
 server/src/agent/runner.ts
+server/src/agent/runtime.ts
+server/src/agent/tasks.ts
 server/src/agent/tools.ts
 server/src/app.ts
 server/src/config.ts
@@ -168,6 +170,7 @@ server/test/helpers/docFixtures.ts
 server/test/helpers/fakeDesktop.ts
 server/test/helpers/fixtures.ts
 server/test/helpers/mockOllama.ts
+server/test/integration/agent.real.test.ts
 server/test/integration/cu6.real.test.ts
 server/test/integration/ollama.real.test.ts
 server/test/unit/agent.mock.test.ts
@@ -211,6 +214,7 @@ server/test/unit/probes.mock.test.ts
 server/test/unit/providers.mock.test.ts
 server/test/unit/reasoning.test.ts
 server/test/unit/research.mock.test.ts
+server/test/unit/runtime.test.ts
 server/test/unit/skills-settings.test.ts
 server/test/unit/v08.mock.test.ts
 server/test/unit/verify.real.test.ts
@@ -299,6 +303,7 @@ web/src/pages/SettingsPage.tsx
 web/src/pages/SkillsPage.tsx
 web/src/store.ts
 web/src/studio.css
+web/test/agentRuntime.test.tsx
 web/test/appearance.test.tsx
 web/test/computerSession.test.tsx
 web/test/overlayPhase.test.ts

@@ -199,7 +199,7 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
       return education.promptFor({ enabled, education: conv.options.education, educationMode: conv.options.educationMode });
     },
   }, providers);
-  const agent = new AgentManager({ coding:()=>settings.get().skills["coding-agent"]===true,db, contextEngine, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
+  const agent = new AgentManager({ mcp:key=>mcp.tools(key), coding:()=>settings.get().skills["coding-agent"]===true,db, contextEngine, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
   const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
   const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });
   const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { contextEngine, client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, research, summaries, kb, web, education, providers, contextEngine, client: getClient, resetClient: () => (client = null), version: VERSION };
@@ -273,13 +273,14 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
     clearInterval(cleanup);
     ctx.backups.stop();
     streams.stopAll();
-    agent.stopAll();
+    const drained=agent.stopAll();
     monitor.stopAll();
     github.stopAll();
     education.auth.stopAll();
     ctx.terminal.stopAll();
     ctx.cu.stop('Сервер Kovrelon останавливается');
     jobs.cancelAll();
+    await drained;
     db.close();
   });
   return { app, ctx };

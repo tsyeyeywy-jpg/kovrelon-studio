@@ -105,12 +105,12 @@ export class OllamaClient {
   }
 
   /** Unload a model from RAM/VRAM (keep_alive: 0). */
-  async unload(model: string, isEmbeddingOnly = false): Promise<void> {
+  async unload(model: string, isEmbeddingOnly = false,signal?:AbortSignal): Promise<void> {
     if (isEmbeddingOnly) {
-      await this.request('/api/embed', { method: 'POST', body: JSON.stringify({ model, input: [], keep_alive: 0 }), timeoutMs: 30_000 });
+      await this.request('/api/embed', { method: 'POST',signal, body: JSON.stringify({ model, input: [], keep_alive: 0 }), timeoutMs: 30_000 });
       return;
     }
-    await this.request('/api/generate', { method: 'POST', body: JSON.stringify({ model, keep_alive: 0 }), timeoutMs: 30_000 });
+    await this.request('/api/generate', { method: 'POST',signal, body: JSON.stringify({ model, keep_alive: 0 }), timeoutMs: 30_000 });
   }
 
   /** Load a model into memory without generating (empty prompt). */

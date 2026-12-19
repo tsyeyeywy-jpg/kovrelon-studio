@@ -3,7 +3,7 @@ import type { ToolDefinition } from '../ollama/types.js';
 import { run, which } from '../lib/proc.js';
 import type { Workspace } from '../projects/workspace.js';
 
-export const AGENT_MODES = ['code_analysis', 'perf_analysis', 'patch_review', 'log_analysis', 'ask', 'plan', 'code', 'build', 'agent', 'bypass'] as const;
+export const AGENT_MODES = ['review','debug','performance','code_analysis', 'perf_analysis', 'patch_review', 'log_analysis', 'ask', 'plan', 'code', 'build', 'agent', 'bypass'] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
 export type Risk = 'safe' | 'routine' | 'elevated' | 'destructive' | 'external';
 
@@ -12,6 +12,9 @@ export type ToolName = (typeof TOOL_NAMES)[number];
 
 /** Which tools each mode offers to the model. */
 export const MODE_TOOLS: Record<AgentMode, ToolName[]> = {
+  review: ['list_dir','read_file','search','git_status','git_diff'],
+  performance:['list_dir','read_file','search','git_status','git_diff'],
+  debug:['list_dir','read_file','search','git_status','git_diff','edit_file','write_file','run_command'],
   code_analysis: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
   perf_analysis: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],
   patch_review: ['list_dir', 'read_file', 'search', 'git_status', 'git_diff'],

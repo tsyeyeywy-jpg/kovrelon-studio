@@ -1,3 +1,4 @@
+import { repeats, type Phase } from '../agent/runtime.js';
 import { createHash } from 'node:crypto';
 import { normalizeUrl } from './browsers.js';
 import type { CuSnapshot } from './types.js';
@@ -166,14 +167,7 @@ export class Execution {
     const sample = { action: this.actionFingerprint, observation, failed };
     this.samples.push(sample);
     if (this.samples.length > 32) this.samples.shift();
-    const cycle = [2, 3, 4].some(
-      (n) =>
-        this.samples.length >= 2 * n &&
-        this.samples.slice(-n).every((x, i) => {
-          const prev = this.samples[this.samples.length - 2 * n + i]!;
-          return x.action === prev.action && x.observation === prev.observation;
-        }),
-    );
+    const cycle = repeats(this.samples, 2, (x,y) => x.action===y.action && x.observation===y.observation, 2);
     const changed = observation !== this.observationFingerprint;
     this.observationFingerprint = observation;
     const progress = !failed && changed && !cycle && !this.lastAction.startsWith('task_');
@@ -239,7 +233,10 @@ export class Execution {
     };
   }
   publicStatus() {
+    const phase:Phase=this.state==='ACTION_READY'?'VALIDATING':this.state==='WAITING_FOR_USER'?
+      (this.feedback.startsWith('Нет прогресса')?'NO_PROGRESS':'WAITING_APPROVAL'):this.state;
     return {
+      phase,
       ...this.compact(),
       targetWindow: this.targetWindow,
       targetApplication: this.targetApplication,

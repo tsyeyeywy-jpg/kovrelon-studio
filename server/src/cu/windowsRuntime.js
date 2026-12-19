@@ -1706,10 +1706,10 @@ export class WindowsRuntime extends EventEmitter {
         let r;
         const isEsc = action.type === 'key' && ESC.test(action.keys.replace(/\s+/g, ''));
         try {
-            if (aim && !ctx.signal.aborted)
-                await sleep(o.aimMs ?? 120, ctx.signal);
+            const wait = Math.max(0, isEsc ? 0 : (s.lastDispatchAt ?? 0) + 180 - Date.now(), aim ? (o.aimMs ?? 120) : 0);
+            if (wait && !ctx.signal.aborted) await sleep(wait, ctx.signal);
             await this.gate(s, ctx.signal);
-            if (s.last !== snap) {
+            if (s.last !== snap || (s.execution && Date.now()-snap.at>60000)) {
                 // The user worked in the window during the wait: never act on a stale picture.
                 const fresh = await this.snap(s, ctx).catch(() => null);
                 s.actions--;
@@ -1725,6 +1725,8 @@ export class WindowsRuntime extends EventEmitter {
                 throw new Error('stopped');
             if (action.type !== 'key' && action.type !== 'type')
                 action.moveMs = o.cursorMs ?? 220;
+            if (s.execution && snap.frameId && action.type!=='move') action.frameId=snap.frameId;
+            s.lastDispatchAt=Date.now();
             try {
                 r = await this.helper.act(win.hwnd, action);
             }
@@ -1771,6 +1773,7 @@ export class WindowsRuntime extends EventEmitter {
             await this.stampInput(s);
             s.fails.set(sig, (s.fails.get(sig) ?? 0) + 1);
             let msg = e.message;
+            if (msg.includes('STALE_ELEMENT')) s.last=null;
             if (msg.startsWith('COVERED:'))
                 msg = `Точка закрыта другим окном «${msg.slice(8)}». Клик не выполнен, чтобы не нажать в чужом окне. Закрой или сдвинь мешающее окно (или попроси пользователя) и повтори.`;
             const closed = this.helper.alive ? !(await this.helper.alive(win.hwnd).catch(() => false)) : /закрыт/i.test(msg);

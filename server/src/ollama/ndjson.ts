@@ -32,6 +32,9 @@ export async function* readNdjson<T = unknown>(
     if (rest) yield parseLine<T>(rest);
   } finally {
     signal?.removeEventListener('abort', onAbort);
+    // A budget or an early consumer return may end iteration before the server closes.
+    // Releasing the lock alone would leave the generation running in Ollama.
+    void reader.cancel().catch(() => {});
     try {
       reader.releaseLock();
     } catch {

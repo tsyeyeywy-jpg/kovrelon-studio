@@ -9,7 +9,7 @@
     "dev": "tsx watch src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --dir test/unit",
-    "test:integration": "vitest run --dir test/integration"
+    "test:integration": "vitest run --dir test/integration --no-file-parallelism"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.9",

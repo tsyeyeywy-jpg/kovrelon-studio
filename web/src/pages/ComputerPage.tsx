@@ -31,6 +31,9 @@ import { ComputerWorkspace } from '../components/computer/ComputerWorkspace';
 import { ToolCard } from '../components/ToolSteps';
 
 const states: Record<string, string> = {
+  VALIDATING: 'Проверка действия',
+  NO_PROGRESS: 'Нет прогресса',
+  WAITING_APPROVAL: 'Нужно решение',
   IDLE: 'Ожидание',
   PLANNING: 'Выбор действия',
   ACTION_READY: 'Команда готова',
@@ -248,7 +251,7 @@ export default function ComputerPage() {
       !!messages.findLast((m) => m.role === 'user')?.content.startsWith('/desktop '));
   const running = !!entry?.running;
   const ex = entry?.execution;
-  const state = ex?.current_state ?? 'IDLE';
+  const state = ex?.phase ?? ex?.current_state ?? 'IDLE';
   const last = messages.at(-1);
   const pending = active && last?.steps?.find((s): s is ToolStep => s.kind === 'tool' && s.status === 'awaiting_approval');
   const task = ex?.goal || (active ? messages.findLast((m) => m.role === 'user')?.content.replace(/^\/desktop /, '') : null);

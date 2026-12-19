@@ -341,3 +341,19 @@ it('blocks an unverified redirect', async () => {
   expect(r.ok).toBe(false);
   expect(t.e.lastObservation).toBe('WRONG_TARGET');
 });
+
+it('blocks clicks on an expired screenshot and binds the retry to a new frame',async()=>{
+ const t=setup(),take=t.d.snapshot.bind(t.d);
+ let i=0;
+ t.d.snapshot=async hwnd=>{
+   const frame=await take(hwnd);
+   return {...frame,at:i?Date.now():Date.now()-70000,frameId:'frame'+(++i)};
+ };
+ await t.note();
+ const aim={x:20,y:20};
+ const stale=await t.call('computer_click',aim);
+ expect(stale.ok).toBe(false);
+ expect(t.d.acts).toHaveLength(0);
+ await t.must('computer_click',aim);
+ expect(t.d.acts[0]?.action).toMatchObject({frameId:'frame2'});
+});

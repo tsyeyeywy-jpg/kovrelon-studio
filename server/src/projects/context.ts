@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { computeMetrics, metricsText } from '../agent/analysis.js';
 import type { FileHistory } from '../toolkit/history.js';
-import { IGNORED_DIRS, type Workspace } from './workspace.js';
+import { privateFile as secret, IGNORED_DIRS, type Workspace } from './workspace.js';
 
 interface Options {
   query: string;
@@ -16,7 +16,6 @@ interface Options {
   mode?: string;
   diffs?: { root: string; text: string }[];
 }
-const secret = /(^|\/)(\.env(\..*)?|id_rsa|id_ed25519|.*\.(pem|key|pfx|p12))$/i;
 const log = /\.(csv|tsv|log|txt)$/i;
 
 /** Rank paths locally. Only bounded windows of validated, re-read files leave this function. */
@@ -70,6 +69,7 @@ export async function buildContext(first: Workspace, opts: Options) {
   }
 
   let text = '';
+  const files:Record<string,string>=Object.create(null);
   const headers: string[] = [];
   const measurements: string[] = [];
   let hasLog = false, hasDiff = false, hasFile = false;
@@ -89,7 +89,7 @@ export async function buildContext(first: Workspace, opts: Options) {
   for (const diff of opts.diffs ?? []) {
     if (append(`[${diff.root}] git.diff`, diff.text, 1, Math.floor(opts.limit / 2))) hasDiff = true;
   }
-  const logsFirst = opts.mode === 'perf_analysis' || opts.mode === 'log_analysis';
+  const logsFirst = opts.mode==='debug'||opts.mode==='performance'||opts.mode === 'perf_analysis' || opts.mode === 'log_analysis';
   const rank = (c: { score: number; rel: string }) => c.score + (logsFirst && log.test(c.rel) ? 150 : 0);
   const ranked = [...candidates.values()].sort((a, b) => rank(b) - rank(a));
   const memory = opts.memory?.trim();
@@ -98,19 +98,21 @@ export async function buildContext(first: Workspace, opts: Options) {
   for (const { ws, rel, line } of ranked) {
     if (headers.length >= 12 || text.length + reserved >= opts.limit) break;
     opts.signal?.throwIfAborted();
+    if(secret.test(ws.rel(ws.resolve(rel))))continue;
     const f = await ws.read(rel, log.test(rel) ? 16 * 1024 * 1024 : 2 * 1024 * 1024).catch(() => null);
     if (!f) continue;
     if (secret.test(f.path)) continue;
     const label = `[${ws.rootName}] ${f.path}`;
-    const metricRoom = opts.mode === 'perf_analysis' && log.test(rel) ? Math.min(1100, Math.floor(opts.limit * .65)) : 0;
+    const metricRoom = (opts.mode === 'perf_analysis'||opts.mode==='performance') && log.test(rel) ? Math.min(1100, Math.floor(opts.limit * .65)) : 0;
     const available = opts.limit - text.length - reserved - metricRoom - label.length - 40;
     if (available < 32 && !metricRoom) break;
     if (!append(label, f.content, line, Math.min(available, perFile))) continue;
+    files[ws.key(f.path)]=f.sha256;
     hasFile = true;
     if (/\.(diff|patch)$/i.test(rel) && /^@@ /m.test(f.content)) hasDiff = true;
     if (!log.test(rel)) continue;
-    if (opts.mode === 'log_analysis') hasLog = true;
-    if (opts.mode === 'perf_analysis') {
+    if (opts.mode === 'log_analysis'||opts.mode==='performance') hasLog = true;
+    if (opts.mode === 'perf_analysis'||opts.mode==='performance') {
       try {
         const metrics = computeMetrics(f.content);
         const summary = metricsText(metrics);
@@ -138,5 +140,5 @@ export async function buildContext(first: Workspace, opts: Options) {
   }
   if (memory) append('[Project] Memory', memory, 1, reserved);
   first.check();
-  return { text, headers, hasFile, hasLog, hasDiff, measurements };
+  return { text, files, headers, hasFile, hasLog, hasDiff, measurements };
 }

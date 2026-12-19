@@ -32,3 +32,21 @@ describe('NDJSON decoder', () => {
     await expect(collect(streamOf(['{"a":1}\nnot json\n']))).rejects.toBeInstanceOf(NdjsonParseError);
   });
 });
+
+it('cancels an unfinished response when a consumer leaves after the first token', async () => {
+  let cancelled = false;
+  const source = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{"n":1}\n'));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  for await (const item of readNdjson(source)) {
+    expect(item).toEqual({ n: 1 });
+    break;
+  }
+  expect(cancelled).toBe(true);
+  expect(source.locked).toBe(false);
+});

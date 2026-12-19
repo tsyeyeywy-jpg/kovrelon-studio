@@ -62,6 +62,7 @@ export interface CuSnapshot {
   imageOriginX?: number;
   imageOriginY?: number;
   imageScale?: number;
+  frameId?: string;
   grid?: string;
   /** Window origin in physical screen pixels and the window DPI (for the desktop overlay). */
   screenX?: number;

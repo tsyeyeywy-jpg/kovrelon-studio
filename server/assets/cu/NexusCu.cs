@@ -83,6 +83,14 @@ namespace NexusCu
         static readonly JavaScriptSerializer Js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         // Elements of the last snapshot, per window: actions refer to them by index.
         static readonly Dictionary<long, List<AutomationElement>> Cache = new Dictionary<long, List<AutomationElement>>();
+        sealed class Frame
+        {
+            public string Id;
+            public byte[] Grid;
+            public List<Rectangle> Masks;
+            public Rectangle Bounds;
+        }
+        static readonly Dictionary<long, Frame> Frames = new Dictionary<long, Frame>();
         static readonly Dictionary<long, double> ImageScale = new Dictionary<long, double>();
 
         public static void Run()
@@ -1288,6 +1296,7 @@ namespace NexusCu
                 CachedWalk(root, r, els, cache, masks, browser);
             }
             long uiaMs = sw.ElapsedMilliseconds;
+            Frames.Remove(h.ToInt64());
             Cache[h.ToInt64()] = cache;
             int dpi = DpiOf(h);
             var res = new Dictionary<string, object> { { "hwnd", h.ToInt64().ToString() }, { "title", Title(h) }, { "process", proc }, { "width", w }, { "height", ht }, { "screenX", r.Left }, { "screenY", r.Top }, { "dpi", dpi }, { "protected", prot }, { "elements", els }, { "maskedRects", masks.Count } };
@@ -1306,6 +1315,12 @@ namespace NexusCu
                         if (!ok) throw new Exception("PrintWindow не смог снять окно");
                         foreach (var m in masks) g.FillRectangle(Brushes.Black, m);
                     }
+                    // Retain a bounded, masked comparison grid. Never export unmasked pixels.
+                    if (Frames.Count >= 32) Frames.Clear();
+                    var frame = new Frame { Id = Guid.NewGuid().ToString("N"), Bounds = new Rectangle(r.Left, r.Top, w, ht),
+                        Masks = masks, Grid = Convert.FromBase64String(Grid(bmp)) };
+                    Frames[h.ToInt64()] = frame;
+                    res["frameId"] = frame.Id;
                     // 5.0: a crop (window pixels) is a zoom into one area; coordinates stay mappable.
                     int cx = 0, cy = 0, cw = w, ch = ht;
                     if (crop != null)
@@ -1383,7 +1398,7 @@ namespace NexusCu
         static readonly HashSet<string> PageRoles = new HashSet<string> { "Button", "Hyperlink", "Edit", "ComboBox", "CheckBox", "RadioButton", "ListItem", "MenuItem", "TabItem", "Slider", "Spinner", "TreeItem", "DataItem", "Text", "Image", "Header", "HeaderItem", "List", "Table", "Group" };
 
         // Compare thumbnails locally. Only the digest crosses stdio, never unmasked pixels.
-        static string WindowGrid(IntPtr h)
+        static string WindowGrid(IntPtr h, Frame expected = null)
         {
             if (IsProtected(h) || Native.IsIconic(h) || !Native.IsWindowVisible(h)) return null;
             var r = Rect(h);
@@ -1394,6 +1409,17 @@ namespace NexusCu
                     IntPtr dc = g.GetHdc();
                     try { if (!Native.PrintWindow(h, dc, Native.PW_RENDERFULLCONTENT)) return null; }
                     finally { g.ReleaseHdc(dc); }
+                }
+                if (expected != null)
+                {
+                    if (expected.Bounds != new Rectangle(r.Left, r.Top, bmp.Width, bmp.Height)) return null;
+                    using (var g = Graphics.FromImage(bmp))
+                        foreach (var m in expected.Masks) g.FillRectangle(Brushes.Black, m);
+                    var current = Convert.FromBase64String(Grid(bmp));
+                    int changed = 0;
+                    for (int i = 0; i < current.Length; i++)
+                        if (Math.Abs(current[i] - expected.Grid[i]) > 10) changed++;
+                    return changed * 100 < current.Length * 8 ? "stable" : null;
                 }
                 using (var sha = System.Security.Cryptography.SHA256.Create())
                     return Convert.ToBase64String(sha.ComputeHash(Convert.FromBase64String(Grid(bmp))));
@@ -1592,6 +1618,13 @@ namespace NexusCu
             if (IsProtected(h)) throw new Exception("Окно защищено");
             string type = (string)a["type"];
             if (a.ContainsKey("moveMs") && a["moveMs"] != null) MoveMs = Math.Max(0, Math.Min(800, Convert.ToInt32(a["moveMs"])));
+            string observed = ToStr(a, "frameId");
+            if (observed != null)
+            {
+                Frame expected;
+                if (!Frames.TryGetValue(h.ToInt64(), out expected) || expected.Id != observed || WindowGrid(h, expected) != "stable")
+                    throw new Exception("STALE_ELEMENT: окно изменилось после снимка");
+            }
             var el = El(h, a);
             if (el != null && (el.Current.Name != el.Cached.Name || el.Current.BoundingRectangle != el.Cached.BoundingRectangle || !el.Current.IsEnabled))
                 throw new Exception("STALE_ELEMENT");

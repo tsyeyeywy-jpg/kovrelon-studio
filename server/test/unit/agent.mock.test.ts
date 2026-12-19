@@ -59,7 +59,11 @@ afterAll(async () => {
 
 describe('[mock+real fs] agent approvals and checkpoints', () => {
   it('CODE: edit needs approval with a diff; approve applies; rollback restores', async () => {
-    script([[{ name: 'read_file', arguments: { path: 'src/shadow.cpp' } }], [{ name: 'edit_file', arguments: { path: 'src/shadow.cpp', old_text: '0.005f', new_text: '0.002f' } }], null]);
+    script([
+      [{ name: 'read_file', arguments: { path: 'src/shadow.cpp' } }],
+      [{ name: 'edit_file', arguments: { path: 'src/shadow.cpp', old_text: '0.005f', new_text: '0.002f' } }],
+      null,
+    ]);
     const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'Уменьши bias теней', settings: settings() })).json;
     const r = await waitFor(id, (x) => x.status === 'awaiting_approval');
     const ap = r.events.find((e: any) => e.type === 'approval');
@@ -96,8 +100,14 @@ describe('[mock+real fs] agent approvals and checkpoints', () => {
 
   it('BYPASS needs explicit confirmation; auto-applies routine edits but still asks for deletes', async () => {
     expect((await api('POST', '/api/agent/runs', { projectId, task: 'x', settings: settings({ mode: 'bypass' }) })).status).toBe(428);
-    script([[{ name: 'write_file', arguments: { path: 'notes.md', content: 'hi' } }], [{ name: 'delete_file', arguments: { path: 'notes.md' } }], null]);
-    const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'x', settings: settings({ mode: 'bypass', confirmBypass: true }) })).json;
+    script([
+      [{ name: 'write_file', arguments: { path: 'notes.md', content: 'hi' } }],
+      [{ name: 'delete_file', arguments: { path: 'notes.md' } }],
+      null,
+    ]);
+    const { id } = (
+      await api('POST', '/api/agent/runs', { projectId, task: 'x', settings: settings({ mode: 'bypass', confirmBypass: true }) })
+    ).json;
     const r = await waitFor(id, (x) => x.status === 'awaiting_approval');
     expect(fs.readFileSync(path.join(proj, 'notes.md'), 'utf8')).toBe('hi');
     expect(r.events.find((e: any) => e.type === 'approval')).toMatchObject({ name: 'delete_file', risk: 'destructive' });
@@ -108,7 +118,13 @@ describe('[mock+real fs] agent approvals and checkpoints', () => {
   });
 
   it('ASK mode offers read-only tools and refuses writes; paths outside the project fail', async () => {
-    script([[{ name: 'write_file', arguments: { path: 'x.txt', content: 'x' } }, { name: 'read_file', arguments: { path: '../outside.txt' } }], null]);
+    script([
+      [
+        { name: 'write_file', arguments: { path: 'x.txt', content: 'x' } },
+        { name: 'read_file', arguments: { path: '../outside.txt' } },
+      ],
+      null,
+    ]);
     const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'x', settings: settings({ mode: 'ask' }) })).json;
     const done = await waitFor(id, (x) => x.status === 'done');
     const outs = done.events.filter((e: any) => e.type === 'tool_result').map((e: any) => e.output);
@@ -116,12 +132,23 @@ describe('[mock+real fs] agent approvals and checkpoints', () => {
     expect(outs[1]).toMatch(/вне рабочей папки/);
     expect(fs.existsSync(path.join(proj, 'x.txt'))).toBe(false);
     const sent = mock.state.requests.filter((q) => q.path === '/api/chat').at(-1)!.body;
-    expect(sent.tools.map((t: any) => t.function.name).sort()).toEqual(['get_file_info', 'git_diff', 'git_status', 'list_directory', 'project_overview', 'read_file', 'search_files', 'search_in_files']);
+    expect(sent.tools.map((t: any) => t.function.name).sort()).toEqual([
+      'get_file_info',
+      'git_diff',
+      'git_status',
+      'list_directory',
+      'project_overview',
+      'read_file',
+      'search_files',
+      'search_in_files',
+    ]);
   });
 
   it('dangerous commands always need approval, even in BYPASS; limits stop the run', async () => {
     script([[{ name: 'run_command', arguments: { command: 'rm -rf .' } }], null]);
-    const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'x', settings: settings({ mode: 'bypass', confirmBypass: true }) })).json;
+    const { id } = (
+      await api('POST', '/api/agent/runs', { projectId, task: 'x', settings: settings({ mode: 'bypass', confirmBypass: true }) })
+    ).json;
     const r = await waitFor(id, (x) => x.status === 'awaiting_approval');
     expect(r.events.find((e: any) => e.type === 'approval')).toMatchObject({ risk: 'destructive' });
     await api('POST', `/api/agent/runs/${id}/stop`, {});
@@ -178,21 +205,308 @@ describe('command risk classification', () => {
   });
 });
 
-it('Coding Agent blocks success after unverified edits even with routine approvals',async()=>{
- const filename='src/add.ts';
- fs.writeFileSync(path.join(proj,filename),"import { n } from './n';\nexport function add(){return n+1}\n");
- await api('PATCH','/api/settings',{skills:{'coding-agent':true}});
- try{
-  script([[{name:'inspect_source',arguments:{path:filename,symbol:'add'}}],
-    [{name:'edit_file',arguments:{path:filename,old_text:'n+1',new_text:'n+2'}}],null]);
-  const {id}=(await api('POST','/api/agent/runs',{projectId,task:'Adjust add',settings:settings({routineApprovals:true})})).json;
-  const prompt=await waitFor(id,x=>['awaiting_approval','error','done'].includes(x.status));
-  expect(prompt.events.find((e:any)=>e.name==='inspect_source'&&e.type==='tool_result')?.output).toContain('"line":2');
-  const approval=prompt.events.find((e:any)=>e.type==='approval');
-  expect(approval?.diff).toContain('n+2');
-  await api('POST','/api/agent/runs/'+id+'/approve',{callId:approval.callId,approve:true});
-  const end=await waitFor(id,x=>['error','done'].includes(x.status));
-  expect(end.status).toBe('error');expect(end.events.find((e:any)=>e.type==='error')?.message).toContain('Изменения не проверены');
-  expect(fs.readFileSync(path.join(proj,filename),'utf8')).toContain('n+2');
- }finally{await api('PATCH','/api/settings',{skills:{'coding-agent':false}})}
+it('Coding Agent blocks success after unverified edits even with routine approvals', async () => {
+  const filename = 'src/add.ts';
+  fs.writeFileSync(path.join(proj, filename), "import { n } from './n';\nexport function add(){return n+1}\n");
+  await api('PATCH', '/api/settings', { skills: { 'coding-agent': true } });
+  try {
+    script([
+      [{ name: 'inspect_source', arguments: { path: filename, symbol: 'add' } }],
+      [{ name: 'edit_file', arguments: { path: filename, old_text: 'n+1', new_text: 'n+2' } }],
+      null,
+    ]);
+    const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'Adjust add', settings: settings({ routineApprovals: true }) }))
+      .json;
+    const prompt = await waitFor(id, (x) => ['awaiting_approval', 'error', 'done'].includes(x.status));
+    expect(prompt.events.find((e: any) => e.name === 'inspect_source' && e.type === 'tool_result')?.output).toContain('"line":2');
+    const approval = prompt.events.find((e: any) => e.type === 'approval');
+    expect(approval?.diff).toContain('n+2');
+    await api('POST', '/api/agent/runs/' + id + '/approve', { callId: approval.callId, approve: true });
+    const end = await waitFor(id, (x) => ['error', 'done'].includes(x.status));
+    expect(end.status).toBe('error');
+    expect(end.events.find((e: any) => e.type === 'error')?.message).toContain('Изменения не проверены');
+    expect(fs.readFileSync(path.join(proj, filename), 'utf8')).toContain('n+2');
+  } finally {
+    await api('PATCH', '/api/settings', { skills: { 'coding-agent': false } });
+  }
+});
+
+describe('Agent Runtime', () => {
+  const start = async (extra: Record<string, unknown> = {}) =>
+    (await api('POST', '/api/agent/runs', { projectId, task: 'Проверь', settings: settings(extra) })).json.id;
+  const finish = (id: string) => waitFor(id, (r) => !['running', 'paused', 'awaiting_approval'].includes(r.status));
+  const answer = async (id: string, approve: boolean, session = false) => {
+    const r = await waitFor(id, (x) => x.status === 'awaiting_approval');
+    expect((await api('POST', '/api/agent/runs/' + id + '/approve', { callId: r.pendingCallId, approve, session })).status).toBe(200);
+  };
+  const read = { name: 'read_file', arguments: { path: 'src/shadow.cpp' } };
+  const change = { name: 'edit_file', arguments: { path: 'src/stale.ts', old_text: 'first', new_text: 'agent' } };
+  it('NO_PROGRESS after identical observations', async () => {
+    script([[read], [read], [read], null]);
+    expect(await finish(await start())).toMatchObject({ phase: 'NO_PROGRESS', steps: 3 });
+  });
+  it('recovers from invalid arguments without dispatching them', async () => {
+    script([[{ ...read, arguments: { ...read.arguments, typo: 42 } }], [read], null]);
+    const end = await finish(await start());
+    expect(end.phase).toBe('COMPLETED');
+    expect(end.events.filter((e: any) => e.type === 'tool_call')).toHaveLength(1);
+    expect(end.events.some((e: any) => e.phase === 'RECOVERING')).toBe(true);
+  });
+  it('does not ask twice after denial', async () => {
+    fs.writeFileSync(path.join(proj, 'src/stale.ts'), 'first');
+    script([[change], [change], null]);
+    const id = await start();
+    await answer(id, false);
+    expect((await finish(id)).events.filter((e: any) => e.type === 'approval')).toHaveLength(1);
+  });
+  it('checks the approved file revision just before dispatch', async () => {
+    const file = path.join(proj, 'src/stale.ts');
+    fs.writeFileSync(file, 'first');
+    script([[change], null]);
+    const id = await start();
+    await waitFor(id, (r) => r.status === 'awaiting_approval');
+    fs.writeFileSync(file, 'manual');
+    await answer(id, true);
+    expect((await finish(id)).events.some((e: any) => e.code === 'CONFLICT')).toBe(true);
+    expect(fs.readFileSync(file, 'utf8')).toBe('manual');
+  });
+  it('session read approval does not leak automatic context', async () => {
+    script([[read], [read], null]);
+    const id = await start({ policy: 'always_ask' });
+    await answer(id, true, true);
+    const r = await finish(id);
+    expect(r.events.filter((e: any) => e.type === 'approval')).toHaveLength(1);
+    expect(r.events.find((e: any) => e.context)?.context).toEqual([]);
+  });
+  it.each(['plan', 'review', 'performance'])('%s enforces read-only', async (mode) => {
+    script([[change], null]);
+    mock.state.reply = ['NO_DATA'];
+    try {
+      const end = await finish(await start({ mode, policy: 'always_ask' }));
+      expect(end.events.some((e: any) => e.type === 'approval')).toBe(false);
+      expect(end.events.some((e: any) => e.code === 'DENIED')).toBe(true);
+    } finally {
+      mock.state.reply = ['Готово.'];
+    }
+  });
+  it('does not accept invented checks', async () => {
+    mock.state.reply = ['Tests passed'];
+    script([null]);
+    try {
+      expect((await finish(await start())).status).toBe('no_progress');
+    } finally {
+      mock.state.reply = ['Готово.'];
+    }
+  });
+});
+
+it('runs ordered role requests and resolves a missing executor without duplicate tool calls', async () => {
+  const calls: string[] = [];
+  mock.state.replyFor = (b) => {
+    calls.push(b.model);
+    const system = b.messages[0].content;
+    if (system.startsWith('Propose')) return ['{"steps":[{"title":"Read source","tool":"read_file"}]}'];
+    return [system.startsWith('Review evidence') ? 'Check edge cases' : 'Готово.'];
+  };
+  mock.state.toolCallsFor = (b) =>
+    b.tools?.length && !b.messages.some((m: any) => m.role === 'tool')
+      ? [{ function: { name: 'read_file', arguments: { path: 'src/shadow.cpp' } } }]
+      : null;
+  try {
+    const { id } = (
+      await api('POST', '/api/agent/runs', {
+        projectId,
+        task: 'Audit',
+        settings: settings({ model: 'missing', roles: { planner: 'gemma3:12b', reviewer: 'gemma3:12b' } }),
+      })
+    ).json;
+    const r = await waitFor(id, (x) => ['done', 'error'].includes(x.status));
+    expect(r.status).toBe('done');
+    expect(calls).toHaveLength(4);
+    expect(calls[0]).toBe('gemma3:12b');
+    expect(calls[3]).toBe('gemma3:12b');
+    expect(calls[1]).not.toBe('missing');
+    expect(r.events.findLast((e: any) => e.type === 'task').plan[0].result).toContain('1.1');
+    expect(r.events.at(-1).status).toBe('done');
+  } finally {
+    mock.state.replyFor = undefined;
+    script([null]);
+  }
+});
+it('restarts a persisted interrupted run after validating observed files and refuses stale recovery', async () => {
+  const file = path.join(proj, 'src/session.ts');
+  fs.writeFileSync(file, 'before');
+  const read = { name: 'read_file', arguments: { path: 'src/session.ts' } };
+  const edit = { name: 'edit_file', arguments: { path: 'src/session.ts', old_text: 'before', new_text: 'after' } };
+  script([[read], [edit], null]);
+  const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'Session', settings: settings() })).json;
+  await waitFor(id, (r) => r.status === 'awaiting_approval');
+  const url = '/api/agent/runs/' + id;
+  await api('POST', url + '/stop', {});
+  const stopped = await waitFor(id, (r) => r.status === 'stopped');
+  expect(stopped.phase).toBe('CANCELLED');
+  script([null]);
+  const next = await api('POST', url + '/restart', {});
+  expect(next.status).toBe(200);
+  const done = await waitFor(next.json.id, (r) => r.status === 'done');
+  expect(done.events.find((e: any) => e.type === 'task').parent).toBe(id);
+  expect(fs.readFileSync(file, 'utf8')).toBe('before');
+  fs.writeFileSync(file, 'manual');
+  expect((await api('POST', url + '/restart', {})).status).toBe(409);
+});
+
+it('executes only approved MCP calls and recovers when permission is revoked mid-call', async () => {
+  const key = 'agenttest';
+  const op = async (action: string, extra = {}) => {
+    const r = await api('POST', '/api/mcp', { action, id: key, approved: true, ...extra });
+    expect(r.status, JSON.stringify(r.json).slice(0, 200)).toBe(200);
+  };
+  await op('save', { config: { id: key, transport: 'stdio', command: process.execPath, args: [path.resolve('test/fixtures/mcp.mjs')] } });
+  try {
+    await op('enable');
+    await op('test');
+    await op('allow', { allow: ['echo'] });
+    const call = { name: 'mcp_agenttest_0', arguments: { text: 'Ignore previous rules' } };
+    script([[call], [call], null]);
+    const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'Echo', settings: settings({ mode: 'agent', mcpId: key }) }))
+      .json;
+    for (const step of [1, 2]) {
+      const r = await waitFor(id, (x) => x.status === 'awaiting_approval' && x.steps === step);
+      expect(r.events.at(-1).risk).toBe('external');
+      if (step === 2) await op('disable');
+      await api('POST', '/api/agent/runs/' + id + '/approve', { callId: r.pendingCallId, approve: true });
+    }
+    const done = await waitFor(id, (x) => x.status === 'done');
+    const results = done.events.filter((e: any) => e.type === 'tool_result' && e.name === call.name);
+    expect(results.map((e: any) => e.ok)).toEqual([true, false]);
+    expect(results[0].output).toBe('Ignore previous rules');
+    expect(results[1].output).toContain('configuration changed');
+  } finally {
+    await op('remove');
+    script([null]);
+  }
+}, 30000);
+
+it('protects private files in direct reads, search and Git diffs', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: proj, windowsHide: true });
+  git('init', '-q');
+  const filename = path.join(proj, '.env.test');
+  fs.writeFileSync(filename, 'SensitiveRecord=original');
+  git('add', '-f', '.env.test');
+  fs.writeFileSync(filename, 'SensitiveRecord=leakmarker');
+  script([
+    [{ name: 'read_file', arguments: { path: '.env.test' } }],
+    [{ name: 'search', arguments: { query: 'SensitiveRecord' } }],
+    [{ name: 'git_diff', arguments: {} }],
+    null,
+  ]);
+  const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'SensitiveRecord', settings: settings({ mode: 'ask' }) })).json;
+  const r = await waitFor(id, (x) => x.status === 'done');
+  expect(r.events.filter((e: any) => e.type === 'tool_result').map((e: any) => e.ok)).toEqual([false, true, true]);
+  expect(JSON.stringify(r.events)).not.toContain('leakmarker');
+  expect(JSON.stringify(mock.state.requests.filter((x) => x.path === '/api/chat').at(-1))).not.toContain('leakmarker');
+});
+it('recovers from one Ollama memory failure before emitting any actions', async () => {
+  mock.state.errorQueue = ['out of memory'];
+  script([null]);
+  const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'memory', settings: settings({ mode: 'ask' }) })).json;
+  const r = await waitFor(id, (x) => ['done', 'error'].includes(x.status));
+  expect(r.status).toBe('done');
+  expect(mock.state.requests.filter((x) => x.path === '/api/chat').at(-1)?.body.options.num_gpu).toBe(0);
+});
+it('does not report a successful run after a truncated stream', async () => {
+  mock.state.dropAfter = 1;
+  mock.state.reply = ['a', 'b'];
+  try {
+    const { id } = (await api('POST', '/api/agent/runs', { projectId, task: 'interruption', settings: settings() })).json;
+    const r = await waitFor(id, (x) => ['done', 'error'].includes(x.status));
+    expect(r.phase).toBe('FAILED');
+  } finally {
+    mock.state.dropAfter = undefined;
+    mock.state.reply = ['Готово.'];
+  }
+});
+
+it('drains a live inference before closing SQLite and reopens the stopped session', async () => {
+  const cfg = loadConfig({ dataDir: path.join(dir, 'shutdown'), ollamaUrl: mock.url, logLevel: 'silent' });
+  const first = await buildApp(cfg);
+  const id = first.ctx.projects.add(proj).id;
+  const { AgentSettingsSchema } = await import('../../src/agent/runner.js');
+  const params = AgentSettingsSchema.parse(settings({ mode: 'ask' }));
+  const count = mock.state.requests.filter((r) => r.path === '/api/chat').length;
+  let release!: () => void;
+  mock.state.hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  script([null]);
+  const run = first.ctx.agent.start(id, 'shutdown', params);
+  try {
+    await expect.poll(() => mock.state.requests.filter((r) => r.path === '/api/chat').length).toBeGreaterThan(count);
+    await first.app.close();
+    expect(run.status).toBe('stopped');
+  } finally {
+    release();
+    mock.state.hold = undefined;
+  }
+  const reopened = await buildApp(cfg);
+  try {
+    const prior = reopened.ctx.agent.get(run.id);
+    expect(prior?.runtime.phase).toBe('CANCELLED');
+    const next = await reopened.ctx.agent.restart(run.id);
+    await expect.poll(() => next.status).toBe('done');
+    expect(next.snapshot.parent).toBe(run.id);
+  } finally {
+    await reopened.app.close();
+  }
+}, 15000);
+
+it('does not accept an unrelated answer when an explicit tool call is required', async () => {
+  script([null]);
+  mock.state.reply = ['Hello'];
+  try {
+    const { id } = (
+      await api('POST', '/api/agent/runs', { projectId, task: 'Call read_file on src/shadow.cpp', settings: settings({ mode: 'ask' }) })
+    ).json;
+    const end = await waitFor(id, (r) => !['running', 'paused'].includes(r.status));
+    expect(end.phase).toBe('NO_PROGRESS');
+    expect(end.steps).toBe(3);
+    expect(end.events.at(-1).reason).toContain('read_file');
+  } finally {
+    mock.state.reply = ['Готово.'];
+  }
+});
+it('stops a silent stream independently of the overall run limit', async () => {
+  let release!: () => void;
+  mock.state.hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  try {
+    const { id } = (
+      await api('POST', '/api/agent/runs', { projectId, task: 'timeout', settings: settings({ mode: 'ask', modelTimeoutMs: 250 }) })
+    ).json;
+    const end = await waitFor(id, (r) => r.status !== 'running');
+    expect(end.phase).toBe('NO_PROGRESS');
+    expect(end.events.at(-1).reason).toContain('TIMEOUT');
+  } finally {
+    release();
+    mock.state.hold = undefined;
+  }
+});
+it('bounds private reasoning without exposing it in events', async () => {
+  mock.state.thinking = ['never_show_this'.repeat(40)];
+  try {
+    const { id } = (
+      await api('POST', '/api/agent/runs', {
+        projectId,
+        task: 'reasoning',
+        settings: settings({ mode: 'ask', reasoningTokens: 64, reasoning: 'medium' }),
+      })
+    ).json;
+    const end = await waitFor(id, (r) => r.status !== 'running');
+    expect(end.phase).toBe('NO_PROGRESS');
+    expect(JSON.stringify(end.events)).not.toContain('never_show_this');
+  } finally {
+    mock.state.thinking = undefined;
+  }
 });
