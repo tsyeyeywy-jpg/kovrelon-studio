@@ -32,6 +32,8 @@ import { researchRoutes } from './routes/research.js';
 import { CuManager } from './cu/manager.js';
 import { WindowsHelper } from './cu/helper.js';
 import type { CuHelper } from './cu/types.js';
+import { McpHub } from './services/mcp.js';
+import { Plugins } from './services/plugins.js';
 import { registerSecurity } from './security.js';
 import { ConversationRepo } from './services/conversations.js';
 import { ModelService } from './services/models.js';
@@ -138,7 +140,7 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
   const indexer = new ProjectIndexer(db);
   const backups = new BackupService(db, cfg.dataDir, { everyHours: () => settings.get().backupEveryHours, keep: () => settings.get().backupKeep, dbFile: opts.dbFile });
   const cuHelper = opts.cuHelper ?? new WindowsHelper();
-  const computer = new ChatComputer(cuHelper);
+  const computer = new ChatComputer(cuHelper, { logFile: path.join(cfg.dataDir,"logs","computer.jsonl") });
   const summaries = new SummaryRepo(db);
   const kb = new KnowledgeBase(db, getClient);
   const web = new WebSearch({ enabled: () => settings.get().network.web, bases: opts.webBases });
@@ -184,8 +186,12 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
   const education = new EducationService({ dataDir: cfg.dataDir, settings: () => settings.get(), memory, research, secrets: new TokenStore(cfg.dataDir) });
   const providers = new ProviderService(settings, new TokenStore(cfg.dataDir));
   const contextEngine = new ContextEngine(db, { client: () => getClient(), models, settings: () => settings.get().contextEngine, smiPath: () => settings.get().nvidiaSmiPath });
+  const mcp=new McpHub(cfg.dataDir);
+  const plugins=new Plugins(cfg.dataDir);
+  const loaded=await Promise.allSettled([mcp.init(),plugins.init()]);
   const chat = new ChatService(repo, models, getClient, streams, uploadsDir, () => settings.get().keepAlive, {
     contextEngine,
+    extensions:(kind,key)=>kind==='mcp'?mcp.tools(key):plugins.tools(key),
     workspaces, approvals, history: fileHistory, settings: () => settings.get(), projectSkills: (id) => projects.get(id)?.settings.skills, memory, indexer, computer, summaries, extraContext,
     educationBlock: (conv) => {
       const proj = conv.projectId ? ((projects.get(conv.projectId)?.settings.skills ?? {}) as Record<string, boolean>) : {};
@@ -193,7 +199,7 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
       return education.promptFor({ enabled, education: conv.options.education, educationMode: conv.options.educationMode });
     },
   }, providers);
-  const agent = new AgentManager({ db, contextEngine, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
+  const agent = new AgentManager({ coding:()=>settings.get().skills["coding-agent"]===true,db, contextEngine, client: getClient, models, projects, history: fileHistory, memory: (id) => (projects.get(id)?.settings.memory as string | undefined) ?? null });
   const github = new GitHubService(new TokenStore(cfg.dataDir), { clientId: () => settings.get().githubClientId, avatarDir: path.join(cfg.dataDir, 'cache', 'avatars'), online: () => settings.get().network.github });
   const monitor = new HardwareMonitor({ smiPath: () => settings.get().nvidiaSmiPath, client: getClient });
   const ctx: AppContext = { cfg, db, repo, models, chat, settings, streams, media, jobs, projects, agent, github, monitor, fileHistory, approvals, workspaces, terminal: new TerminalService(), cu: new CuManager(cuHelper, { contextEngine, client: () => getClient(), models: () => models.list(), numCtx: () => settings.get().toolNumCtx }), memory, indexer, backups, computer, research, summaries, kb, web, education, providers, contextEngine, client: getClient, resetClient: () => (client = null), version: VERSION };
@@ -210,6 +216,17 @@ export async function buildApp(cfg: AppConfig, opts: { dbFile?: string; logger?:
     return reply.code(500).send({ error: redact(err.message ?? 'Internal error') });
   });
   await app.register(multipart, { limits: { fileSize: cfg.maxImageBytes, files: 1, fields: 4, fieldSize: 1024 } });
+  for(const [index,manager] of [mcp,plugins].entries()){
+    const url=index===0?'/api/mcp':'/api/plugins';
+    app.route({method:['GET','POST'],url,bodyLimit:128*1024,handler:async(req,reply)=>{
+      if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.ip))return reply.code(403).send({error:'Только локальный клиент'});
+      if(loaded[index]?.status==='rejected')return reply.code(503).send({error:'Хранилище недоступно. Проверьте локальные данные.'});
+      try{return req.method==='GET'?manager.list():await manager.manage(req.body)}
+      catch(e){return reply.code(400).send({error:index===0?'Проверьте конфигурацию, разрешения и журнал MCP':e instanceof z.ZodError?'Недопустимый манифест':(e as Error).message.slice(0,200)})}
+    }});
+  }
+  computer.legacyActive=()=>ctx.cu.isActive();
+  app.addHook('onClose',async()=>mcp.close());
   await apiRoutes(app, ctx);
   await mediaRoutes(app, ctx);
   await documentRoutes(app, ctx);

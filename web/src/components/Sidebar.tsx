@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Puzzle, MessageSquare, FolderGit2, Boxes, Image, Gauge, Settings, Stethoscope, Plus, Search, Archive, MoreHorizontal, Pin, Folder, Trash2, Pencil, Download, ArchiveRestore, Brain, BookOpen, Swords, Library, MousePointerClick, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, GitBranch, CheckCircle2, RefreshCw, ExternalLink, FileCode2, FolderOpen, FileText, Clapperboard, MoreVertical, GraduationCap } from 'lucide-react';
+import { Cable, Blocks, History, Puzzle, MessageSquare, FolderGit2, Boxes, Image, Gauge, Settings, Stethoscope, Plus, Search, Archive, MoreHorizontal, Pin, Folder, Trash2, Pencil, Download, ArchiveRestore, Brain, BookOpen, Swords, Library, MousePointerClick, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, GitBranch, CheckCircle2, RefreshCw, ExternalLink, FileCode2, FolderOpen, FileText, Clapperboard, MoreVertical, GraduationCap } from 'lucide-react';
 import { useApp, type View } from '../store';
 import { useT, type TKey } from '../lib/i18n';
 import { relTime } from '../lib/format';
@@ -11,14 +11,16 @@ import { confirmDialog, promptDialog } from './Dialogs';
 type Icon = typeof MessageSquare;
 /** Phase 127: main sections in a logical order; less frequent tools are under «Ещё». */
 const MAIN: { view: View; icon: Icon; key?: TKey; label?: string }[] = [
+  { view:'computer',icon:MousePointerClick,label:'Computer User' },
   { view: 'chat', icon: MessageSquare, key: 'nav.chats' },
   { view: 'projects', icon: FolderGit2, key: 'nav.projects' },
   { view: 'models', icon: Boxes, key: 'nav.models' },
-  { view: 'computer', icon: MousePointerClick, label: 'Computer Use' },
+  { view:'mcp',icon:Cable,label:'MCP-серверы' },
+  { view:'plugins',icon:Blocks,label:'Плагины' },
+  { view:'cu-history',icon:History,label:'История действий' },
   { view: 'education', icon: GraduationCap, label: 'Учёба и тесты' },
   { view: 'skills', icon: Puzzle, key: 'nav.skills' },
-  { view: 'images', icon: Image, label: 'Изображения' },
-  { view: 'media', icon: Clapperboard, key: 'nav.media' },
+  { view:'settings',icon:Settings,key:'nav.settings' },
 ];
 const MORE: { view: View; icon: Icon; key?: TKey; label?: string }[] = [
   { view: 'github', icon: GitBranch, key: 'nav.github' },
@@ -28,7 +30,8 @@ const MORE: { view: View; icon: Icon; key?: TKey; label?: string }[] = [
   { view: 'arena', icon: Swords, key: 'nav.arena' },
   { view: 'prompts', icon: Library, key: 'nav.prompts' },
   { view: 'diagnostics', icon: Stethoscope, key: 'nav.diagnostics' },
-  { view: 'settings', icon: Settings, key: 'nav.settings' },
+  { view: 'images', icon: Image, label: 'Изображения' },
+  { view: 'media', icon: Clapperboard, key: 'nav.media' },
 ];
 
 /**
@@ -49,7 +52,7 @@ export function Sidebar() {
       <nav className="flex w-[64px] shrink-0 flex-col items-center gap-1 border-r border-line-soft bg-panel/60 py-3" aria-label="Main">
         <button className="mb-2" onClick={() => togglePanel('left')} title="Развернуть панель (Ctrl+[)"><Logo size={30} /></button>
         <div className="side-scroll flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2">
-          {[...MAIN, ...MORE.filter((n) => n.view !== 'settings')].map((n) => (
+          {[...MAIN.filter(n=>n.view!=='settings'),...MORE].map((n) => (
             <button key={n.view} className="top-icon h-10 w-10" aria-current={view === n.view ? 'page' : undefined} aria-pressed={view === n.view} title={label(n)} onClick={() => setView(n.view)}>
               <n.icon size={19} strokeWidth={1.75} />
             </button>

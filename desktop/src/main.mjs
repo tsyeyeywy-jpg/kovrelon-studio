@@ -577,9 +577,9 @@ function ensureOverlay(kind) {
   return w;
 }
 function dipFrame(frame) {
-  const dpi = Number(frame.dpi) > 0 ? Number(frame.dpi) : 96;
-  const s = 96 / dpi;
-  return { x: Math.round(Number(frame.x) * s), y: Math.round(Number(frame.y) * s), width: Math.max(40, Math.round(Number(frame.width) * s)), height: Math.max(40, Math.round(Number(frame.height) * s)) };
+  const {x,y}=screen.screenToDipPoint({x:Math.round(frame.x),y:Math.round(frame.y)});
+  const scale=96/(Number(frame.dpi)||96);
+  return {x,y,width:Math.max(40,Math.round(frame.width*scale)),height:Math.max(40,Math.round(frame.height*scale))};
 }
 async function cuApi(pathname, body) {
   await fetch(`${origin()}${pathname}`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) });
@@ -640,28 +640,34 @@ function hideCursor() {
 }
 function showCursor(aim) {
   const w = ensureOverlay('cursor');
-  const dpi = Number(aim.dpi) > 0 ? Number(aim.dpi) : 96;
-  const s = 96 / dpi;
-  const x = Math.round(Number(aim.x) * s);
-  const y = Math.round(Number(aim.y) * s);
+  const {x,y}=screen.screenToDipPoint({x:Math.round(aim.x), y:Math.round(aim.y)});
   w.setBounds({ x, y, width: 28, height: 28 });
   presentOverlay(w);
   w.setIgnoreMouseEvents(true, { forward: true });
 }
+let cursorPending=false;
 async function pollAim() {
+  if(cursorPending)return;
   if (!cuOverlay.conversationId) return hideCursor();
+  const id=cuOverlay.conversationId;
+  cursorPending=true;
   try {
-    const r = await fetch(`${origin()}/api/cu/status`, { headers: { 'x-nexus-client': '1' }, signal: AbortSignal.timeout(1500) });
+    const r = await fetch(`${origin()}/api/cu/cursor?id=${encodeURIComponent(id)}`, { headers: { 'x-nexus-client': '1' }, signal: AbortSignal.timeout(1500) });
     if (!r.ok) return;
     const j = await r.json();
-    const chats = j?.chat?.chats ?? [];
-    const mine = chats.find((c) => c.conversationId === cuOverlay.conversationId);
-    const aim = mine?.aim;
+    if(id!==cuOverlay.conversationId)return;
+    if(j.escRelease){
+      setShortcut(CU_ESC_KEY,false,'Esc');
+      await fetch(origin()+'/api/cu/esc-ack',{method:'POST',headers:{'x-nexus-client':'1','content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(400)});
+      return;
+    }
+    if(escWanted && j.running)setShortcut(CU_ESC_KEY,true,'Esc');
+    const aim=j?.aim;
     if (aim && Number.isFinite(Number(aim.x)) && Number.isFinite(Number(aim.y))) showCursor(aim);
     else hideCursor();
   } catch {
-    /* status can lag a click; the next poll retries */
-  }
+    hideCursor();
+  }finally{cursorPending=false}
 }
 function startAimWatch() {
   if (cuOverlay.aimTimer) return;
@@ -704,7 +710,9 @@ ipcMain.handle('nexus:cuOverlayCommand', async (e, cmd) => {
 // actually controlling a window, so Esc keeps working normally in every other program otherwise.
 const CU_STOP_KEY = 'CommandOrControl+Shift+F12';
 const CU_ESC_KEY = 'Escape';
+let escWanted=false;
 async function cuEmergencyStop(how) {
+  escWanted=false;
   try {
     const response = await fetch(`${origin()}/api/cu/stop`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
     if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -724,10 +732,27 @@ function setShortcut(key, on, how) {
   if (!on && globalShortcut.isRegistered(key)) globalShortcut.unregister(key);
   return true;
 }
+// A task can outlive its renderer view. Keep the emergency shortcut until the server is idle.
+let armRevision=0, armTimer;
+async function releaseStopWhenIdle(revision){
+  if(revision!==armRevision || !globalShortcut.isRegistered(CU_STOP_KEY))return;
+  let active;
+  try{
+    const r=await fetch(origin()+'/api/cu/active',{headers:{'x-nexus-client':'1'},signal:AbortSignal.timeout(1500)});
+    active=r.ok && (await r.json()).active;
+  }catch{active=false}
+  if(revision!==armRevision)return;
+  if(active)armTimer=setTimeout(()=>void releaseStopWhenIdle(revision),1000);
+  else setShortcut(CU_STOP_KEY,false,'Ctrl+Shift+F12');
+}
 handle('nexus:cuArm', async (on, opts) => {
-  setShortcut(CU_STOP_KEY, !!on, 'Ctrl+Shift+F12');
+  clearTimeout(armTimer);
+  armRevision++;
+  if(on)setShortcut(CU_STOP_KEY,true,'Ctrl+Shift+F12');
+  else void releaseStopWhenIdle(armRevision);
   // Esc is armed only while the AI is acting (opts.esc) — never while Computer Use is just enabled.
-  setShortcut(CU_ESC_KEY, !!on && !!opts?.esc, 'Esc');
+  escWanted=!!on && !!opts?.esc;
+  setShortcut(CU_ESC_KEY, escWanted, 'Esc');
   return { esc: globalShortcut.isRegistered(CU_ESC_KEY), stop: globalShortcut.isRegistered(CU_STOP_KEY) };
 });
 // 0.8 updates: run an installer the server downloaded and verified (SHA-256) into data/updates.
@@ -799,6 +824,8 @@ app.on('before-quit', (e) => {
   if (quitting) return;
   quitting = true;
   hideCuOverlay();
+  clearTimeout(armTimer);
+  armRevision++;
   globalShortcut.unregisterAll();
   tray?.destroy();
   tray = null;

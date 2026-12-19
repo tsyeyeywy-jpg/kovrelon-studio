@@ -4,8 +4,7 @@ data/
 .env
 .env.*
 dist/
-!web/dist/
-!server/dist/
+desktop/release-*/
 
 # build outputs and local data
 desktop/bundle/

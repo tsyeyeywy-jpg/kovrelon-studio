@@ -107,7 +107,13 @@ export async function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       const raw = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
       const sent = new Set(Object.keys(raw));
       for (const k of Object.keys(body) as (keyof typeof body)[]) if (!sent.has(k)) delete body[k];
+      const prev=settings.get().computerUse;
       const s = settings.update(body, raw);
+      if(body.computerUse && ((prev.enabled && !s.computerUse.enabled) || prev.confirm!==s.computerUse.confirm ||
+        prev.apps.some(app=>!s.computerUse.apps.includes(app)))){
+        ctx.computer.revoke();
+        ctx.cu.stop('Изменены права управления компьютером');
+      }
       ctx.resetClient();
       if (body.pauseBackground !== undefined) ctx.jobs.setPaused(body.pauseBackground);
       return { ...s, effectiveOllamaUrl: ctx.client().baseUrl };

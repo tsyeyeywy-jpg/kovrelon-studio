@@ -9,6 +9,7 @@ import { computeMetrics } from '../agent/analysis.js';
 import { unifiedDiff } from '../lib/diff.js';
 import { redact } from '../lib/redact.js';
 import type { FileHistory } from './history.js';
+import {fileLanguage,extractDeps,extractSymbols} from '../projects/indexer.js';
 import { projectOverview, overviewText } from './context.js';
 import { makeDocx, makePdf, makeXlsx, parseTable } from './docgen.js';
 import { zip } from './zip.js';
@@ -139,7 +140,7 @@ const T = (name: string, description: string, properties: Record<string, unknown
 });
 const P = (description: string, type = 'string') => ({ type, description });
 
-const analysisOnly = new Set(['read_perf_log', 'compute_metrics', 'compare_builds', 'propose_patch', 'apply_patch', 'run_build']);
+const analysisOnly = new Set(['inspect_source','read_perf_log', 'compute_metrics', 'compare_builds', 'propose_patch', 'apply_patch', 'run_build']);
 const patchSchema = z.object({ path: relPath, old_text: z.string().min(1).max(50000), new_text: z.string().max(50000) });
 type Patch = z.infer<typeof patchSchema> & { expectedSha?: string };
 
@@ -152,6 +153,18 @@ async function patchPreview(ws: Workspace, a: Patch) {
 }
 
 const SPECS: ToolSpec<any>[] = [
+  {
+    name:'inspect_source',group:'read',
+    def:T('inspect_source','List symbols with line numbers and dependencies in one file. Optional symbol filter.',{path:P('File'),symbol:P('Symbol name')},['path']),
+    schema:z.object({path:relPath,symbol:z.string().max(128).optional()}),
+    risk:()=>safeR,
+    async run(a,{scope:{ws},outputBudget}){
+      const file=await ws.read(a.path,512*1024);
+      const lang=fileLanguage(file.path);
+      const symbols=extractSymbols(lang,file.content).filter(s=>!a.symbol||s.name.toLowerCase().includes(a.symbol.toLowerCase()));
+      return ok(JSON.stringify({path:file.path,lang,dependencies:extractDeps(lang,file.content),symbols:symbols.slice(0,100)}).slice(0,outputBudget));
+    },
+  },
   ...['propose_patch', 'apply_patch'].map((name): ToolSpec<Patch> => ({
     name, group: 'write',
     def: T(name, name === 'propose_patch' ? 'Preview an exact replacement without writing.' : 'Request approval for a single exact replacement with a diff.',

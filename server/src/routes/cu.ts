@@ -6,7 +6,10 @@ import { openSse } from '../lib/sse.js';
 export async function cuRoutes(app: FastifyInstance, ctx: AppContext) {
   const cu = ctx.cu;
 
+  app.get('/api/cu/active',async()=>({active:ctx.computer.armed.size>0 || cu.isActive()}));
   app.get('/api/cu/status', async () => ({ platform: process.platform, available: cu.available, ...cu.status(), chat: ctx.computer.status(), enabled: ctx.settings.get().computerUse.enabled }));
+  app.post('/api/cu/esc-ack',async req=>({ok:ctx.computer.escAck(z.object({id:z.string().max(64)}).parse(req.body).id)}));
+  app.get('/api/cu/cursor',async req=>ctx.computer.cursorState(z.object({id:z.string().max(64)}).parse(req.query).id));
   /** Forget windows approved in chats (all, or one chat). */
   app.post('/api/cu/revoke', async (req) => {
     const b = z.object({ conversationId: z.string().max(64).optional() }).strict().parse(req.body ?? {});
@@ -81,6 +84,7 @@ export async function cuRoutes(app: FastifyInstance, ctx: AppContext) {
       .parse(req.body);
     if (b.mode !== 'observe' && !b.task.trim()) return reply.code(400).send({ error: 'Опишите задачу' });
     try {
+      if(ctx.computer.armed.size)return reply.code(409).send({error:'Уже выполняется задача Computer User'});
       return await cu.start({ mode: b.mode, model: b.model, task: b.task, hwnds: b.windows, maxSteps: b.maxSteps, maxMinutes: b.maxMinutes });
     } catch (e) {
       return reply.code(409).send({ error: (e as Error).message });

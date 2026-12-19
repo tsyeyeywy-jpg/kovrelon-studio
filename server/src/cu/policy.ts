@@ -14,10 +14,10 @@ export interface CuVerdict {
 /** Programs where typed text or keys can run commands. */
 const SHELLS = /^(cmd|powershell|pwsh|windowsterminal|wt|conhost|bash|wsl|mintty|alacritty|wezterm-gui|putty|regedit|mmc|taskmgr)(\.exe)?$/i;
 /** Words on buttons and menu items whose effect is hard to undo or reaches other people. */
-const SENSITIVE_NAMES = /(delete|remove|erase|discard|uninstall|format|send|submit|publish|post|share|pay|purchase|buy|order|checkout|transfer|confirm|accept|agree|install|allow|grant|sign in|log ?in|sign out|log ?out|save as|overwrite|replace|reset|restore|shutdown|restart|удал|стер|отправ|опубликов|подел|оплат|купи|заказ|перев|подтверд|приня|соглас|установ|разреш|войти|выйти|сохранить как|перезапис|замени|сброс|восстанов|выключ|перезагр|видал|надісл|сплат|підтверд|встанов|дозвол|увійти|вийти)/i;
+const SENSITIVE_NAMES = /(bank|security|password|private|credit|payment|account|credential|permission|personal|банк|безопасн|парол|личны|конфиденц|плат[её]ж|реквизит|доступ|уч[её]тн|close|закрыть|закрити|turn in|hand in|сдать|здати|delete|remove|erase|discard|uninstall|format|send|submit|publish|post|share|pay|purchase|buy|order|checkout|transfer|confirm|accept|agree|install|allow|grant|sign in|log ?in|sign out|log ?out|save as|overwrite|replace|reset|restore|shutdown|restart|удал|стер|отправ|опубликов|подел|оплат|купи|заказ|перев|подтверд|приня|соглас|установ|разреш|войти|выйти|сохранить как|перезапис|замени|сброс|восстанов|выключ|перезагр|видал|надісл|сплат|підтверд|встанов|дозвол|увійти|вийти)/i;
 /** Key combinations that act on the system rather than on the approved window. */
 const SYSTEM_KEYS = /(^|\+)(win|meta|super|cmd)(\+|$)|ctrl\+alt\+(del|delete|end)|ctrl\+shift\+esc|alt\+tab|alt\+esc|alt\+f4/i;
-const DANGEROUS_KEYS = /(^|\+)(enter|return|delete|del)$|ctrl\+(s|w|q|p|enter|d|delete)$|shift\+delete/i;
+const DANGEROUS_KEYS = /(^|\+)(enter|return|delete|del|space)$|ctrl\+(shift\+)?(s|w|q|p|enter|d|delete|f4|v)$|shift\+delete/i;
 
 export function classifyAction(mode: CuMode, win: CuWindow, action: CuAction, el?: CuElement): CuVerdict {
   if (mode === 'observe') return { risk: 'blocked', reason: 'Режим «Наблюдение»: действия выключены' };
@@ -25,7 +25,7 @@ export function classifyAction(mode: CuMode, win: CuWindow, action: CuAction, el
   if ('element' in action && action.element !== undefined && !el) return { risk: 'blocked', reason: `Элемента #${action.element} нет в последнем снимке окна` };
   if (action.type === 'type') {
     if (el?.password) return { risk: 'blocked', reason: 'Поле пароля: вводите пароли сами, Kovrelon их не набирает' };
-    if (el && /(login|sign in|username|e-?mail|войти|логин|почт)/i.test(`${el.name} ${el.role}`))
+    if (el && /(login|sign in|username|e-?mail|войти|логин|почт|карты|card|cvv|passport|паспорт|банк|payment|security|безопасн)/i.test(`${el.name} ${el.role}`))
       return { risk: 'sensitive', reason: 'Поле входа: подтвердите ввод сами, Kovrelon не входит в аккаунты автоматически' };
     if (action.text.length > 4000) return { risk: 'blocked', reason: 'Слишком длинный текст для ввода (больше 4000 символов)' };
     if (SHELLS.test(win.process)) return { risk: 'sensitive', reason: `Ввод в ${win.process}: текст может выполниться как команда` };
@@ -34,6 +34,7 @@ export function classifyAction(mode: CuMode, win: CuWindow, action: CuAction, el
   }
   if (action.type === 'key') {
     const k = action.keys.replace(/\s+/g, '').toLowerCase();
+    if (/^win(\+(e|d|left|right|up|down))?$/.test(k)) return {risk:'sensitive',reason:'Системная клавиша Windows'};
     if (SYSTEM_KEYS.test(k)) return { risk: 'blocked', reason: `Системное сочетание ${action.keys} запрещено` };
     if (SHELLS.test(win.process)) return { risk: 'sensitive', reason: `Клавиши в ${win.process}` };
     if (DANGEROUS_KEYS.test(k)) return { risk: 'sensitive', reason: `${action.keys} может отправить, сохранить или удалить` };

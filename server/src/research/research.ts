@@ -157,6 +157,7 @@ function parseList(text: string, max: number): string[] {
 /** Heuristic for "Automatic search": questions that need current or external facts. */
 export function wantsSearch(q: string): boolean {
   const s = q.toLowerCase();
+  if (/загугли|погода в/.test(s)) return true;
   if (s.length < 12) return false;
   if (/https?:\/\//.test(s)) return true;
   if (/(найди|поищи|загугли|погугли|search|look up|источник|ссылк|документац|docs?\b|официальн|последн|актуальн|текущ|сейчас|новост|latest|current|today|сегодня|в 20\d\d|20\d\d год|версия|version|release|релиз|цена|стоит|price|сколько стоит|кто такой|who is|что нового|changelog|deprecated|устарел)/.test(s)) return true;

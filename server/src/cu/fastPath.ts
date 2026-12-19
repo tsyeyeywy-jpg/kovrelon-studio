@@ -28,6 +28,7 @@ export function directNavigation(text:string):string|null {
     }catch{return null}
   }
   if (t.includes('://'))return null;
+  if (/^(открой|перейди на|open) (?:youtube(?:\.com)?|ютуб)[.!]?$/iu.test(t))return 'https://www.youtube.com/';
   const sites=[
     [/(?:^|\s)(?:на\s*урок[еі]?|naurok)(?=\s|$|[.!])/iu,'https://naurok.com.ua/test/join'],
     [/(?:^|\s)(?:все\s*осв[іи]т[іиауеы]|vseosvita)(?=\s|$|[.!])/iu,'https://vseosvita.ua/go'],
@@ -73,9 +74,10 @@ export async function runFastCuTask(
   const launched = await run('computer_launch', {url});
   if (!launched.ok) return { ok: false, summary: launched.output, steps };
   let summary=task.query ? `Запрос «${task.query}» передан браузеру.` : `Адрес ${new URL(url).hostname} передан браузеру. Загрузка страницы не проверена.`;
+  if (/Проверка: страница загружена/.test(launched.output)) summary='Адрес подтверждён: '+url;
   if (task.scroll) {
     const scrolled = await run('computer_scroll', { direction: task.scroll, amount: 5 });
-    if (!scrolled.ok) return { ok: false, summary: scrolled.output, steps };
+    if (!scrolled.ok || scrolled.output.startsWith("NO_CHANGE")) return { ok: false, summary: scrolled.output, steps };
     summary+=' '+scrolled.output.split('\n')[0];
   }
   return {ok:true,summary,steps};

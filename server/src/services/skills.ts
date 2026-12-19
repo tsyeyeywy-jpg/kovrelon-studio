@@ -68,6 +68,7 @@ export interface SkillEnv {
 
 const SKILL_META: Record<string, { category: string; capabilities: SkillCapability[] }> = {
   'file-creator': { category: 'Файлы', capabilities: ['tools'] },
+  'coding-agent': { category:'Код', capabilities:['tools'] },
   'code-editor': { category: 'Код', capabilities: ['tools'] },
   'project-analyzer': { category: 'Код', capabilities: ['tools'] },
   'document-generator': { category: 'Документы', capabilities: ['tools'] },
@@ -102,11 +103,12 @@ export function builtinSkills(env: SkillEnv, enabled: Record<string, boolean>, c
     : { status: 'needs_setup' as const, detail: 'Нет установленной модели с capability "tools". Без неё доступен только ручной режим (сохранение кода кнопкой).' };
   const S = (s: Omit<SkillInfo, 'enabled' | 'builtin' | 'category' | 'capabilities' | 'modelWarning'>): SkillInfo => {
     const meta = SKILL_META[s.id] ?? { category: 'Прочее', capabilities: [] as SkillCapability[] };
-    const info = { ...s, ...meta, enabled: enabled[s.id] ?? true, builtin: true, modelWarning: null as string | null };
+    const info = { ...s, ...meta, enabled: enabled[s.id] ?? (s.id!=='coding-agent'), builtin: true, modelWarning: null as string | null };
     info.modelWarning = modelCapabilityWarning(info, currentModel ?? null);
     return info;
   };
   return [
+    S({id:'coding-agent',name:'Coding Agent',description:'Исследование проекта, план, патч, тесты и ревью. После правок требуется успешная проверка.',tools:['read_file','search_in_files','git_status','git_diff','edit_file','run_command'],requires:['tools'],permissions:['Подтверждение правок и команд','Только подключённые папки'],where:'Проекты → Агент → agent или build',...toolsReady}),
     S({ id: 'file-creator', name: 'File Creator', description: 'Создание, копирование, перемещение и переименование файлов и папок в рабочей папке.', tools: SKILL_TOOLS['file-creator']!, requires: ['tools'], permissions: ['Запись только внутри рабочей папки', 'Удаление — всегда с подтверждением', 'Прежние версии сохраняются в истории'], where: 'Чат, Проекты', ...toolsReady }),
     S({ id: 'code-editor', name: 'Code Editor', description: 'Точечные правки кода (edit_file) с diff и откатом; редактор Monaco в «Проектах».', tools: SKILL_TOOLS['code-editor']!, requires: ['tools'], permissions: ['Правки в проектах показываются как diff перед применением (режим «Спрашивать»)'], where: 'Чат, Проекты', ...toolsReady }),
     S({ id: 'project-analyzer', name: 'Project Analyzer', description: 'Обзор проекта из реальных файлов: стек, сборка, зависимости, точки входа, связи; чтение и поиск.', tools: SKILL_TOOLS['project-analyzer']!, requires: ['tools'], permissions: ['Только чтение'], where: 'Чат, Проекты', ...toolsReady }),

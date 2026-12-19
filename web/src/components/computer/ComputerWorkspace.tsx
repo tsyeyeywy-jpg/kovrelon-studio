@@ -44,7 +44,7 @@ function Fold({ title, open, onToggle, children }: { title: string; open: boolea
  * (the user asked for desktop control and a window or action tool has started). The setting
  * and an ordinary streaming answer do not open it. The panel never captures the screen.
  */
-export function ComputerWorkspace() {
+export function ComputerWorkspace({controllerOnly=false,status,planning=false}:{controllerOnly?:boolean;status?:CuChatStatus|null;planning?:boolean}={}) {
   const enabled = useApp((s) => !!s.settings?.computerUse?.enabled);
   const maxActions = useApp((s) => s.settings?.computerUse?.maxActions ?? 25);
   const currentId = useApp((s) => s.currentId);
@@ -52,7 +52,8 @@ export function ComputerWorkspace() {
   const streamId = useApp((s) => s.stream?.streamId ?? null);
   const messages = useApp((s) => s.messages);
   const toast = useApp((s) => s.toast);
-  const [st, setSt] = useState<CuChatStatus | null>(null);
+  const [snapshot, setSt] = useState<CuChatStatus | null>(null);
+  const st=controllerOnly?status:snapshot;
   const [open, setOpen] = useState(true);
   const [tick, setTick] = useState(0);
   const [fit, setFit] = useState(true);
@@ -64,6 +65,7 @@ export function ComputerWorkspace() {
   const acting = streaming && sessionOn;
 
   useEffect(() => {
+    if(controllerOnly)return;
     if (!enabled) return setSt(null);
     let alive = true;
     const load = () => api.cuStatus().then((r) => alive && setSt(r.chat ?? null)).catch(() => {});
@@ -73,17 +75,18 @@ export function ComputerWorkspace() {
       alive = false;
       if (h) clearInterval(h);
     };
-  }, [enabled, streaming, currentId]);
+  }, [enabled, streaming, currentId, controllerOnly]);
 
   useEffect(() => {
-    void desktop()?.cuArm?.(sessionOn, { esc: acting })?.catch?.(() => {});
-  }, [sessionOn, acting]);
+    void desktop()?.cuArm?.(sessionOn || planning, { esc: acting || planning })?.catch?.(() => {});
+    return ()=>{if(sessionOn||planning)void desktop()?.cuArm?.(false,{esc:false})?.catch?.(()=>{})};
+  }, [sessionOn, acting, planning]);
 
   useEffect(() => () => { void desktop()?.cuOverlay?.({ on: false }); }, []);
 
   const pending = useMemo(() => {
     const m = [...messages].reverse().find((x) => x.role === 'assistant');
-    const s = m?.steps?.find((x) => x.kind === 'tool' && x.status === 'awaiting_approval' && x.name.startsWith('computer_'));
+    const s = m?.steps?.find((x) => x.kind === 'tool' && x.status === 'awaiting_approval' && /^(computer_|browser_)/.test(x.name));
     return s && s.kind === 'tool' ? s : null;
   }, [messages]);
 
@@ -133,7 +136,7 @@ export function ComputerWorkspace() {
     return () => clearInterval(h);
   }, [mine?.paused]);
 
-  if (!sessionOn || !st || !mine || !currentId) return null;
+  if (controllerOnly || !sessionOn || !st || !mine || !currentId) return null;
 
   const stop = async () => {
     await api.cuStop().then(() => toast('ok', 'Остановлено')).catch((e) => toast('error', (e as Error).message));

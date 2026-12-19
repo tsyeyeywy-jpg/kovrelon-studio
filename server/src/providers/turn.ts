@@ -179,7 +179,7 @@ export async function runProviderTurn(providers: ProviderService, host: TurnHost
   try {
     if (tp.active && spec.tools && host.tools) {
       if (authorized && host.tools.computer) {
-        host.tools.computer.begin(conversationId, ac);
+        host.tools.computer.arm(conversationId, ac,{goal:lastUser?.content??"",maxMinutes:st?.computerUse.maxMinutes},st?.computerUse.engine);
         cuBegan = true;
       }
       host.tools.history.beginCheckpoint(conversationId, assistant.id, (lastUser?.content || 'Изменения ИИ').replace(/\s+/g, ' ').trim().slice(0, 80));
@@ -191,7 +191,7 @@ export async function runProviderTurn(providers: ProviderService, host: TurnHost
         client,
         request,
         scope: tp.scope,
-        tools: tp.names,
+        tools: authorized?[]:tp.names,
         policy: tp.policy,
         native: true,
         maxSteps: st?.toolMaxSteps ?? 8,

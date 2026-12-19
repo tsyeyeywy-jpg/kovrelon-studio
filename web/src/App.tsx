@@ -24,6 +24,8 @@ const MemoryPage = lazy(() => import('./pages/MemoryPage'));
 const KnowledgePage = lazy(() => import('./pages/KnowledgePage'));
 const ArenaPage = lazy(() => import('./pages/ArenaPage'));
 const PromptsPage = lazy(() => import('./pages/PromptsPage'));
+const ExtensionsPage=lazy(()=>import('./pages/ExtensionsPage'));
+const ComputerHistory=lazy(()=>import('./pages/ComputerHistory'));
 const ComputerPage = lazy(() => import('./pages/ComputerPage'));
 const EducationPage = lazy(() => import('./pages/EducationPage'));
 
@@ -84,6 +86,8 @@ export function App() {
             {view === 'knowledge' && <KnowledgePage />}
             {view === 'arena' && <ArenaPage />}
             {view === 'prompts' && <PromptsPage />}
+            {(view==='mcp'||view==='plugins')&&<ExtensionsPage key={view} kind={view}/>}
+            {view==='cu-history'&&<ComputerHistory/>}
             {view === 'computer' && <ComputerPage />}
             {view === 'education' && <EducationPage />}
           </Suspense>

@@ -1,4 +1,6 @@
+param([switch]$ComputerUser6)
 $ErrorActionPreference = 'Stop'
+$output = if ($ComputerUser6) {'release-cu6'} else {'release-studio'}
 Push-Location -LiteralPath $PSScriptRoot
 try {
     if (!(Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path 'data\rust-tools\cargo\bin\cargo.exe')) {
@@ -18,9 +20,10 @@ try {
     Copy-Item -LiteralPath src,build,scripts,package.json -Destination studio-pack -Recurse -Force
     $electronVersion = (Get-Content node_modules/electron/package.json -Raw | ConvertFrom-Json).version
     Set-Location studio-pack
-    Invoke-StudioBuildStep ../node_modules/.bin/electron-builder.cmd --win --x64 --dir --config.directories.output=../release-studio "--config.electronVersion=$electronVersion" --config.electronDist=../node_modules/electron/dist
+    Invoke-StudioBuildStep ../node_modules/.bin/electron-builder.cmd --win --x64 --dir "--config.directories.output=../$output" "--config.electronVersion=$electronVersion" --config.electronDist=../node_modules/electron/dist
     Set-Location ..
-    Invoke-StudioBuildStep node scripts/installer.mjs --studio --fast
+    if ($ComputerUser6) { Invoke-StudioBuildStep node scripts/installer.mjs --cu6 --fast }
+    else { Invoke-StudioBuildStep node scripts/installer.mjs --studio --fast }
 } finally {
     Pop-Location
 }

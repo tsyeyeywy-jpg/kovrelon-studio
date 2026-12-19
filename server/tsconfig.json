@@ -6,6 +6,7 @@
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
+    "allowJs": true,
     "noUncheckedIndexedAccess": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -14,5 +15,5 @@
     "types": ["node"]
   },
   "include": ["src"],
-  "exclude": ["src/tools/cuBench.ts","src/cu/browsers.ts","src/cu/windowRegistry.ts"]
+  "exclude": ["src/tools/cuBench.ts"]
 }

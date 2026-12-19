@@ -103,6 +103,7 @@ export function normalizeUrl(raw: string): { ok: true; url: string } | { ok: fal
 
 /** Compare what the address bar shows with a target URL (Chromium hides https:// and a trailing slash). */
 export function sameUrl(shown: string, target: string): boolean {
+  if(/^http:\/\//i.test(shown.trim()) && /^https:\/\//i.test(target.trim()))return false;
   const k = (x: string) => {
     let s = String(x ?? '').trim();
     if (!s) return '';

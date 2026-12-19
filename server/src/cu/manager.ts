@@ -261,19 +261,25 @@ export class CuManager extends EventEmitter {
       { role: 'user', content: `Задача: ${s.task}` },
     ];
     const options = await this.deps.contextEngine.placementFor(s.model, this.deps.numCtx());
-    let cur = 0;
+    let cur = 0,missing=0;
     while (this.isActive()) {
       if (s.steps >= s.maxSteps) return this.finish(`Достигнут предел действий (${s.maxSteps}). Задача может быть не завершена.`);
       if (!(await this.gate())) return;
+      // Keep complete recent tool exchanges, even when a model omitted a call.
+      while(msgs.length>18){
+        const end=msgs.findIndex((m,i)=>i>=2 && m.role==='tool');
+        if(end<0)break;
+        msgs.splice(2,end-1);
+      }
       const snap = await this.snap(s.windows[cur]!, cur);
       // Only the latest image is kept in the conversation (memory and context).
       for (const m of msgs) if (m.images) (delete m.images, (m.content += '\n[старый снимок опущен]'));
       msgs.push({ role: 'user', content: describe(snap, cur), images: snap.png ? [snap.png] : undefined });
       let content = '';
       let calls: ToolCall[] = [];
-      for await (const ch of this.deps.client().chat({ model: s.model, messages: msgs, tools: native ? TOOLS : undefined, options }, this.abort!.signal)) {
+      for await (const ch of this.deps.client().chat({ model: s.model, messages: msgs, tools: native ? TOOLS : undefined, options: {...options,num_predict:384} }, this.abort!.signal)) {
         content += ch.message?.content ?? '';
-        if (ch.message?.tool_calls?.length) calls = calls.concat(ch.message.tool_calls);
+        if (ch.message?.tool_calls?.length){calls=ch.message.tool_calls;break}
       }
       if (!this.isActive()) return;
       let source = 'native';
@@ -281,12 +287,16 @@ export class CuManager extends EventEmitter {
         const parsed = parseTextToolCalls(content, NAMES);
         if (parsed.calls.length) (calls = parsed.calls.map((c) => ({ function: c }))), (source = 'text');
       }
-      if (content.trim()) this.push({ kind: 'model', text: content.trim().slice(0, 1500) });
-      if (!calls.length) return this.finish(content.trim() ? `Модель закончила без cu_done: ${content.trim().slice(0, 400)}` : 'Модель не предложила действие');
+      if(!calls.length){
+        if(++missing>2)return this.fail(Error('Модель не предложила исполнимое действие'));
+        msgs.push({role:'user',content:'Верни один вызов инструмента или cu_done. Не описывай план.'});
+        continue;
+      }
+      missing=0;
       const call = calls[0]!;
       // A pause pressed while the model was thinking holds its action until resume.
       if (!(await this.gate())) return;
-      msgs.push({ role: 'assistant', content, tool_calls: source === 'native' ? [call] : undefined });
+      msgs.push({ role: 'assistant', content:'', tool_calls: source === 'native' ? [call] : undefined });
       s.steps++;
       const result = await this.handleCall(call.function.name, call.function.arguments ?? {}, snap, cur, (i) => (cur = i));
       if (result === 'done') return;

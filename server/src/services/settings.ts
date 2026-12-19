@@ -146,6 +146,7 @@ export const SettingsSchema = z.object({
       maxActions: z.number().int().min(1).max(200).default(25),
       maxMinutes: z.number().int().min(1).max(120).default(10),
       retries: z.number().int().min(0).max(5).default(2),
+      engine: z.object({failures:z.int().min(1).max(5),stagnant:z.int().min(1).max(10),recoveries:z.int().min(1).max(5),strategies:z.int().min(1).max(3),reasoningTokens:z.int().min(64).max(4096),timeoutMs:z.int().min(1000).max(600000),retries:z.int().min(0).max(4)}).partial().optional(),
       /** Screenshot: long side in px, format, JPEG quality. Low-memory mode lowers all three. */
       maxSide: z.number().int().min(480).max(2560).default(1280),
       imageFormat: z.enum(['png', 'jpeg']).default('jpeg'),
@@ -185,6 +186,9 @@ export function mergeSettingsPatch(current: Settings, parsed: Partial<Settings>,
     const base: Record<string, unknown> = { ...(curValue as Record<string, unknown>) };
     for (const k of Object.keys(rawValue)) {
       if (Object.prototype.hasOwnProperty.call(parsedValue, k)) base[k] = (parsedValue as Record<string, unknown>)[k];
+    }
+    if(key==='computerUse' && base.engine && typeof base.engine==='object'){
+      base.engine={...current.computerUse.engine,...base.engine};
     }
     next[key] = base;
   }

@@ -44,6 +44,11 @@ export class ResearchService {
       protection: this.o.secrets.protection,
     };
   }
+  async effectiveProvider() {
+    const provider = this.o.settings().research.provider;
+    if (!this.configured(provider)) return {provider:'duckduckgo' as const, note:'Поисковик не настроен. Доступен DuckDuckGo.'};
+    return {provider, note:null};
+  }
   configured(p: SearchProviderId) {
     const st = this.o.settings();
     if (p === 'google') return this.o.secrets.has('search-google') && !!st.research.googleCx.trim();
@@ -65,7 +70,7 @@ export class ResearchService {
   /** Mode and level for a chat; `null` when no search should run for this message. */
   plan(conv: { options: { web?: boolean; webMode?: string; researchLevel?: string } }, question: string): { mode: ResearchMode; level: ResearchLevel } | { skip: string } | null {
     const st = this.o.settings();
-    const mode = (conv.options.webMode ?? (conv.options.web ? 'auto' : 'off')) as ResearchMode | 'off';
+    const mode = (conv.options.webMode ?? ((conv.options.web ?? st.network.web) ? 'auto' : 'off')) as ResearchMode | 'off';
     if (mode === 'off') return null;
     if (!st.network.web) return { skip: 'Веб-поиск выбран в чате, но выключен в Настройках → Сеть: поиск не выполнялся, запросы никуда не отправлены.' };
     if (mode === 'auto' && !wantsSearch(question)) return { skip: 'Автоматический поиск: вопрос не требует внешних сведений, поиск не выполнялся.' };

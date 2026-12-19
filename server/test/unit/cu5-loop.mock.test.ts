@@ -203,3 +203,18 @@ describe('[unit] Computer Use 5.0 loop helpers', () => {
     expect(g.canRecover()).toBe(false);
   });
 });
+
+it('6.0 dedicated composer → HTTP + SSE → desktop execution without a redundant planning round',async()=>{
+ helper.installed.forEach(b=>b.isDefault=b.id==='chrome');
+ const prior=helper.tabs.length;
+ const before=mock.state.requests.length;
+ const id=await chat('/desktop Открой YouTube');
+ const events=await generate(id);
+ const msg=events.find(e=>e.ev==='done')?.data.message;
+ expect(msg?.steps.filter((s:any)=>s.kind==='tool').map((s:any)=>[s.name,s.status])).toEqual([['computer_launch','ok']]);
+ expect(helper.tabs).toHaveLength(prior+1);
+ expect(helper.tabs.at(-1)?.url).toMatch(/youtube.com/);
+ const state=(await api('GET','/api/cu/status')).json.chat.chats.find((c:any)=>c.conversationId===id);
+ expect(state.execution.current_state).toBe('COMPLETED');
+ expect(mock.state.requests.slice(before).some(q=>q.path==='/api/chat')).toBe(false);
+});

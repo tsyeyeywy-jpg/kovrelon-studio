@@ -177,3 +177,22 @@ describe('command risk classification', () => {
     expect(unifiedDiff('same', 'same')).toBe('');
   });
 });
+
+it('Coding Agent blocks success after unverified edits even with routine approvals',async()=>{
+ const filename='src/add.ts';
+ fs.writeFileSync(path.join(proj,filename),"import { n } from './n';\nexport function add(){return n+1}\n");
+ await api('PATCH','/api/settings',{skills:{'coding-agent':true}});
+ try{
+  script([[{name:'inspect_source',arguments:{path:filename,symbol:'add'}}],
+    [{name:'edit_file',arguments:{path:filename,old_text:'n+1',new_text:'n+2'}}],null]);
+  const {id}=(await api('POST','/api/agent/runs',{projectId,task:'Adjust add',settings:settings({routineApprovals:true})})).json;
+  const prompt=await waitFor(id,x=>['awaiting_approval','error','done'].includes(x.status));
+  expect(prompt.events.find((e:any)=>e.name==='inspect_source'&&e.type==='tool_result')?.output).toContain('"line":2');
+  const approval=prompt.events.find((e:any)=>e.type==='approval');
+  expect(approval?.diff).toContain('n+2');
+  await api('POST','/api/agent/runs/'+id+'/approve',{callId:approval.callId,approve:true});
+  const end=await waitFor(id,x=>['error','done'].includes(x.status));
+  expect(end.status).toBe('error');expect(end.events.find((e:any)=>e.type==='error')?.message).toContain('Изменения не проверены');
+  expect(fs.readFileSync(path.join(proj,filename),'utf8')).toContain('n+2');
+ }finally{await api('PATCH','/api/settings',{skills:{'coding-agent':false}})}
+});

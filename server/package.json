@@ -12,8 +12,10 @@
     "test:integration": "vitest run --dir test/integration"
   },
   "dependencies": {
+    "@cfworker/json-schema": "^4.1.9",
     "@fastify/multipart": "^10.1.10",
     "@fastify/static": "^11.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "fastify": "^5.12.10",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",

@@ -18,12 +18,19 @@ const LANG: Record<string, string> = {
   '.json': 'json', '.md': 'md', '.txt': 'text', '.toml': 'toml', '.yaml': 'yaml', '.yml': 'yaml', '.cmake': 'cmake', '.html': 'html', '.css': 'css', '.sql': 'sql', '.ps1': 'powershell', '.sh': 'sh', '.bat': 'bat', '.cmd': 'bat', '.xml': 'xml', '.ini': 'ini', '.uproject': 'json', '.uplugin': 'json', '.csproj': 'xml', '.vcxproj': 'xml', '.sln': 'text',
 };
 const SPECIAL: Record<string, string> = { 'cmakelists.txt': 'cmake', makefile: 'make', dockerfile: 'docker', 'package.json': 'json' };
+export function fileLanguage(file:string){
+  const base=path.basename(file).toLowerCase();
+  return SPECIAL[base]??LANG[path.extname(base)]??'text';
+}
 const MAX_FILE = 512 * 1024;
 const MAX_FILES = 20_000;
 const CHUNK_LINES = 40;
 
 type Sym = { name: string; kind: string; line: number; signature: string };
 const RULES: Record<string, { re: RegExp; kind: string }[]> = {
+  html:[{re:/\bid\s*=\s*["']([\w:-]+)["']/i,kind:'id'}],
+  css:[{re:/^\s*[.#]([\w-]+)\b/,kind:'selector'}],
+  json:[{re:/^\s*["]([^"]+)["]\s*:/,kind:'property'}],
   cpp: [
     { re: /^\s*(?:template\s*<[^>]*>\s*)?(class|struct|union)\s+(?:[A-Z_][A-Z0-9_]+\s+)?([A-Za-z_]\w*)\s*(?:final\s*)?[:{]/, kind: '$1' },
     { re: /^\s*enum\s+(?:class\s+|struct\s+)?([A-Za-z_]\w*)/, kind: 'enum' },
@@ -97,6 +104,16 @@ export function extractDeps(lang: string, text: string): string[] {
   if (lang === 'csharp') for (const m of text.matchAll(/^\s*using\s+([\w.]+)\s*;/gm)) add(m[1]);
   if (lang === 'go') for (const m of text.matchAll(/^\s*(?:import\s+)?"([\w./-]+)"/gm)) add(m[1]);
   if (lang === 'rust') for (const m of text.matchAll(/^\s*(?:use|mod)\s+([\w:]+)/gm)) add(m[1]);
+  if (lang === 'java') for (const m of text.matchAll(/^\s*import\s+(?:static\s+)?([\w.*]+);/gm)) add(m[1]);
+  if (lang === 'html') for (const m of text.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)=["']([^'"]+)["']/gi)) add(m[1]);
+  if (lang === 'css') for (const m of text.matchAll(/@import\s+(?:url\()?["']([^'"]+)/g)) add(m[1]);
+  if (lang === 'json') {
+    try {
+      const pkg=JSON.parse(text);
+      for(const deps of [pkg?.dependencies,pkg?.devDependencies,pkg?.peerDependencies])
+        if(deps && typeof deps==='object')for(const name of Object.keys(deps))add(name);
+    }catch { /* Incomplete JSON is still available for inspection. */ }
+  }
   if (lang === 'lua') for (const m of text.matchAll(/require\s*\(?\s*['"]([^'"]+)['"]/g)) add(m[1]);
   return [...out];
 }

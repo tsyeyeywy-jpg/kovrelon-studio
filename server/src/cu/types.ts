@@ -1,7 +1,20 @@
 /** Computer Use: shared types for the helper, the policy and the session. */
 export type CuMode = 'observe' | 'assist' | 'task';
 
+export type BrowserId = 'chrome' | 'edge' | 'opera' | 'brave' | 'vivaldi' | 'firefox';
+export interface CuBrowser {
+  id: BrowserId;
+  name: string;
+  exe: string;
+  process: string;
+  isDefault: boolean;
+  running: boolean;
+}
 export interface CuWindow {
+  exe?: string;
+  cls?: string;
+  foreground?: boolean;
+  maximized?: boolean;
   /** Native window handle as a decimal string. */
   hwnd: string;
   title: string;
@@ -13,7 +26,9 @@ export interface CuWindow {
 }
 
 export interface CuElement {
-  /** Index in the last snapshot of this window. */
+  area?: 'page' | 'ui';
+  state?: string;
+  /** Opaque id scoped to the last observation of this window. */
   id: number;
   role: string;
   name: string;
@@ -44,6 +59,10 @@ export interface CuSnapshot {
   /** Size of the (possibly scaled-down) image; click coordinates are in this space. */
   imageWidth?: number;
   imageHeight?: number;
+  imageOriginX?: number;
+  imageOriginY?: number;
+  imageScale?: number;
+  grid?: string;
   /** Window origin in physical screen pixels and the window DPI (for the desktop overlay). */
   screenX?: number;
   screenY?: number;
@@ -56,11 +75,21 @@ export interface CuSnapshot {
 }
 
 export type CuAction =
-  | { type: 'click'; element?: number; x?: number; y?: number; button?: 'left' | 'right'; double?: boolean; /** Skip Invoke and use the mouse. Browser content sets this. */ mouse?: boolean }
+  | { type: 'move'; element?: number; x?: number; y?: number; space?: 'window' }
+  | {
+      type: 'click';
+      space?: 'window';
+      element?: number;
+      x?: number;
+      y?: number;
+      button?: 'left' | 'right' | 'middle';
+      double?: boolean;
+      /** Skip Invoke and use the mouse. Browser content sets this. */ mouse?: boolean;
+    }
   | { type: 'type'; element?: number; text: string; replace?: boolean }
   | { type: 'key'; keys: string }
-  | { type: 'scroll'; element?: number; direction: 'up' | 'down' | 'left' | 'right'; amount: number }
-  | { type: 'drag'; element?: number; x?: number; y?: number; toElement?: number; x2?: number; y2?: number }
+  | { type: 'scroll'; smooth?: boolean; element?: number; direction: 'up' | 'down' | 'left' | 'right'; amount: number }
+  | { type: 'drag'; space?: 'window'; element?: number; x?: number; y?: number; toElement?: number; x2?: number; y2?: number }
   | { type: 'focus' };
 
 export interface CuPointer {
@@ -107,6 +136,8 @@ export interface SnapshotOptions {
   /** 0.9: JPEG is much smaller than PNG; default png. */
   format?: 'png' | 'jpeg';
   /** JPEG quality 30–95. */
+  crop?: number[];
+  browser?: boolean;
   quality?: number;
 }
 
@@ -115,6 +146,10 @@ export interface CuHelper {
   readonly available: boolean;
   readonly reason?: string;
   windows(): Promise<CuWindow[]>;
+  active?(): Promise<CuWindow | null>;
+  info?(hwnd: string): Promise<CuWindow>;
+  browsers?(): Promise<CuBrowser[]>;
+  grid?(hwnd: string): Promise<string>;
   snapshot(hwnd: string, opts: SnapshotOptions): Promise<CuSnapshot>;
   /** Start-menu applications, the Steam client, installed Steam games, registry locations and running programs. Nothing is started. */
   apps?(): Promise<CuApp[]>;
@@ -122,7 +157,10 @@ export interface CuHelper {
    * Start a Start-menu shortcut, an http(s) URL, a Steam game, a Windows Settings page,
    * an exe the helper itself discovered (C/D/E only), or focus a window that is already open.
    */
-  launch?(kind: 'app' | 'steam' | 'url' | 'settings' | 'exe' | 'focus', target: string): Promise<CuActResult & { pid?: number; hwnd?: string; focused?: boolean }>;
+  launch?(
+    kind: 'app' | 'steam' | 'url' | 'settings' | 'exe' | 'focus',
+    target: string,
+  ): Promise<CuActResult & { pid?: number; hwnd?: string; focused?: boolean }>;
   /** 0.9: monitors and a whole-monitor capture (view only, no UI elements). */
   screens?(): Promise<CuScreen[]>;
   screen?(index: number, opts: SnapshotOptions): Promise<CuSnapshot>;

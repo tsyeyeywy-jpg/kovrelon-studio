@@ -5,10 +5,10 @@ import { directNavigation } from './fastPath.js';
  * It is not itself a request, and it must not start a session.
  */
 const TARGET =
-  /(?<![\p{L}\p{N}_])(?:steam|стим\p{L}{0,3}|classroom|классрум\p{L}{0,3}|класс рум\p{L}{0,3}|блокнот\p{L}{0,4}|notepad|калькулятор\p{L}{0,4}|проводник\p{L}{0,4}|explorer|chrome|хром\p{L}{0,3}|chromium|браузер\p{L}{0,3}|firefox|edge|google|гугл\p{L}{0,3}|окн(?:о|а|е|у|ом|ах)|экран(?:а|е|у|ом|ы)?|монитор\p{L}{0,3}|рабоч(?:ий|ем|его) стол\p{L}{0,3}|программ(?:у|ы|е|ой|ах)|приложени(?:е|я|ю|ем|и)|игр(?:у|ы|е|ой)|сайт\p{L}{0,3}|browser|window|desktop)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:youtube|ютуб|github|вкладк\p{L}*|steam|стим\p{L}{0,3}|classroom|классрум\p{L}{0,3}|класс рум\p{L}{0,3}|блокнот\p{L}{0,4}|notepad|калькулятор\p{L}{0,4}|проводник\p{L}{0,4}|explorer|chrome|хром\p{L}{0,3}|chromium|браузер\p{L}{0,3}|firefox|edge|google|гугл\p{L}{0,3}|окн(?:о|а|е|у|ом|ах)|экран(?:а|е|у|ом|ы)?|монитор\p{L}{0,3}|рабоч(?:ий|ем|его) стол\p{L}{0,3}|программ(?:у|ы|е|ой|ах)|приложени(?:е|я|ю|ем|и)|игр(?:у|ы|е|ой)|сайт\p{L}{0,3}|browser|window|desktop)(?![\p{L}\p{N}_])/iu;
 
 const VERB =
-  /(?<![\p{L}\p{N}_])(?:открой|открыть|запусти|запустить|нажми|нажать|кликни|кликнуть|щелкни|щелкнуть|введи|ввести|напечатай|напечатать|напиши|набери|прокрути|прокрутить|листай|покажи|зайди|зайти|войди|войти|переключись на|перейди в|open|launch|click|double-click|type|scroll)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:открой|открыть|пройди|перейди|запусти|запустить|нажми|нажать|кликни|кликнуть|щелкни|щелкнуть|введи|ввести|напечатай|напечатать|напиши|набери|прокрути|прокрутить|листай|покажи|зайди|зайти|войди|войти|переключись на|перейди в|open|launch|click|double-click|type|scroll)(?![\p{L}\p{N}_])/iu;
 
 const IMPERATIVE =
   /(?<![\p{L}\p{N}_])(?:открой|запусти|нажми|кликни|щелкни|зайди|войди|покажи|введи|напечатай|прокрути)(?![\p{L}\p{N}_])/iu;
@@ -20,7 +20,7 @@ const CONTINUE_ACTION =
 export function userAskedForDesktop(text: string, continueGranted = false): boolean {
   const t = text.replace(/\s+/g, ' ').trim().toLowerCase().replace(/ё/g, 'е');
   if (!t || /^(?:не\s|не надо\s|как\s|how (?:do|can|to)\s)/iu.test(t)) return false;
-  if (directNavigation(text))return true;
+  if (simpleBrowserUrl(text) || directNavigation(text))return true;
   // A short "go on" only continues a chat that already has a desktop grant.
   if (continueGranted && /^(?:продолж\p{L}*|дальше|еще|continue|go on|давай дальше)(?:\s*[.!]?)?$/iu.test(t)) return true;
   if (continueGranted && CONTINUE_ACTION.test(t)) return true;
@@ -35,4 +35,20 @@ export function userAskedForDesktop(text: string, continueGranted = false): bool
   if (/(?<![\p{L}\p{N}_])(?:нажми|кликни|щелкни)(?![\p{L}\p{N}_])/iu.test(t)) return true;
   if (/\b(?:open|launch|click|double-click|type|scroll)\b/i.test(t) && /\b(?:steam|classroom|chrome|browser|notepad|calculator|explorer|window|desktop|google)\b/i.test(t)) return true;
   return false;
+}
+
+const CONTINUE = /^(?:продолж\p{L}*|дальше|еще|continue|go on|давай дальше)(?:\s*[.!]?)?$/iu;
+/** "продолжай", "дальше": continue the previous desktop task with its goal and progress. */
+export function isContinueMessage(text: string) {
+    return CONTINUE.test(text.replace(/\s+/g, ' ').trim().toLowerCase().replace(/ё/g, 'е'));
+}
+/** The task involves a browser or a website (offer browser_* tools). */
+export function browserTask(text: string) {
+    const t = text.toLowerCase().replace(/ё/g, 'е');
+    return /(https?:\/\/|www\.|\.(com|ru|ua|org|net|io|edu|gov)\b|сайт|браузер|browser|вкладк|tab\b|chrome|хром|edge|эдж|firefox|фаерфокс|файрфокс|opera|опер[ау]|brave|vivaldi|google|гугл|classroom|классрум|класс рум|youtube|ютуб|github|гитхаб|docs|документ\p{L}* google|поиск|найди в интернете|загугли|страниц)/iu.test(t);
+}
+/** Only an explicit single, bare HTTPS domain qualifies. Keep multi-step requests in the full loop. */
+export function simpleBrowserUrl(text: string) {
+    const m = /^(?:открой|открыть|відкрий|open)\s+(?:сайт\s+)?(?:https:\/\/)?((?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,})\/?(?:\s+(?:в|у|in)\s+(?:google\s+chrome|chrome|хром[еі]?|браузере|edge|firefox))?[.!]?$/iu.exec(text.trim());
+    return m ? 'https://' + m[1]!.toLowerCase() + '/' : undefined;
 }

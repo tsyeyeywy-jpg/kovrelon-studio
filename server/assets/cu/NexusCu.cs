@@ -1,4 +1,4 @@
-// Kovrelon Studio — Computer Use helper for Windows.
+﻿// Kovrelon Studio — Computer Use helper for Windows.
 // Compiled at runtime by Windows PowerShell 5.1 (Add-Type) and driven by the
 // local Kovrelon server over stdin/stdout (one JSON object per line).
 //
@@ -31,6 +31,7 @@ namespace NexusCu
         public delegate bool EnumWindowsProc(IntPtr h, IntPtr l);
         [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr l);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -56,6 +57,13 @@ namespace NexusCu
         [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
         [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
+        // 5.0: stable window identity, window management, hit testing.
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder s, ref uint size);
+        [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+        [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+        [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
 
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
@@ -66,7 +74,8 @@ namespace NexusCu
         [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public InputUnion U; }
 
         public const uint GW_OWNER = 4, GA_ROOT = 2, GA_ROOTOWNER = 3, PW_RENDERFULLCONTENT = 2;
-        public const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, DWMWA_CLOAKED = 14, SW_RESTORE = 9, SW_SHOW = 5;
+        public const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, DWMWA_CLOAKED = 14, SW_RESTORE = 9, SW_SHOW = 5, SW_MINIMIZE = 6, SW_MAXIMIZE = 3;
+        public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     }
 
     public static class Host
@@ -104,16 +113,36 @@ namespace NexusCu
         static object Handle(Dictionary<string, object> req)
         {
             string cmd = (string)req["cmd"];
+            if (cmd == "probe") return new Dictionary<string, object> { { "windows", Windows() }, { "active", Active() }, { "pointer", Pointer() } };
             if (cmd == "windows") return Windows();
             if (cmd == "apps") return Apps();
             if (cmd == "launch") return Launch(ToStr(req, "kind"), ToStr(req, "target"));
             if (cmd == "screens") return Screens();
             if (cmd == "pointer") return Pointer();
-            if (cmd == "screen") return ScreenShot(ToInt(req, "index", 0), ToInt(req, "maxSide", 1280), ToStr(req, "format") == "jpeg", Math.Max(30, Math.Min(95, ToInt(req, "quality", 70))));
+            if (cmd == "screen") return ScreenShot(ToInt(req, "index", 0), ToInt(req, "maxSide", 1280), ToStr(req, "format") != "png", Math.Max(30, Math.Min(95, ToInt(req, "quality", 60))));
+            if (cmd == "active") return Active();
+            if (cmd == "browsers") return Browsers();
+            if (cmd == "browser") return LaunchBrowser(ToStr(req, "browser"), ToStr(req, "url"), ToBool(req, "newWindow", false));
             IntPtr h = new IntPtr(long.Parse((string)req["hwnd"]));
             if (cmd == "alive") return Native.IsWindow(h);
             if (!Native.IsWindow(h)) throw new Exception("Окно закрыто");
-            if (cmd == "snapshot") return Snapshot(h, ToInt(req, "maxSide", 1280), ToBool(req, "image", true), ToStr(req, "format") == "jpeg", Math.Max(30, Math.Min(95, ToInt(req, "quality", 70))));
+            if (cmd == "grid") return WindowGrid(h);
+            if (cmd == "info") return WindowInfo(h);
+            if (cmd == "winop") return WinOp(h, ToStr(req, "op"));
+            if (cmd == "bstate") return BrowserState(h);
+            if (cmd == "btab") return BrowserTab(h, ToInt(req, "index", -1));
+            if (cmd == "focused") return Focused(h);
+            if (cmd == "ptext") return PageText(h, Math.Max(500, Math.Min(40000, ToInt(req, "maxChars", 12000))), ToBool(req, "all", true));
+            if (cmd == "snapshot")
+            {
+                int[] crop = null;
+                var al = req.ContainsKey("crop") ? req["crop"] as System.Collections.IList : null;
+                if (al != null)
+                {
+                    if (al.Count == 4) crop = new[] { Convert.ToInt32(al[0]), Convert.ToInt32(al[1]), Convert.ToInt32(al[2]), Convert.ToInt32(al[3]) };
+                }
+                return Snapshot(h, ToInt(req, "maxSide", 1280), ToBool(req, "image", true), ToStr(req, "format") != "png", Math.Max(30, Math.Min(95, ToInt(req, "quality", 60))), crop, ToBool(req, "browser", false));
+            }
             if (cmd == "act") return Act(h, (Dictionary<string, object>)req["action"]);
             throw new Exception("Неизвестная команда " + cmd);
         }
@@ -688,6 +717,361 @@ namespace NexusCu
             return new Dictionary<string, object> { { "ok", true }, { "detail", "Запущено: " + what }, { "pid", p != null ? (object)p.Id : 0 } };
         }
 
+        // ---------- 5.0: browser detection engine ----------
+
+        static readonly string[][] BrowserTable = new[]
+        {
+            // id, display name, exe file name, ProgId prefix of the https handler
+            new[] { "chrome", "Google Chrome", "chrome.exe", "ChromeHTML" },
+            new[] { "edge", "Microsoft Edge", "msedge.exe", "MSEdgeHTM" },
+            new[] { "firefox", "Mozilla Firefox", "firefox.exe", "FirefoxURL" },
+            new[] { "brave", "Brave", "brave.exe", "BraveHTML" },
+            new[] { "opera", "Opera", "opera.exe", "Opera" },
+            new[] { "vivaldi", "Vivaldi", "vivaldi.exe", "VivaldiHTM" },
+        };
+
+        static string Env(string name) { return Environment.GetEnvironmentVariable(name) ?? ""; }
+
+        static List<string> KnownBrowserPaths(string id)
+        {
+            string pf = Env("ProgramFiles"), pf86 = Env("ProgramFiles(x86)"), local = Env("LOCALAPPDATA");
+            var l = new List<string>();
+            if (id == "chrome") { l.Add(pf + @"\Google\Chrome\Application\chrome.exe"); l.Add(pf86 + @"\Google\Chrome\Application\chrome.exe"); l.Add(local + @"\Google\Chrome\Application\chrome.exe"); }
+            else if (id == "edge") { l.Add(pf86 + @"\Microsoft\Edge\Application\msedge.exe"); l.Add(pf + @"\Microsoft\Edge\Application\msedge.exe"); }
+            else if (id == "firefox") { l.Add(pf + @"\Mozilla Firefox\firefox.exe"); l.Add(pf86 + @"\Mozilla Firefox\firefox.exe"); l.Add(local + @"\Mozilla Firefox\firefox.exe"); }
+            else if (id == "brave") { l.Add(pf + @"\BraveSoftware\Brave-Browser\Application\brave.exe"); l.Add(pf86 + @"\BraveSoftware\Brave-Browser\Application\brave.exe"); l.Add(local + @"\BraveSoftware\Brave-Browser\Application\brave.exe"); }
+            else if (id == "opera") { l.Add(local + @"\Programs\Opera\opera.exe"); l.Add(local + @"\Programs\Opera GX\opera.exe"); l.Add(pf + @"\Opera\opera.exe"); }
+            else if (id == "vivaldi") { l.Add(local + @"\Vivaldi\Application\vivaldi.exe"); l.Add(pf + @"\Vivaldi\Application\vivaldi.exe"); }
+            return l;
+        }
+
+        static string ExeFromCommand(string cmd)
+        {
+            if (string.IsNullOrEmpty(cmd)) return null;
+            cmd = cmd.Trim();
+            if (cmd.StartsWith("\"")) { int e = cmd.IndexOf('"', 1); return e > 1 ? cmd.Substring(1, e - 1) : null; }
+            int i = cmd.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            return i > 0 ? cmd.Substring(0, i + 4) : null;
+        }
+
+        /// Registered browsers (StartMenuInternet), App Paths and known install folders; the default https handler.
+        static List<object> Browsers()
+        {
+            var found = new Dictionary<string, string>();
+            foreach (var hive in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine })
+            {
+                try
+                {
+                    using (var k = hive.OpenSubKey(@"SOFTWARE\Clients\StartMenuInternet"))
+                    {
+                        if (k == null) continue;
+                        foreach (var sub in k.GetSubKeyNames())
+                        {
+                            string exe = ExeFromCommand(RegString(hive, @"SOFTWARE\Clients\StartMenuInternet\" + sub + @"\shell\open\command", ""));
+                            if (exe == null || !File.Exists(exe)) continue;
+                            string file = Path.GetFileName(exe).ToLowerInvariant();
+                            foreach (var row in BrowserTable) if (row[2] == file && !found.ContainsKey(row[0])) found[row[0]] = exe;
+                        }
+                    }
+                }
+                catch { }
+            }
+            foreach (var row in BrowserTable)
+            {
+                if (found.ContainsKey(row[0])) continue;
+                string ap = RegString(Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + row[2], "")
+                    ?? RegString(Microsoft.Win32.Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + row[2], "");
+                if (!string.IsNullOrEmpty(ap) && File.Exists(ap.Trim('"'))) { found[row[0]] = ap.Trim('"'); continue; }
+                foreach (var p in KnownBrowserPaths(row[0])) if (p.Length > 4 && File.Exists(p)) { found[row[0]] = p; break; }
+            }
+            string progId = RegString(Microsoft.Win32.Registry.CurrentUser, @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice", "ProgId") ?? "";
+            var running = new HashSet<string>();
+            foreach (var p in Process.GetProcesses())
+            {
+                try { running.Add(p.ProcessName.ToLowerInvariant() + ".exe"); } catch { }
+                finally { p.Dispose(); }
+            }
+            var list = new List<object>();
+            foreach (var row in BrowserTable)
+            {
+                if (!found.ContainsKey(row[0])) continue;
+                list.Add(new Dictionary<string, object> {
+                    { "id", row[0] }, { "name", row[1] }, { "exe", found[row[0]] }, { "process", row[2] },
+                    { "isDefault", progId.StartsWith(row[3], StringComparison.OrdinalIgnoreCase) }, { "running", running.Contains(row[2]) }
+                });
+            }
+            return list;
+        }
+
+        /// Opens a URL (or just the browser) in exactly the browser that was asked for. Never the default browser instead.
+        static Dictionary<string, object> LaunchBrowser(string id, string url, bool newWindow)
+        {
+            if (string.IsNullOrEmpty(id)) throw new Exception("Не указан браузер");
+            string exe = null;
+            foreach (Dictionary<string, object> b in Browsers()) if ((string)b["id"] == id) exe = (string)b["exe"];
+            if (exe == null) throw new Exception("Браузер " + id + " не найден на этом компьютере");
+            string args = "";
+            if (!string.IsNullOrEmpty(url))
+            {
+                Uri u;
+                if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) throw new Exception("Разрешены только адреса http(s)");
+                args = "\"" + u.AbsoluteUri.Replace("\"", "%22") + "\"";
+            }
+            if (newWindow) args = (id == "firefox" ? "-new-window " : "--new-window ") + args;
+            var p = Process.Start(new ProcessStartInfo(exe, args.Trim()) { UseShellExecute = false });
+            return new Dictionary<string, object> { { "ok", true }, { "detail", "Запущено: " + Path.GetFileName(exe) + (args.Length > 0 ? " " + args : "") }, { "pid", p != null ? (object)p.Id : 0 }, { "exe", exe } };
+        }
+
+        // ---------- 5.0: browser understanding through UI Automation (no DOM access, no cookies) ----------
+
+        static readonly System.Text.RegularExpressions.Regex StopName = new System.Text.RegularExpressions.Regex("^(stop|stop loading|остановить|остановить загрузку|зупинити|зупинити завантаження|abbrechen|arrêter|detener|stoppen)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex ReloadName = new System.Text.RegularExpressions.Regex("^(reload|refresh|обновить|перезагрузить|оновити|перезавантажити|neu laden|actualiser|recargar)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        class Chrome
+        {
+            public List<AutomationElement> Tabs = new List<AutomationElement>();
+            public AutomationElement Address;
+            public AutomationElement Document;
+            public bool? Loading;
+            public int Visited;
+        }
+
+        /// Walks the browser's own UI (tab strip, toolbar), never inside the page. Bounded.
+        static Chrome ScanChrome(IntPtr h)
+        {
+            var c = new Chrome();
+            var root = AutomationElement.FromHandle(h);
+            var r = Rect(h);
+            double band = Math.Max(150, 150.0 * DpiOf(h) / 96.0);
+            var cache = new CacheRequest();
+            cache.Add(AutomationElement.ControlTypeProperty);
+            cache.Add(AutomationElement.NameProperty);
+            cache.Add(AutomationElement.IsPasswordProperty);
+            cache.Add(AutomationElement.BoundingRectangleProperty);
+            cache.Add(AutomationElement.HasKeyboardFocusProperty);
+            cache.Add(SelectionItemPattern.Pattern);
+            cache.Add(SelectionItemPattern.IsSelectedProperty);
+            cache.Add(ValuePattern.Pattern);
+            cache.Add(ValuePattern.ValueProperty);
+            using (cache.Activate()) ScanChromeNode(root, 0, r, band, c);
+            return c;
+        }
+
+        static int DpiOf(IntPtr h)
+        {
+            try { uint d = Native.GetDpiForWindow(h); return d >= 96 ? (int)d : 96; } catch { return 96; }
+        }
+
+        static void ScanChromeNode(AutomationElement e, int depth, Native.RECT wr, double band, Chrome c)
+        {
+            if (depth > 14 || c.Visited > 900) return;
+            AutomationElementCollection children;
+            try { children = e.FindAll(TreeScope.Children, Automation.ControlViewCondition); } catch { return; }
+            foreach (AutomationElement ch in children)
+            {
+                if (++c.Visited > 900) return;
+                try
+                {
+                    var cur = ch.Cached;
+                    var ct = cur.ControlType;
+                    if (ct == ControlType.Document)
+                    {
+                        if (c.Document == null) c.Document = ch;
+                    }
+                    else
+                    {
+                        var b = cur.BoundingRectangle;
+                        bool top = !b.IsEmpty && b.Top - wr.Top < band;
+                        if (ct == ControlType.TabItem && top) c.Tabs.Add(ch);
+                        else if (ct == ControlType.Edit && top && !cur.IsPassword)
+                        {
+                            if (c.Address == null || b.Width > c.Address.Cached.BoundingRectangle.Width) c.Address = ch;
+                        }
+                        else if (ct == ControlType.Button && top)
+                        {
+                            string n = cur.Name ?? "";
+                            if (StopName.IsMatch(n)) c.Loading = true;
+                            else if (ReloadName.IsMatch(n) && c.Loading == null) c.Loading = false;
+                        }
+                        // Only containers can lead to the toolbar, tab strip or document.
+                        if (ct != ControlType.TitleBar && ct != ControlType.TabItem &&
+                            ct != ControlType.Button && ct != ControlType.Text && ct != ControlType.Image &&
+                            ct != ControlType.Edit && ct != ControlType.MenuItem && ct != ControlType.Separator)
+                            ScanChromeNode(ch, depth + 1, wr, band, c);
+                    }
+                }
+                catch (ElementNotAvailableException) { }
+            }
+        }
+
+        static int[] RelRect(System.Windows.Rect b, Native.RECT wr)
+        {
+            if (b.IsEmpty) return new[] { 0, 0, 0, 0 };
+            return new[] { (int)b.X - wr.Left, (int)b.Y - wr.Top, (int)b.Width, (int)b.Height };
+        }
+
+        static Dictionary<string, object> BrowserState(IntPtr h)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r = Rect(h);
+            var c = ScanChrome(h);
+            var tabs = new List<object>();
+            int active = -1;
+            for (int i = 0; i < c.Tabs.Count; i++)
+            {
+                try
+                {
+                    var t = c.Tabs[i];
+                    bool sel = false;
+                    object pat;
+                    if (t.TryGetCachedPattern(SelectionItemPattern.Pattern, out pat)) sel = ((SelectionItemPattern)pat).Cached.IsSelected;
+                    if (sel && active < 0) active = i;
+                    tabs.Add(new Dictionary<string, object> { { "id", String.Join(".", t.GetRuntimeId()) }, { "index", i }, { "title", t.Cached.Name ?? "" }, { "selected", sel }, { "rect", RelRect(t.Cached.BoundingRectangle, r) } });
+                }
+                catch (ElementNotAvailableException) { }
+            }
+            string url = null;
+            bool addressFocused = false;
+            if (c.Address != null)
+            {
+                try
+                {
+                    object pat;
+                    if (c.Address.TryGetCachedPattern(ValuePattern.Pattern, out pat)) url = ((ValuePattern)pat).Cached.Value;
+                    addressFocused = c.Address.Cached.HasKeyboardFocus;
+                }
+                catch (ElementNotAvailableException) { }
+            }
+            string docName = null, docUrl = null;
+            bool docReady = false;
+            if (c.Document != null)
+            {
+                try
+                {
+                    docName = c.Document.Cached.Name;
+                    object pat;
+                    if (c.Document.TryGetCachedPattern(ValuePattern.Pattern, out pat)) docUrl = ((ValuePattern)pat).Cached.Value;
+                    docReady = TreeWalker.ControlViewWalker.GetFirstChild(c.Document) != null;
+                }
+                catch (ElementNotAvailableException) { }
+            }
+            var res = new Dictionary<string, object> {
+                { "title", Title(h) }, { "tabs", tabs }, { "activeTab", active }, { "url", url ?? "" }, { "docUrl", docUrl ?? "" },
+                { "addressFocused", addressFocused }, { "docTitle", docName ?? "" }, { "docReady", docReady }, { "scanMs", sw.ElapsedMilliseconds }
+            };
+            if (c.Loading.HasValue) res["loading"] = c.Loading.Value;
+            if (c.Address != null) { try { res["addressRect"] = RelRect(c.Address.Current.BoundingRectangle, r); } catch (ElementNotAvailableException) { } }
+            return res;
+        }
+
+        static Dictionary<string, object> BrowserTab(IntPtr h, int index)
+        {
+            var c = ScanChrome(h);
+            if (index < 0 || index >= c.Tabs.Count) throw new Exception("Нет вкладки " + index + " (вкладок: " + c.Tabs.Count + ")");
+            var t = c.Tabs[index];
+            Front(h);
+            string how = "select";
+            object pat;
+            bool done = false;
+            try { if (t.TryGetCachedPattern(SelectionItemPattern.Pattern, out pat)) { ((SelectionItemPattern)pat).Select(); done = true; } } catch { done = false; }
+            if (!done)
+            {
+                var r = Rect(h);
+                int x, y;
+                if (!TryCenter(t, r, out x, out y)) throw new Exception("У вкладки нет видимого прямоугольника");
+                Click(h, x, y, "left", false);
+                how = "mouse";
+            }
+            Thread.Sleep(150);
+            return new Dictionary<string, object> { { "ok", true }, { "detail", "Вкладка " + index + " (" + how + "): " + (t.Current.Name ?? "") } };
+        }
+
+        static object Focused(IntPtr h)
+        {
+            AutomationElement f;
+            try { f = AutomationElement.FocusedElement; } catch { return null; }
+            if (f == null) return null;
+            var r = Rect(h);
+            var cur = f.Current;
+            var d = new Dictionary<string, object> { { "role", Role(f) }, { "name", cur.Name ?? "" }, { "password", cur.IsPassword }, { "rect", RelRect(cur.BoundingRectangle, r) } };
+            if (!cur.IsPassword)
+            {
+                object pat;
+                var cache = new CacheRequest();
+                cache.Add(ValuePattern.Pattern);
+                cache.Add(ValuePattern.ValueProperty);
+                if (f.GetUpdatedCache(cache).TryGetCachedPattern(ValuePattern.Pattern, out pat)) { string v = ((ValuePattern)pat).Cached.Value ?? ""; d["value"] = v.Length > 300 ? v.Substring(0, 300) : v; }
+            }
+            return d;
+        }
+
+        /// Readable text of the page (Document subtree) in document order, through UI Automation only.
+        static Dictionary<string, object> PageText(IntPtr h, int maxChars, bool all)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var c = ScanChrome(h);
+            if (c.Document == null) throw new Exception("Страница не найдена: у окна нет Document в UI Automation (страница ещё грузится или браузер не отдаёт доступность)");
+            var sb = new StringBuilder();
+            int nodes = 0;
+            string last = null;
+            var cr = new CacheRequest();
+            cr.Add(AutomationElement.NameProperty);
+            cr.Add(AutomationElement.ControlTypeProperty);
+            cr.Add(AutomationElement.IsOffscreenProperty);
+            cr.Add(AutomationElement.IsPasswordProperty);
+            cr.Add(TogglePattern.ToggleStateProperty);
+            cr.Add(SelectionItemPattern.IsSelectedProperty);
+            cr.Add(ValuePattern.ValueProperty);
+            cr.TreeFilter = Automation.ControlViewCondition;
+            AutomationElementCollection items;
+            using (cr.Activate()) items = c.Document.FindAll(TreeScope.Descendants, Automation.ControlViewCondition);
+            foreach (AutomationElement e in items)
+            {
+                if (sb.Length >= maxChars || nodes > 6000) break;
+                nodes++;
+                try
+                {
+                    var ct = (ControlType)e.GetCachedPropertyValue(AutomationElement.ControlTypeProperty);
+                    if (!all && (bool)e.GetCachedPropertyValue(AutomationElement.IsOffscreenProperty)) continue;
+                    string name = (e.GetCachedPropertyValue(AutomationElement.NameProperty) as string) ?? "";
+                    string line = null;
+                    if (ct == ControlType.Text || ct == ControlType.Header || ct == ControlType.HeaderItem) line = name;
+                    else if (ct == ControlType.Hyperlink) line = name.Length > 0 ? "[ссылка] " + name : null;
+                    else if (ct == ControlType.Button) line = name.Length > 0 ? "[кнопка] " + name : null;
+                    else if (ct == ControlType.CheckBox || ct == ControlType.RadioButton)
+                    {
+                        string mark = "( )";
+                        object ts = e.GetCachedPropertyValue(TogglePattern.ToggleStateProperty, true);
+                        object sel = e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty, true);
+                        if (ts is ToggleState && (ToggleState)ts == ToggleState.On) mark = "(x)";
+                        if (sel is bool && (bool)sel) mark = "(x)";
+                        line = (ct == ControlType.CheckBox ? "[флажок " : "[вариант ") + mark + "] " + name;
+                    }
+                    else if (ct == ControlType.Edit || ct == ControlType.ComboBox)
+                    {
+                        bool pw = (bool)e.GetCachedPropertyValue(AutomationElement.IsPasswordProperty);
+                        object v = pw ? null : e.GetCachedPropertyValue(ValuePattern.ValueProperty, true);
+                        string val = v as string;
+                        line = "[поле" + (ct == ControlType.ComboBox ? " списка" : "") + "] " + name + (pw ? " = ••••" : (val != null && val.Length > 0 ? " = " + (val.Length > 200 ? val.Substring(0, 200) + "…" : val) : " (пусто)"));
+                    }
+                    else if (ct == ControlType.ListItem && name.Length > 0) line = "• " + name;
+                    else if (ct == ControlType.Image && name.Length > 0) line = "[изображение] " + name;
+                    if (string.IsNullOrEmpty(line)) continue;
+                    line = line.Replace("\r", " ").Replace("\n", " ").Trim();
+                    if (line.Length == 0 || line == last) continue;
+                    if (line.Length > 600) line = line.Substring(0, 600) + "…";
+                    sb.Append(line).Append('\n');
+                    last = line;
+                }
+                catch (ElementNotAvailableException) { }
+                catch (InvalidCastException) { }
+            }
+            string text = sb.ToString();
+            bool cut = text.Length >= maxChars;
+            if (cut) text = text.Substring(0, maxChars);
+            return new Dictionary<string, object> { { "title", Title(h) }, { "docTitle", c.Document.Cached.Name ?? "" }, { "text", text }, { "truncated", cut }, { "nodes", nodes }, { "ms", sw.ElapsedMilliseconds } };
+        }
+
         static List<object> Screens()
         {
             var list = new List<object>();
@@ -717,7 +1101,7 @@ namespace NexusCu
                 {
                     using (var g2 = Graphics.FromImage(outBmp))
                     {
-                        g2.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g2.InterpolationMode = InterpolationMode.Bilinear;
                         g2.DrawImage(bmp, 0, 0, iw, ih);
                     }
                     using (var ms = new MemoryStream())
@@ -770,6 +1154,7 @@ namespace NexusCu
         {
             var list = new List<object>();
             uint self = (uint)Process.GetCurrentProcess().Id;
+            IntPtr fg = Native.GetForegroundWindow();
             Native.EnumWindows((h, l) =>
             {
                 if (!Native.IsWindowVisible(h) || Native.GetWindow(h, Native.GW_OWNER) != IntPtr.Zero) return true;
@@ -781,10 +1166,96 @@ namespace NexusCu
                 uint pid;
                 string proc = ProcName(h, out pid);
                 if (pid == self) return true;
-                list.Add(new Dictionary<string, object> { { "hwnd", h.ToInt64().ToString() }, { "title", title }, { "pid", (int)pid }, { "process", proc }, { "protected", IsProtected(h) }, { "minimized", Native.IsIconic(h) } });
+                list.Add(Describe(h, title, pid, proc, fg));
                 return true;
             }, IntPtr.Zero);
             return list;
+        }
+
+        // ---------- 5.0: stable identity (HWND + PID + exe + class), window management ----------
+
+        static readonly Dictionary<uint, string> ExeCache = new Dictionary<uint, string>();
+
+        static string ExePath(uint pid)
+        {
+            string cached;
+            if (ExeCache.TryGetValue(pid, out cached)) return cached;
+            string path = "";
+            IntPtr hp = Native.OpenProcess(Native.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (hp != IntPtr.Zero)
+            {
+                try
+                {
+                    var sb = new StringBuilder(1024);
+                    uint size = (uint)sb.Capacity;
+                    if (Native.QueryFullProcessImageName(hp, 0, sb, ref size)) path = sb.ToString();
+                }
+                finally { Native.CloseHandle(hp); }
+            }
+            if (ExeCache.Count > 500) ExeCache.Clear();
+            ExeCache[pid] = path;
+            return path;
+        }
+
+        static string ClassOf(IntPtr h)
+        {
+            var sb = new StringBuilder(256);
+            Native.GetClassName(h, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        static Dictionary<string, object> Describe(IntPtr h, string title, uint pid, string proc, IntPtr fg)
+        {
+            Native.RECT r;
+            Native.GetWindowRect(h, out r);
+            return new Dictionary<string, object> {
+                { "hwnd", h.ToInt64().ToString() }, { "title", title }, { "pid", (int)pid }, { "process", proc },
+                { "protected", IsProtected(h) }, { "minimized", Native.IsIconic(h) }, { "maximized", Native.IsZoomed(h) },
+                { "cls", ClassOf(h) }, { "exe", ExePath(pid) }, { "foreground", fg != IntPtr.Zero && SameForeground(h, fg) },
+                { "rect", new[] { r.Left, r.Top, Math.Max(0, r.Right - r.Left), Math.Max(0, r.Bottom - r.Top) } }
+            };
+        }
+
+        static Dictionary<string, object> WindowInfo(IntPtr h)
+        {
+            uint pid;
+            string proc = ProcName(h, out pid);
+            var d = Describe(h, Title(h), pid, proc, Native.GetForegroundWindow());
+            int cloaked;
+            d["visible"] = Native.IsWindowVisible(h);
+            d["owned"] = Native.GetWindow(h, Native.GW_OWNER) != IntPtr.Zero;
+            d["cloaked"] = Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0;
+            return d;
+        }
+
+        /// The foreground top-level window (or null when Windows reports none).
+        static object Active()
+        {
+            IntPtr fg = Native.GetForegroundWindow();
+            if (fg == IntPtr.Zero) return null;
+            IntPtr root = Native.GetAncestor(fg, Native.GA_ROOTOWNER);
+            if (root == IntPtr.Zero) root = fg;
+            uint pid;
+            string proc = ProcName(root, out pid);
+            return Describe(root, Title(root), pid, proc, fg);
+        }
+
+        /// minimize / maximize / restore / focus / bounds. Never closes a window.
+        static Dictionary<string, object> WinOp(IntPtr h, string op)
+        {
+            if (IsProtected(h) && op != "bounds") throw new Exception("Окно защищено");
+            if (op == "close") {
+                if (!Native.PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero)) throw new Exception("PERMISSION_DENIED");
+                Thread.Sleep(300);
+                return new Dictionary<string, object> { {"closed", !Native.IsWindow(h)} };
+            }
+            if (op == "minimize") Native.ShowWindow(h, Native.SW_MINIMIZE);
+            else if (op == "maximize") { Native.ShowWindow(h, Native.SW_MAXIMIZE); Front(h); }
+            else if (op == "restore") { Native.ShowWindow(h, Native.SW_RESTORE); Front(h); }
+            else if (op == "focus") Front(h);
+            else if (op != "bounds") throw new Exception("Неизвестная операция с окном " + op);
+            Thread.Sleep(op == "bounds" ? 0 : 120);
+            return WindowInfo(h);
         }
 
         static Native.RECT Rect(IntPtr h)
@@ -800,7 +1271,7 @@ namespace NexusCu
             return p.StartsWith("ControlType.") ? p.Substring(12) : p;
         }
 
-        static Dictionary<string, object> Snapshot(IntPtr h, int maxSide, bool image, bool jpeg, int quality)
+        static Dictionary<string, object> Snapshot(IntPtr h, int maxSide, bool image, bool jpeg, int quality, int[] crop, bool browser)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             uint pid;
@@ -814,12 +1285,13 @@ namespace NexusCu
             if (!prot)
             {
                 var root = AutomationElement.FromHandle(h);
-                Walk(root, TreeWalker.ControlViewWalker, 0, r, els, cache, masks);
+                CachedWalk(root, r, els, cache, masks, browser);
             }
+            long uiaMs = sw.ElapsedMilliseconds;
             Cache[h.ToInt64()] = cache;
-            int dpi = 96;
-            try { uint d = Native.GetDpiForWindow(h); if (d >= 96) dpi = (int)d; } catch { dpi = 96; }
+            int dpi = DpiOf(h);
             var res = new Dictionary<string, object> { { "hwnd", h.ToInt64().ToString() }, { "title", Title(h) }, { "process", proc }, { "width", w }, { "height", ht }, { "screenX", r.Left }, { "screenY", r.Top }, { "dpi", dpi }, { "protected", prot }, { "elements", els }, { "maskedRects", masks.Count } };
+            res["uiaMs"] = uiaMs;
             if (image && !prot && !Native.IsIconic(h))
             {
                 using (var bmp = new Bitmap(w, ht, PixelFormat.Format32bppArgb))
@@ -827,21 +1299,31 @@ namespace NexusCu
                     using (var g = Graphics.FromImage(bmp))
                     {
                         IntPtr hdc = g.GetHdc();
+                        long printStart = sw.ElapsedMilliseconds;
                         bool ok = Native.PrintWindow(h, hdc, Native.PW_RENDERFULLCONTENT);
                         g.ReleaseHdc(hdc);
+                        res["printWindowMs"] = sw.ElapsedMilliseconds - printStart;
                         if (!ok) throw new Exception("PrintWindow не смог снять окно");
                         foreach (var m in masks) g.FillRectangle(Brushes.Black, m);
                     }
-                    double scale = Math.Min(1.0, (double)maxSide / Math.Max(w, ht));
-                    int iw = Math.Max(1, (int)(w * scale)), ih = Math.Max(1, (int)(ht * scale));
-                    ImageScale[h.ToInt64()] = scale;
+                    // 5.0: a crop (window pixels) is a zoom into one area; coordinates stay mappable.
+                    int cx = 0, cy = 0, cw = w, ch = ht;
+                    if (crop != null)
+                    {
+                        cx = Math.Max(0, Math.Min(w - 1, crop[0])); cy = Math.Max(0, Math.Min(ht - 1, crop[1]));
+                        cw = Math.Max(8, Math.Min(w - cx, crop[2])); ch = Math.Max(8, Math.Min(ht - cy, crop[3]));
+                    }
+                    double scale = Math.Min(crop != null ? 2.0 : 1.0, (double)maxSide / Math.Max(cw, ch));
+                    int iw = Math.Max(1, (int)(cw * scale)), ih = Math.Max(1, (int)(ch * scale));
+                    if (crop == null) ImageScale[h.ToInt64()] = scale;
                     using (var outBmp = new Bitmap(iw, ih))
                     {
                         using (var g2 = Graphics.FromImage(outBmp))
                         {
-                            g2.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            g2.DrawImage(bmp, 0, 0, iw, ih);
+                            g2.InterpolationMode = InterpolationMode.Bilinear;
+                            g2.DrawImage(bmp, new Rectangle(0, 0, iw, ih), new Rectangle(cx, cy, cw, ch), GraphicsUnit.Pixel);
                         }
+                        res["grid"] = Grid(outBmp);
                         using (var ms = new MemoryStream())
                         {
                             // 0.9: JPEG is several times smaller than PNG for screenshots (less context and RAM for the model).
@@ -866,6 +1348,10 @@ namespace NexusCu
                     }
                     res["imageWidth"] = iw;
                     res["imageHeight"] = ih;
+                    res["encodeMs"] = sw.ElapsedMilliseconds - uiaMs - (long)res["printWindowMs"];
+                    res["imageOriginX"] = cx;
+                    res["imageOriginY"] = cy;
+                    res["imageScale"] = scale;
                 }
             }
             res["pid"] = (long)pid;
@@ -873,48 +1359,145 @@ namespace NexusCu
             return res;
         }
 
-        static void Walk(AutomationElement e, TreeWalker tw, int depth, Native.RECT wr, List<object> els, List<AutomationElement> cache, List<Rectangle> masks)
+        /// 32×18 luminance thumbnail (base64). The server compares two of them to see how much of the window changed.
+        static string Grid(Bitmap src)
         {
-            if (depth > 14 || cache.Count >= 400) return;
-            AutomationElement c;
-            try { c = tw.GetFirstChild(e); } catch { return; }
-            while (c != null && cache.Count < 400)
+            using (var t = new Bitmap(32, 18))
             {
-                try
+                using (var g = Graphics.FromImage(t))
                 {
-                    var cur = c.Current;
-                    var b = cur.BoundingRectangle;
-                    bool pw = cur.IsPassword;
-                    if (!b.IsEmpty && b.Width > 0 && b.Height > 0 && !cur.IsOffscreen)
-                    {
-                        var rel = new Rectangle((int)b.X - wr.Left, (int)b.Y - wr.Top, (int)b.Width, (int)b.Height);
-                        if (pw) masks.Add(rel);
-                        var pats = new List<string>();
-                        object pat;
-                        if (c.TryGetCurrentPattern(InvokePattern.Pattern, out pat)) pats.Add("invoke");
-                        if (c.TryGetCurrentPattern(TogglePattern.Pattern, out pat)) pats.Add("toggle");
-                        if (c.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pat)) pats.Add("select");
-                        if (c.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out pat)) pats.Add("expand");
-                        if (c.TryGetCurrentPattern(ScrollPattern.Pattern, out pat)) pats.Add("scroll");
-                        string value = null;
-                        if (c.TryGetCurrentPattern(ValuePattern.Pattern, out pat))
-                        {
-                            pats.Add("value");
-                            if (pw) value = "••••";
-                            else { value = ((ValuePattern)pat).Current.Value ?? ""; if (value.Length > 200) value = value.Substring(0, 200) + "…"; }
-                        }
-                        string name = cur.Name ?? "";
-                        if (name.Length > 120) name = name.Substring(0, 120) + "…";
-                        var d = new Dictionary<string, object> { { "id", cache.Count }, { "role", Role(c) }, { "name", name }, { "password", pw }, { "enabled", cur.IsEnabled }, { "rect", new[] { rel.X, rel.Y, rel.Width, rel.Height } }, { "patterns", pats }, { "depth", depth } };
-                        if (value != null) d["value"] = value;
-                        els.Add(d);
-                        cache.Add(c);
-                    }
-                    Walk(c, tw, depth + 1, wr, els, cache, masks);
+                    g.InterpolationMode = InterpolationMode.Bilinear;
+                    g.DrawImage(src, 0, 0, 32, 18);
                 }
-                catch (ElementNotAvailableException) { }
-                try { c = tw.GetNextSibling(c); } catch { c = null; }
+                var bytes = new byte[32 * 18];
+                for (int y = 0; y < 18; y++)
+                    for (int x = 0; x < 32; x++)
+                    {
+                        var c = t.GetPixel(x, y);
+                        bytes[y * 32 + x] = (byte)((c.R * 299 + c.G * 587 + c.B * 114) / 1000);
+                    }
+                return Convert.ToBase64String(bytes);
             }
+        }
+
+        static readonly HashSet<string> PageRoles = new HashSet<string> { "Button", "Hyperlink", "Edit", "ComboBox", "CheckBox", "RadioButton", "ListItem", "MenuItem", "TabItem", "Slider", "Spinner", "TreeItem", "DataItem", "Text", "Image", "Header", "HeaderItem", "List", "Table", "Group" };
+
+        // Compare thumbnails locally. Only the digest crosses stdio, never unmasked pixels.
+        static string WindowGrid(IntPtr h)
+        {
+            if (IsProtected(h) || Native.IsIconic(h) || !Native.IsWindowVisible(h)) return null;
+            var r = Rect(h);
+            using (var bmp = new Bitmap(Math.Max(1, r.Right - r.Left), Math.Max(1, r.Bottom - r.Top), PixelFormat.Format32bppArgb))
+            {
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    IntPtr dc = g.GetHdc();
+                    try { if (!Native.PrintWindow(h, dc, Native.PW_RENDERFULLCONTENT)) return null; }
+                    finally { g.ReleaseHdc(dc); }
+                }
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    return Convert.ToBase64String(sha.ComputeHash(Convert.FromBase64String(Grid(bmp))));
+            }
+        }
+
+        static CacheRequest ElementRequest()
+        {
+            var cr = new CacheRequest();
+            cr.TreeFilter = Automation.ControlViewCondition;
+            cr.Add(AutomationElement.NameProperty);
+            cr.Add(AutomationElement.ControlTypeProperty);
+            cr.Add(AutomationElement.BoundingRectangleProperty);
+            cr.Add(AutomationElement.IsOffscreenProperty);
+            cr.Add(AutomationElement.IsPasswordProperty);
+            cr.Add(AutomationElement.IsEnabledProperty);
+            cr.Add(AutomationElement.HasKeyboardFocusProperty);
+            cr.Add(InvokePattern.Pattern);
+            cr.Add(TogglePattern.Pattern);
+            cr.Add(TogglePattern.ToggleStateProperty);
+            cr.Add(SelectionItemPattern.Pattern);
+            cr.Add(SelectionItemPattern.IsSelectedProperty);
+            cr.Add(ValuePattern.Pattern);
+            cr.Add(ValuePattern.ValueProperty);
+            cr.Add(ExpandCollapsePattern.Pattern);
+            cr.Add(ScrollPattern.Pattern);
+            return cr;
+        }
+
+        static void CachedWalk(AutomationElement root, Native.RECT wr, List<object> els, List<AutomationElement> cache, List<Rectangle> masks, bool browser)
+        {
+            AutomationElementCollection items;
+            using (ElementRequest().Activate()) items = root.FindAll(TreeScope.Descendants, Automation.ControlViewCondition);
+            double pageTop = wr.Top + 150;
+            if (browser) foreach (AutomationElement e in items)
+            {
+                if (e.Cached.ControlType == ControlType.Document && !e.Cached.IsOffscreen && !e.Cached.BoundingRectangle.IsEmpty)
+                { pageTop = e.Cached.BoundingRectangle.Top; break; }
+            }
+            int ui = 0, page = 0;
+            foreach (AutomationElement e in items)
+            {
+                var cur = e.Cached;
+                var b = cur.BoundingRectangle;
+                if (b.IsEmpty || b.Width <= 0 || b.Height <= 0) continue;
+                // Mask every password even beyond the context limit.
+                if (cur.IsPassword) masks.Add(new Rectangle((int)b.X - wr.Left, (int)b.Y - wr.Top, (int)b.Width, (int)b.Height));
+                if (cur.IsOffscreen || b.Right < wr.Left || b.Bottom < wr.Top || b.Left > wr.Right || b.Top > wr.Bottom) continue;
+                bool toolbar = browser && b.Top < pageTop;
+                if (browser)
+                {
+                    string role = cur.ControlType.ProgrammaticName.Replace("ControlType.", "");
+                    if (!PageRoles.Contains(role)) continue;
+                    if (toolbar && (ui >= 60 || !(role == "TabItem" || role == "Edit" || role == "Button" || role == "MenuItem" || role == "ComboBox"))) continue;
+                    if (!toolbar && page >= 450) continue;
+                    if ((role == "Text" || role == "Image" || role == "List" || role == "Group" || role == "Table") && String.IsNullOrWhiteSpace(cur.Name)) continue;
+                }
+                else if (cache.Count >= 400) continue;
+                if (AddElement(e, toolbar ? 0 : 1, wr, els, cache, browser ? (toolbar ? "ui" : "page") : null))
+                { if (toolbar) ui++; else page++; }
+            }
+        }
+
+        static bool AddElement(AutomationElement c, int depth, Native.RECT wr, List<object> els, List<AutomationElement> cache, string area)
+        {
+            var cur = c.Cached;
+            var b = cur.BoundingRectangle;
+            if (b.IsEmpty || b.Width <= 0 || b.Height <= 0) return false;
+            bool pw = cur.IsPassword;
+            var rel = new Rectangle((int)b.X - wr.Left, (int)b.Y - wr.Top, (int)b.Width, (int)b.Height);
+            var pats = new List<string>();
+            object pat;
+            string role = cur.ControlType.ProgrammaticName.Replace("ControlType.", "");
+            bool text = role == "Text" || role == "Image" || role == "Header" || role == "HeaderItem" || role == "Group" || role == "List" || role == "Table";
+            if (!text)
+            {
+                if (c.TryGetCachedPattern(InvokePattern.Pattern, out pat)) pats.Add("invoke");
+                if (c.TryGetCachedPattern(TogglePattern.Pattern, out pat)) pats.Add("toggle");
+                if (c.TryGetCachedPattern(SelectionItemPattern.Pattern, out pat)) pats.Add("select");
+                if (c.TryGetCachedPattern(ExpandCollapsePattern.Pattern, out pat)) pats.Add("expand");
+            }
+            if (c.TryGetCachedPattern(ScrollPattern.Pattern, out pat)) pats.Add("scroll");
+            string value = null;
+            if ((role == "Edit" || role == "ComboBox") && c.TryGetCachedPattern(ValuePattern.Pattern, out pat))
+            {
+                pats.Add("value");
+                if (pw) value = "••••";
+                else { value = ((ValuePattern)pat).Cached.Value ?? ""; if (value.Length > 200) value = value.Substring(0, 200) + "…"; }
+            }
+            string state = null;
+            try
+            {
+                if (pats.Contains("toggle") && c.TryGetCachedPattern(TogglePattern.Pattern, out pat)) state = ((TogglePattern)pat).Cached.ToggleState == ToggleState.On ? "on" : "off";
+                else if (pats.Contains("select") && (role == "RadioButton" || role == "TabItem" || role == "ListItem") && c.TryGetCachedPattern(SelectionItemPattern.Pattern, out pat)) state = ((SelectionItemPattern)pat).Cached.IsSelected ? "selected" : null;
+            }
+            catch (InvalidOperationException) { state = null; }
+            string name = pw ? "••••" : cur.Name ?? "";
+            if (name.Length > 160) name = name.Substring(0, 160) + "…";
+            var d = new Dictionary<string, object> { { "id", cache.Count }, { "role", role }, { "name", name }, { "password", pw }, { "enabled", cur.IsEnabled }, { "rect", new[] { rel.X, rel.Y, rel.Width, rel.Height } }, { "patterns", pats }, { "depth", depth }, { "area", area } };
+            if (value != null) d["value"] = value;
+            if (state != null) d["state"] = state;
+            els.Add(d);
+            cache.Add(c);
+            return true;
         }
 
         static bool SameForeground(IntPtr h, IntPtr fg)
@@ -933,7 +1516,11 @@ namespace NexusCu
         static void Front(IntPtr h)
         {
             if (Native.IsIconic(h)) Native.ShowWindow(h, Native.SW_RESTORE);
-            else Native.ShowWindow(h, Native.SW_SHOW);
+            else if (!Native.IsWindowVisible(h)) throw new Exception("Окно больше не видно. Восстановите его вручную.");
+            // Showing an already visible maximized Chrome can hide it. Focus without changing its show state.
+            if (SameForeground(h, Native.GetForegroundWindow())) return;
+            Native.SetForegroundWindow(h);
+            if (SameForeground(h, Native.GetForegroundWindow())) return;
             uint ignored;
             uint targetThread = Native.GetWindowThreadProcessId(h, out ignored);
             uint our = Native.GetCurrentThreadId();
@@ -956,7 +1543,7 @@ namespace NexusCu
             if (SameForeground(h, Native.GetForegroundWindow())) return;
             var up = new Native.INPUT { type = 1 };
             up.U.ki = new Native.KEYBDINPUT { wVk = 0x12, dwFlags = 0x0002 };
-            Native.SendInput(1, new[] { up }, Marshal.SizeOf(typeof(Native.INPUT)));
+            SendChecked(1, new[] { up }, Marshal.SizeOf(typeof(Native.INPUT)));
             Native.BringWindowToTop(h);
             Native.SetForegroundWindow(h);
             Thread.Sleep(80);
@@ -1004,7 +1591,10 @@ namespace NexusCu
         {
             if (IsProtected(h)) throw new Exception("Окно защищено");
             string type = (string)a["type"];
+            if (a.ContainsKey("moveMs") && a["moveMs"] != null) MoveMs = Math.Max(0, Math.Min(800, Convert.ToInt32(a["moveMs"])));
             var el = El(h, a);
+            if (el != null && (el.Current.Name != el.Cached.Name || el.Current.BoundingRectangle != el.Cached.BoundingRectangle || !el.Current.IsEnabled))
+                throw new Exception("STALE_ELEMENT");
             if (el != null && el.Current.IsPassword && type == "type") throw new Exception("Ввод в поле пароля запрещён");
             Front(h);
             var r = Rect(h);
@@ -1029,9 +1619,9 @@ namespace NexusCu
                     try
                     {
                         object pat;
-                        if (el.TryGetCurrentPattern(InvokePattern.Pattern, out pat)) { ((InvokePattern)pat).Invoke(); detail = "Invoke: " + el.Current.Name; }
-                        else if (el.TryGetCurrentPattern(TogglePattern.Pattern, out pat)) { ((TogglePattern)pat).Toggle(); detail = "Toggle: " + el.Current.Name; }
-                        else if (el.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pat)) { ((SelectionItemPattern)pat).Select(); detail = "Select: " + el.Current.Name; }
+                        if (el.TryGetCachedPattern(InvokePattern.Pattern, out pat)) { ((InvokePattern)pat).Invoke(); detail = "Invoke: " + el.Current.Name; }
+                        else if (el.TryGetCachedPattern(TogglePattern.Pattern, out pat)) { ((TogglePattern)pat).Toggle(); detail = "Toggle: " + el.Current.Name; }
+                        else if (el.TryGetCachedPattern(SelectionItemPattern.Pattern, out pat)) { ((SelectionItemPattern)pat).Select(); detail = "Select: " + el.Current.Name; }
                     }
                     catch (ElementNotAvailableException) { detail = null; }
                     catch (Exception) { detail = null; }
@@ -1040,14 +1630,12 @@ namespace NexusCu
                 {
                     int x, y;
                     if (center) { x = cx; y = cy; }
-                    else if (explicitPoint)
-                    {
-                        double s; if (!ImageScale.TryGetValue(h.ToInt64(), out s) || s <= 0) s = 1.0;
-                        x = r.Left + (int)(Convert.ToDouble(a["x"]) / s); y = r.Top + (int)(Convert.ToDouble(a["y"]) / s);
-                    }
+                    else if (explicitPoint) WindowPoint(h, a, "x", "y", r, out x, out y);
                     else throw new Exception("У элемента нет кликабельного прямоугольника (пустой или за пределами окна). Сделайте новый снимок или кликните по координатам x,y.");
                     if (x < r.Left || y < r.Top || x >= r.Right || y >= r.Bottom) throw new Exception("Точка вне разрешённого окна");
-                    Click(x, y, button, dbl);
+                    string cover = CoveredBy(h, x, y);
+                    if (cover != null) throw new Exception("COVERED:" + cover);
+                    Click(h, x, y, button, dbl);
                     detail = "Клик мышью (" + (x - r.Left) + ", " + (y - r.Top) + ")";
                 }
             }
@@ -1059,21 +1647,35 @@ namespace NexusCu
                 {
                     EnsureInside(el, r);
                     try { el.SetFocus(); } catch { }
-                    int cx, cy;
-                    if (TryCenter(el, r, out cx, out cy)) Click(cx, cy, "left", false);
-                    if (ToBool(a, "replace", false) && el.TryGetCurrentPattern(ValuePattern.Pattern, out pat) && !((ValuePattern)pat).Current.IsReadOnly)
+                    if (ToBool(a, "replace", false) && el.TryGetCachedPattern(ValuePattern.Pattern, out pat) && !((ValuePattern)pat).Current.IsReadOnly)
                     { ((ValuePattern)pat).SetValue(text); return new Dictionary<string, object> { { "ok", true }, { "detail", "Значение заменено (" + text.Length + " симв.)" } }; }
                 }
+                var focused = AutomationElement.FocusedElement;
+                if (focused == null || focused.Current.IsPassword || !SameForeground(h, Native.GetForegroundWindow()))
+                    throw new Exception("Ввод запрещён: проверьте фокус и поле пароля");
                 TypeText(text);
                 detail = "Набрано " + text.Length + " симв.";
             }
             else if (type == "key") { Keys(ToStr(a, "keys") ?? ""); detail = "Клавиши " + ToStr(a, "keys"); }
+            else if (type == "move")
+            {
+                int x, y;
+                if (el != null && TryCenter(el, r, out x, out y)) { }
+                else if (a.ContainsKey("x") && a["x"] != null && a.ContainsKey("y") && a["y"] != null) WindowPoint(h, a, "x", "y", r, out x, out y);
+                else throw new Exception("Нужен элемент или x,y");
+                if (x < r.Left || y < r.Top || x >= r.Right || y >= r.Bottom) throw new Exception("Точка вне разрешённого окна");
+                MoveSmooth(x, y);
+                detail = "Курсор наведён (" + (x - r.Left) + ", " + (y - r.Top) + ")";
+            }
             else if (type == "drag")
             {
                 int x1, y1, x2, y2;
                 if (!PointIn(h, a, "element", "x", "y", r, out x1, out y1)) throw new Exception("Начало перетаскивания вне разрешённого окна");
                 if (!PointIn(h, a, "toElement", "x2", "y2", r, out x2, out y2)) throw new Exception("Конец перетаскивания вне разрешённого окна");
-                Drag(x1, y1, x2, y2);
+                string cover = CoveredBy(h, x1, y1);
+                if (cover != null) throw new Exception("COVERED:" + cover);
+                if (CoveredBy(h,x2,y2)!=null) throw new Exception("WRONG_TARGET");
+                Drag(h, x1, y1, x2, y2);
                 detail = "Перетаскивание (" + (x1 - r.Left) + "," + (y1 - r.Top) + ") → (" + (x2 - r.Left) + "," + (y2 - r.Top) + ")";
             }
             else if (type == "scroll")
@@ -1081,25 +1683,37 @@ namespace NexusCu
                 string dir = ToStr(a, "direction") ?? "down";
                 int amount = Math.Max(1, Math.Min(20, ToInt(a, "amount", 3)));
                 object pat;
-                if (el != null && el.TryGetCurrentPattern(ScrollPattern.Pattern, out pat))
+                if (el != null && el.TryGetCachedPattern(ScrollPattern.Pattern, out pat))
                 {
                     var sp = (ScrollPattern)pat;
                     for (int i = 0; i < amount; i++)
                     {
+                        if (ToBool(a,"smooth",false)) Thread.Sleep(24);
                         if (dir == "down") sp.ScrollVertical(ScrollAmount.SmallIncrement);
                         else if (dir == "up") sp.ScrollVertical(ScrollAmount.SmallDecrement);
                         else if (dir == "right") sp.ScrollHorizontal(ScrollAmount.SmallIncrement);
                         else sp.ScrollHorizontal(ScrollAmount.SmallDecrement);
                     }
+                    detail = "Прокрутка " + dir + " ×" + amount;
                 }
-                int x = (r.Left + r.Right) / 2, y = (r.Top + r.Bottom) / 2;
-                if (el != null)
+                else
                 {
-                    var b = el.Current.BoundingRectangle;
-                    if (b.Width >= 1 && b.Height >= 1) { x = (int)(b.X + b.Width / 2); y = (int)(b.Y + b.Height / 2); }
+                    int x = (r.Left + r.Right) / 2, y = (r.Top + r.Bottom) / 2;
+                    if (el != null) { var b = el.Current.BoundingRectangle; x = (int)(b.X + b.Width / 2); y = (int)(b.Y + b.Height / 2); }
+                    else if (a.ContainsKey("x") && a["x"] != null && a.ContainsKey("y") && a["y"] != null) WindowPoint(h, a, "x", "y", r, out x, out y);
+                    MoveSmooth(x, y);
+                    bool horiz = dir == "left" || dir == "right";
+                    int steps = ToBool(a,"smooth",false) ? amount * 3 : 1;
+                    int delta = 120 * amount / steps * ((dir == "up" || dir == "right") ? 1 : -1);
+                    var inp = new Native.INPUT { type = 0 };
+                    inp.U.mi = new Native.MOUSEINPUT { mouseData = unchecked((uint)delta), dwFlags = horiz ? 0x01000u : 0x0800u };
+                    for(int i=0;i<steps;i++) {
+                        CheckPointer(h,x,y);
+                        SendChecked(1,new[]{inp},Marshal.SizeOf(typeof(Native.INPUT)));
+                        if(steps>1) Thread.Sleep(10);
+                    }
+                    detail = "Колесо мыши " + dir + " ×" + amount;
                 }
-                Wheel(x, y, dir, amount);
-                detail = "Колесо мыши " + dir + " ×" + amount;
             }
             else throw new Exception("Неизвестное действие " + type);
             return new Dictionary<string, object> { { "ok", true }, { "detail", detail } };
@@ -1136,10 +1750,35 @@ namespace NexusCu
             else
             {
                 if (!a.ContainsKey(xKey) || !a.ContainsKey(yKey) || a[xKey] == null || a[yKey] == null) return false;
-                double s; if (!ImageScale.TryGetValue(h.ToInt64(), out s) || s <= 0) s = 1.0;
-                x = r.Left + (int)(Convert.ToDouble(a[xKey]) / s); y = r.Top + (int)(Convert.ToDouble(a[yKey]) / s);
+                WindowPoint(h, a, xKey, yKey, r, out x, out y);
             }
             return x >= r.Left && y >= r.Top && x < r.Right && y < r.Bottom;
+        }
+
+        /// 5.0: the server sends window pixels (space = "window"); older callers send image pixels of the last full snapshot.
+        static void WindowPoint(IntPtr h, Dictionary<string, object> a, string xKey, string yKey, Native.RECT r, out int x, out int y)
+        {
+            double px = Convert.ToDouble(a[xKey]), py = Convert.ToDouble(a[yKey]);
+            if (ToStr(a, "space") == "window") { x = r.Left + (int)Math.Round(px); y = r.Top + (int)Math.Round(py); return; }
+            double s; if (!ImageScale.TryGetValue(h.ToInt64(), out s) || s <= 0) s = 1.0;
+            x = r.Left + (int)(px / s); y = r.Top + (int)(py / s);
+        }
+
+        /// Another application's window lies over this point (a dialog of another app, the Kovrelon panel…): the click would land there.
+        static string CoveredBy(IntPtr h, int x, int y)
+        {
+            var p = new Native.POINT { X = x, Y = y };
+            IntPtr at = Native.WindowFromPoint(p);
+            if (at == IntPtr.Zero) return null;
+            IntPtr root = Native.GetAncestor(at, Native.GA_ROOT);
+            if (root == IntPtr.Zero) root = at;
+            if (root == h || SameForeground(h, at)) return null;
+            uint pa, pb;
+            Native.GetWindowThreadProcessId(root, out pa);
+            Native.GetWindowThreadProcessId(h, out pb);
+            if (pa == pb) return null; // menus, pop-ups and dialogs of the same application
+            string t = Title(root);
+            return t.Length > 0 ? t : ClassOf(root);
         }
 
         static Dictionary<string, object> Pointer()
@@ -1148,29 +1787,71 @@ namespace NexusCu
             if (!Native.GetCursorPos(out p)) throw new Exception("Не удалось прочитать курсор");
             var info = new Native.LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf(typeof(Native.LASTINPUTINFO)) };
             if (!Native.GetLastInputInfo(ref info)) throw new Exception("Не удалось прочитать последнее действие пользователя");
-            return new Dictionary<string, object> { { "x", p.X }, { "y", p.Y }, { "tick", info.dwTime } };
+            uint idle = unchecked((uint)Environment.TickCount - info.dwTime);
+            return new Dictionary<string, object> { { "x", p.X }, { "y", p.Y }, { "tick", info.dwTime }, { "idle", (long)idle } };
         }
 
-        static void Drag(int x1, int y1, int x2, int y2)
+        static void CheckPointer(IntPtr h, int x, int y)
         {
-            Native.SetCursorPos(x1, y1);
+            Native.POINT p;
+            if (!Native.GetCursorPos(out p) || p.X != x || p.Y != y ||
+                !SameForeground(h,Native.GetForegroundWindow()) || CoveredBy(h,x,y)!=null)
+                throw new Exception("WRONG_TARGET: cursor or focus changed");
+        }
+
+        static void Drag(IntPtr h, int x1, int y1, int x2, int y2)
+        {
+            MoveSmooth(x1, y1);
             Thread.Sleep(30);
+            CheckPointer(h,x1,y1);
             var down = new Native.INPUT { type = 0 }; down.U.mi = new Native.MOUSEINPUT { dwFlags = 0x0002u };
-            Native.SendInput(1, new[] { down }, Marshal.SizeOf(typeof(Native.INPUT)));
-            const int steps = 8;
+            SendChecked(1, new[] { down }, Marshal.SizeOf(typeof(Native.INPUT)));
+            try
+            {
+                const int steps = 8;
+                for (int i = 1; i <= steps; i++)
+                {
+                    int x=x1+(x2-x1)*i/steps, y=y1+(y2-y1)*i/steps;
+                    if(!Native.SetCursorPos(x,y)) throw new Exception("PERMISSION_DENIED");
+                    CheckPointer(h,x,y);
+                    Thread.Sleep(16);
+                }
+            }
+            finally
+            {
+                var up = new Native.INPUT { type = 0 }; up.U.mi = new Native.MOUSEINPUT { dwFlags = 0x0004u };
+                SendChecked(1, new[] { up }, Marshal.SizeOf(typeof(Native.INPUT)));
+            }
+        }
+
+        /// 5.0: the real cursor travels visibly to the target (ease-out, ~MoveMs) instead of jumping.
+        /// The user sees where the agent is going; apps that need a hover (menus, tooltips) get it.
+        public static int MoveMs = 150;
+        static void MoveSmooth(int x, int y)
+        {
+            Native.POINT p;
+            if (MoveMs <= 0 || !Native.GetCursorPos(out p)) { Native.SetCursorPos(x, y); return; }
+            int dx = x - p.X, dy = y - p.Y;
+            double dist = Math.Sqrt((double)dx * dx + (double)dy * dy);
+            if (dist < 4) { Native.SetCursorPos(x, y); return; }
+            int steps = Math.Max(6, Math.Min(30, (int)(dist / 25)));
+            int pause = Math.Max(4, MoveMs / steps);
             for (int i = 1; i <= steps; i++)
             {
-                Native.SetCursorPos(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps);
-                Thread.Sleep(16);
+                double t = (double)i / steps;
+                double e = 1 - (1 - t) * (1 - t) * (1 - t);
+                Native.SetCursorPos(p.X + (int)Math.Round(dx * e), p.Y + (int)Math.Round(dy * e));
+                Thread.Sleep(pause);
             }
-            var up = new Native.INPUT { type = 0 }; up.U.mi = new Native.MOUSEINPUT { dwFlags = 0x0004u };
-            Native.SendInput(1, new[] { up }, Marshal.SizeOf(typeof(Native.INPUT)));
+            Native.SetCursorPos(x, y);
+            Thread.Sleep(30);
         }
 
-        static void Click(int x, int y, string button, bool dbl)
+        static void Click(IntPtr h, int x, int y, string button, bool dbl)
         {
-            Native.SetCursorPos(x, y);
-            uint down = button == "right" ? 0x0008u : 0x0002u, up = button == "right" ? 0x0010u : 0x0004u;
+            MoveSmooth(x, y);
+            CheckPointer(h,x,y);
+            uint down = button == "middle" ? 0x0020u : button == "right" ? 0x0008u : 0x0002u, up = button == "middle" ? 0x0040u : button == "right" ? 0x0010u : 0x0004u;
             int times = dbl ? 2 : 1;
             var list = new List<Native.INPUT>();
             for (int i = 0; i < times; i++)
@@ -1178,9 +1859,13 @@ namespace NexusCu
                 var d = new Native.INPUT { type = 0 }; d.U.mi = new Native.MOUSEINPUT { dwFlags = down }; list.Add(d);
                 var u = new Native.INPUT { type = 0 }; u.U.mi = new Native.MOUSEINPUT { dwFlags = up }; list.Add(u);
             }
-            Native.SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(Native.INPUT)));
+            SendChecked((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(Native.INPUT)));
         }
 
+        static void SendChecked(uint count, Native.INPUT[] inputs, int size)
+        {
+            if(Native.SendInput(count,inputs,size)!=count) throw new Exception("PERMISSION_DENIED: SendInput");
+        }
         static void TypeText(string text)
         {
             var list = new List<Native.INPUT>();
@@ -1195,25 +1880,8 @@ namespace NexusCu
             {
                 int n = Math.Min(64, list.Count - i);
                 var chunk = list.GetRange(i, n).ToArray();
-                uint sent = Native.SendInput((uint)n, chunk, Marshal.SizeOf(typeof(Native.INPUT)));
-                if (sent == 0) throw new Exception("SendInput не удался при вводе текста");
+                SendChecked((uint)n, chunk, Marshal.SizeOf(typeof(Native.INPUT)));
                 Thread.Sleep(10);
-            }
-        }
-
-        static void Wheel(int x, int y, string dir, int amount)
-        {
-            Native.SetCursorPos(x, y);
-            Thread.Sleep(20);
-            bool horiz = dir == "left" || dir == "right";
-            int delta = 120 * ((dir == "up" || dir == "right") ? 1 : -1);
-            for (int i = 0; i < amount; i++)
-            {
-                var inp = new Native.INPUT { type = 0 };
-                inp.U.mi = new Native.MOUSEINPUT { mouseData = unchecked((uint)delta), dwFlags = horiz ? 0x01000u : 0x0800u };
-                uint sent = Native.SendInput(1, new[] { inp }, Marshal.SizeOf(typeof(Native.INPUT)));
-                if (sent == 0) throw new Exception("SendInput не удался при прокрутке колесом мыши");
-                Thread.Sleep(30);
             }
         }
 
@@ -1226,9 +1894,10 @@ namespace NexusCu
 
         static readonly Dictionary<string, ushort> Vk = new Dictionary<string, ushort>(StringComparer.OrdinalIgnoreCase)
         {
-            { "ctrl", 0x11 }, { "control", 0x11 }, { "shift", 0x10 }, { "alt", 0x12 }, { "enter", 0x0D }, { "return", 0x0D }, { "tab", 0x09 },
+            { "win", 0x5B }, { "ctrl", 0x11 }, { "control", 0x11 }, { "shift", 0x10 }, { "alt", 0x12 }, { "enter", 0x0D }, { "return", 0x0D }, { "tab", 0x09 },
             { "esc", 0x1B }, { "escape", 0x1B }, { "backspace", 0x08 }, { "delete", 0x2E }, { "del", 0x2E }, { "insert", 0x2D }, { "home", 0x24 }, { "end", 0x23 },
-            { "pageup", 0x21 }, { "pagedown", 0x22 }, { "left", 0x25 }, { "up", 0x26 }, { "right", 0x27 }, { "down", 0x28 }, { "space", 0x20 },
+            { "pageup", 0x21 }, { "pagedown", 0x22 }, { "pgup", 0x21 }, { "pgdn", 0x22 }, { "left", 0x25 }, { "up", 0x26 }, { "right", 0x27 }, { "down", 0x28 }, { "space", 0x20 },
+            { "arrowleft", 0x25 }, { "arrowup", 0x26 }, { "arrowright", 0x27 }, { "arrowdown", 0x28 },
         };
 
         static void Keys(string combo)
@@ -1249,7 +1918,7 @@ namespace NexusCu
             var list = new List<Native.INPUT>();
             foreach (var c in codes) AddVk(list, c, false);
             for (int i = codes.Count - 1; i >= 0; i--) AddVk(list, codes[i], true);
-            Native.SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(Native.INPUT)));
+            SendChecked((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(Native.INPUT)));
         }
     }
 }

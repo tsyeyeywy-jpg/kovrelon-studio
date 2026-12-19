@@ -4,7 +4,7 @@ import { splitMessage } from './lib/splitMessage';
 import type { PreviewTarget } from './components/PreviewPane';
 import { desktop } from './lib/desktop';
 
-export type View = 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory' | 'knowledge' | 'arena' | 'prompts' | 'computer' | 'education';
+export type View = 'mcp' | 'plugins' | 'cu-history' | 'chat' | 'models' | 'settings' | 'diagnostics' | 'projects' | 'images' | 'media' | 'github' | 'perf' | 'skills' | 'memory' | 'knowledge' | 'arena' | 'prompts' | 'computer' | 'education';
 
 /** Research progress streamed before the answer (0.9, Phase 137). */
 export interface ResearchProgress { stage: 'plan' | 'search' | 'open' | 'extract' | 'compare' | 'answer'; label: string; detail?: string; done?: number; total?: number }
@@ -100,7 +100,7 @@ interface AppState {
   setSearch(q: string): void;
   setShowArchived(v: boolean): void;
   openConversation(id: string | null): Promise<void>;
-  newConversation(): Promise<Conversation>;
+  newConversation(target?:"computer"): Promise<Conversation>;
   updateConversation(id: string, p: Partial<Conversation>): Promise<void>;
   deleteConversation(id: string): Promise<void>;
   send(content: string, attachmentIds: string[]): Promise<void>;
@@ -283,11 +283,11 @@ export const useApp = create<AppState>((set, get) => ({
     }
   },
 
-  async newConversation() {
+  async newConversation(target) {
     const cur = get().current;
     const model = cur?.model ?? get().settings?.defaultModel ?? get().models.find((m) => m.profile?.capabilities.includes('completion'))?.name ?? null;
     const c = await api.createConversation({ model, mode: 'chat' });
-    set((s) => ({ conversations: [c, ...s.conversations], currentId: c.id, current: c, messages: [], view: 'chat', tabs: [...s.tabs, c.id].slice(-8) }));
+    set((s) => ({ conversations: [c, ...s.conversations], currentId: c.id, current: c, messages: [], view: target==='computer'?'computer':'chat', tabs: [...s.tabs, c.id].slice(-8) }));
     ui.set('tabs', get().tabs);
     return c;
   },
