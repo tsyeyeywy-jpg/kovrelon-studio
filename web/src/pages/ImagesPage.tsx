@@ -24,14 +24,14 @@ export default function ImagesPage() {
     <div className="flex-1 overflow-y-auto bg-bg p-6">
       <div className="mx-auto max-w-6xl">
         <div className="mb-4 flex items-center gap-3">
-          <h1 className="text-xl font-semibold">Изображения</h1>
-          <span className="text-sm text-faint">{imgs.length} из чатов</span>
+          <h1 className="text-xl font-semibold">Images</h1>
+          <span className="text-sm text-faint">{imgs.length} from chats</span>
           <div className="flex-1" />
-          <span className="text-xs text-faint">Выберите два изображения для сравнения</span>
-          <button className="btn" disabled={sel.length !== 2} onClick={() => setCompare(true)}><Columns2 size={14} /> Сравнить</button>
+          <span className="text-xs text-faint">Select two images to compare</span>
+          <button className="btn" disabled={sel.length !== 2} onClick={() => setCompare(true)}><Columns2 size={14} /> Compare</button>
         </div>
-        <p className="mb-4 text-xs text-faint">Чтобы проанализировать изображение, прикрепите его в чате с vision-моделью (Ctrl+V, перетаскивание или кнопка). Модель без vision не получит изображение — Kovrelon сообщит об этом.</p>
-        {imgs.length === 0 && <div className="card p-8 text-center text-faint">Пока нет изображений.</div>}
+        <p className="mb-4 text-xs text-faint">To analyze an image, attach it in chat with the vision model (Ctrl+V, drag and drop or button). A model without vision will not receive an image - Kovrelon will notify you about this.</p>
+        {imgs.length === 0 && <div className="card p-8 text-center text-faint">No images yet.</div>}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
           {imgs.map((i) => (
             <div key={i.id} className={`card overflow-hidden ${sel.includes(i.id) ? 'ring-2 ring-accent' : ''}`}>
@@ -56,7 +56,7 @@ export default function ImagesPage() {
           <div className="flex items-center gap-3 px-4 py-2 text-sm text-white/80">
             <span className="truncate">{a.originalName} ⟷ {b.originalName}</span>
             <input type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} className="ml-auto w-64" aria-label="split" />
-            <button className="btn" onClick={() => setCompare(false)}>Закрыть</button>
+            <button className="btn" onClick={() => setCompare(false)}>Close</button>
           </div>
           <div className="relative flex-1">
             <img src={uploadUrl(a.id)} alt="" className="absolute inset-0 h-full w-full object-contain" />

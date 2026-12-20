@@ -1,16 +1,16 @@
-# CUDA: замер 2026-12-18
+#CUDA: measured 2026-12-18
 
-## Устройство
+## Device
 
-- GPU: NVIDIA GeForce RTX 3060, 12288 МиБ.
-- Драйвер: 610.88.
-- Свободно до загрузки модели: 10814 МиБ. Во время ответа на `num_ctx` 2048 занято 11988 МиБ, свободно 126 МиБ.
-- Раннер в логе: `llama-server-cuda_v13` (сборка Ollama 0.40.24).
-- CPU-режим специально не включался и в окружение не прописывался. Переменные `OLLAMA_LLM_LIBRARY`, `OLLAMA_FLASH_ATTENTION`, `CUDA_VISIBLE_DEVICES` не менялись.
+- GPU: NVIDIA GeForce RTX 3060, 12288 MiB.
+- Driver: 610.88.
+- Free before loading the model: 10814 MiB. During the response to `num_ctx` 2048, 11988 MiB are occupied, 126 MiB are free.
+- Runner in the log: `llama-server-cuda_v13` (Ollama build 0.40.24).
+- The CPU mode was not specifically turned on and was not registered in the environment. The variables `OLLAMA_LLM_LIBRARY`, `OLLAMA_FLASH_ATTENTION`, `CUDA_VISIBLE_DEVICES` were not changed.
 
-## Где умер процесс
+## Where the process died
 
-Файл: `%USERPROFILE%\AppData\Local\Ollama\server.log`, 08:52:10.
+File: `%USERPROFILE%\AppData\Local\Ollama\server.log`, 08:52:10.
 
 ```
 CUDA error: shared object initialization failed
@@ -21,16 +21,16 @@ cudaFuncSetAttribute(..., cudaFuncAttributeMaxDynamicSharedMemorySize, nbytes_sh
 exit status 0xc0000409
 ```
 
-Перед этим в том же запуске: `n_ctx = 8192`, предупреждение `Gemma4Assistant requires ctx_other` (зонд памяти), слои основной модели и черновика грузились на GPU. Код `0xc0000409` здесь совпадает с аварийным завершением CUDA-раннера, а не с отдельным переполнением буфера в коде Kovrelon.
+Before this, in the same run: `n_ctx = 8192`, warning `Gemma4Assistant requires ctx_other` (memory probe), main model and draft layers were loaded on the GPU. The `0xc0000409` code here coincides with a CUDA runner crash, rather than a separate buffer overflow in the Kovrelon code.
 
-Журнал событий Windows и дампы WER в этом замере не снимались: стек уже есть в логе Ollama, а повтор 8192 не запускался.
+The Windows event log and WER dumps were not taken in this measurement: the stack is already in the Ollama log, and replay 8192 was not started.
 
-## Что ответило без падения
+## What answered without falling
 
-| num_ctx | HTTP | Результат |
+| num_ctx | HTTP | Result |
 |---|---|---|
-| 2048 | 200 | слот создан, 2 токена, 20/80 CPU/GPU, свободно ~126 МиБ VRAM |
-| 4096 | 200 | текст `pong`, thinking выключен запросом, 2 токена, загрузка 31.5 с |
-| 8192 | 500 в 08:52 | процесс `llama-server` завершился, см. стек выше |
+| 2048 | 200 | slot created, 2 tokens, 20/80 CPU/GPU, free ~126 MiB VRAM |
+| 4096 | 200 | text `pong`, thinking disabled by request, 2 tokens, loading 31.5 s |
+| 8192 | 500 at 08:52 | process `llama-server` exited, see stack above |
 
-Скорость на 2048 была около 0.09 токена/с на генерации: карта почти заполнена, часть модели в системной памяти. Это не «модель целиком в VRAM».
+The speed on 2048 was about 0.09 tokens/s per generation: the card is almost full, part of the model is in system memory. This is not an “entire model in VRAM”.

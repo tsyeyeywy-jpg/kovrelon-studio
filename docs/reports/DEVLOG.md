@@ -1,44 +1,44 @@
-# Журнал разработки
+# Development log
 
 ## 2026-12-17 — Alpha 0.1
 
-**Решения**
-- **node:sqlite вместо better-sqlite3**: на Windows не нужен компилятор и нативные сборки, установка — просто `npm ci`. Нужен Node 22.13+.
-- **Fastify + SSE**: генерация идёт через `POST /generate` и Server-Sent Events. Закрытие вкладки или вызов `/streams/:id/stop` прерывает fetch к Ollama, и генерация на стороне Ollama действительно останавливается (проверено тестом: mock видит закрытие соединения).
-- **Частичные ответы** сохраняются каждые 1.5 с. Сообщение, «зависшее» в статусе `streaming` после падения, при старте получает статус `interrupted`.
-- **Возможности** берутся из `capabilities` в `/api/show`. Без этого поля (старая Ollama) используется консервативная эвристика с пометкой `inferred`. Модели без `vision` изображения не получают, даже если пользователь их прикрепил.
-- **Изображения**: Ollama надёжно декодирует только PNG и JPEG, поэтому остальные форматы конвертируются в браузере. Сервер проверяет сигнатуру и размеры.
-- **Веб-зависимости** вынесены в devDependencies: они только собираются в бандл, и рантайм-установка весит около 36 МБ.
+**Solutions**
+- **node:sqlite instead of better-sqlite3**: on Windows, no compiler or native assemblies are needed, installation is just `npm ci`. Requires Node 22.13+.
+- **Fastify + SSE**: generation occurs through `POST /generate` and Server-Sent Events. Closing the tab or calling `/streams/:id/stop` interrupts the fetch to Ollama, and generation on the Ollama side actually stops (tested: the mock sees the connection being closed).
+- **Partial answers** are saved every 1.5 s. A message that is stuck in the `streaming` status after crashing will receive the `interrupted` status upon startup.
+- **Capabilities** are taken from `capabilities` to `/api/show`. Without this field (old Ollama), a conservative heuristic is used, marked `inferred`. Models without `vision` do not receive images, even if the user has attached them.
+- **Images**: Ollama only reliably decodes PNG and JPEG, so other formats are converted in the browser. The server checks the signature and dimensions.
+- **Web dependencies** are moved to devDependencies: they are just compiled into a bundle, and the runtime installation weighs about 36 MB.
 
-**Найденные и исправленные ошибки**
-- SSE зависал: `IncomingMessage` в Node эмитит `close` сразу после чтения тела запроса, а не при отключении клиента. Отключение теперь отслеживается по `ServerResponse.close` и `writableFinished`.
-- Глобальное правило `:focus-visible` перекрывало утилиты Tailwind (вне слоя), из-за чего у поля ввода была двойная рамка. Правило перенесено в `@layer base`.
-- В lucide 1.x больше нет брендовых иконок (`Github`), вместо неё используется `GitBranch`.
+**Errors found and corrected**
+- SSE hung: `IncomingMessage` in Node emits `close` immediately after reading the request body, and not when the client disconnects. Disconnection is now tracked by `ServerResponse.close` and `writableFinished`.
+- The global rule `:focus-visible` overlapped Tailwind utilities (outside the layer), causing the input field to have a double border. The rule has been moved to `@layer base`.
+- In lucide 1.x there are no longer branded icons (`Github`), instead `GitBranch` is used.
 
-**Ограничения (честно)**
-- Ollama и GPU в среде разработки отсутствовали. Все автотесты в CI-среде — mock. Реальные интеграционные тесты подготовлены, но не запускались.
-- `.cmd`-скрипты на Windows не исполнялись.
-- Разделы «Проекты», «Медиа», «GitHub» и «Performance Lab» — заглушки с планом. PLAN, BUILD и MEDIA выключены до появления своих инструментов.
-- Tool calls модели отображаются, но не выполняются (агент запланирован на Alpha 0.4).
-- Мониторинга GPU, VRAM и температуры пока нет. Показывается только размещение модели из `/api/ps`, с явной пометкой, что это не загрузка GPU.
+**Limitations (honestly)**
+- Ollama and GPU were missing in the development environment. All autotests in the CI environment are mocks. Real integration tests have been prepared, but have not been run.
+- `.cmd` scripts were not executed on Windows.
+- Sections “Projects”, “Media”, “GitHub” and “Performance Lab” - stubs with a plan. PLAN, BUILD and MEDIA are disabled until their tools appear.
+- Tool calls models are displayed but not executed (agent planned for Alpha 0.4).
+- There is no monitoring of GPU, VRAM and temperature yet. Only the model placement from `/api/ps` is shown, with an explicit note that this is not a GPU load.
 
-**Следующее — Alpha 0.2**: документы (PDF, DOCX, CSV, логи), FFprobe и FFmpeg, извлечение кадров с таймкодами, аудио и транскрипция, медиа-пространство.
+**Next - Alpha 0.2**: documents (PDF, DOCX, CSV, logs), FFprobe and FFmpeg, frame extraction with timecodes, audio and transcription, media space.
 
 ## 2026-12-17 — Beta 0.5.0
 
-**Решения**
-- **nvidia-smi по запросу**, в режиме `-lms`: один долгоживущий процесс, пока есть слушатель, вместо фонового опроса. Во время игры Kovrelon ничего не сэмплирует, если вкладка закрыта.
-- **Бенчмарк по счётчикам Ollama**, а не по таймеру браузера: eval_duration не включает сеть и загрузку модели. Прогрев делается с тем же num_ctx, иначе Ollama перезагружает модель и первый прогон врёт.
-- **Frametime хранится как Float64** в `data/perf/<id>.f64`: пересчёт с другим порогом фризов не требует повторного разбора CSV.
-- **Два определения 1% low** показываются рядом, потому что инструменты (CapFrameX, PresentMon, MangoHud) считают по-разному.
-- **Совместимость по метаданным модели**, а не по названию семейства: `/api/show` новых версий Ollama сообщает `thinking.values`.
+**Solutions**
+- **nvidia-smi on request**, in `-lms` mode: one long-lived process while there is a listener, instead of background polling. During gameplay, Kovrelon does not sample anything if the tab is closed.
+- **Benchmark on Ollama counters**, not browser timer: eval_duration does not include networking and model loading. Warming up is done with the same num_ctx, otherwise Ollama reloads the model and the first run is wrong.
+- **Frametime stored as Float64** in `data/perf/<id>.f64`: recalculation with a different frieze threshold does not require re-parsing the CSV.
+- **Two definitions of 1% low** are shown side by side because the tools (CapFrameX, PresentMon, MangoHud) calculate differently.
+- **Compatibility by model metadata** rather than by family name: `/api/show` of new Ollama versions reports `thinking.values`.
 
-**Найденные и исправленные ошибки**
-- Маршруты без try/catch отдавали 500 на ошибку валидации zod → глобальный обработчик ошибок, 400.
-- Реальные интеграционные тесты засчитывали mock-сервер на 11434 как настоящую Ollama → теперь пропускаются при версии `*mock*`.
-- FPS по секундам: кадр, заканчивающийся ровно на границе секунды, попадал в следующую.
-- Первый замер CPU после старта мониторинга давал ложный всплеск.
+**Errors found and corrected**
+- Routes without try/catch returned 500 for validation error zod → global error handler, 400.
+- Real integration tests counted the mock server on 11434 as real Ollama → now skipped with version `*mock*`.
+- FPS by seconds: a frame ending exactly on the second boundary fell into the next one.
+- The first CPU measurement after the start of monitoring gave a false spike.
 
-**Ограничения (честно)**
-- GPU, nvidia-smi, Ollama и Windows в среде разработки отсутствуют: мониторинг и бенчмарки проверены на имитациях, реальные цифры — только с ноутбука RTX 4050.
-- Память проекта — ручные заметки, без семантического поиска.
+**Limitations (honestly)**
+- GPU, nvidia-smi, Ollama and Windows are absent in the development environment: monitoring and benchmarks are tested on simulations, real numbers are only from an RTX 4050 laptop.
+- Project memory - manual notes, without semantic search.

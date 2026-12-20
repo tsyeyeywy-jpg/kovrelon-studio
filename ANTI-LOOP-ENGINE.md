@@ -1,12 +1,12 @@
-# Computer User 6.0 · Защита от повторов
+# Computer User 6.0 · Replay protection
 
-## Где искать
+## Where to look
 
-`server/src/cu/engine.ts` проверяет переходы и измеряет прогресс. `chatComputer.ts` связывает их с разрешениями и проверкой результата. `windowsRuntime.js` отвечает за выбор цели, ввод, UI Automation и окна. `services/chatTools.ts` управляет потоком Ollama. Для старого API отдельных сессий в `cu/manager.ts` сохранены собственный цикл, дедлайн, предел шагов и ограничение ответов без команды.
+`server/src/cu/engine.ts` checks transitions and measures progress. `chatComputer.ts` associates them with permissions and result checking. `windowsRuntime.js` is responsible for target selection, input, UI Automation and windows. `services/chatTools.ts` manages the Ollama thread. For the old single session API, `cu/manager.ts` retains its own cycle, deadline, step limit and limit of responses without a command.
 
-## Переходы нового цикла
+## New cycle transitions
 
-| Состояние | Допустимое продолжение |
+| State | Valid continuation |
 | --- | --- |
 | IDLE | PLANNING |
 | PLANNING | ACTION_READY, WAITING_FOR_USER, RECOVERING, COMPLETED |
@@ -16,36 +16,36 @@
 | VERIFYING | PLANNING, RECOVERING, COMPLETED, WAITING_FOR_USER |
 | RECOVERING | PLANNING, WAITING_FOR_USER |
 | WAITING_FOR_USER | PLANNING, EXECUTING, OBSERVING |
-| COMPLETED, CANCELLED, FAILED | Завершение без дальнейших переходов |
+| COMPLETED, CANCELLED, FAILED | Completion without further transitions |
 
-Любой незавершённый шаг можно остановить или завершить ошибкой. До ввода помощник разрешает цель и проверяет идентичность окна. После ввода он возвращает новое наблюдение, а движок сравнивает его с предыдущим. Этапы OBSERVING и VERIFYING относятся к обработке этого результата. Кнопка паузы удерживает следующую операцию. После возврата управления предыдущий снимок сбрасывается. Отказ в подтверждении прекращает выполнение текущего запроса. Вопрос модели и исчерпание стратегий требуют нового сообщения пользователя.
+Any incomplete step can be stopped or failed. Before entering, the assistant resolves the target and verifies the window's identity. Once entered, it returns a new observation and the engine compares it with the previous one. The OBSERVING and VERIFYING stages deal with processing this result. The pause button holds the next operation. When control is returned, the previous snapshot is reset. Refusal to confirm terminates the current request. The model question and exhaustion of strategies require a new user message.
 
-## Параметры
+## Options
 
-Откройте **Computer User → Настройки → Защита от повторов**. Параметры сохраняются через `PATCH /api/settings` в `computerUse.engine`. Изменения применяются к следующей задаче.
+Open **Computer User → Settings → Replay Protection**. The parameters are saved via `PATCH /api/settings` to `computerUse.engine`. The changes are applied to the next task.
 
-| Поле | Стартовое значение | Диапазон и смысл |
+| Field | Start value | Range and meaning |
 | --- | --- | --- |
-| failures | 2 | 1–5 одинаковых неудачных действий до диагностики |
-| stagnant | 3 | 1–10 шагов без подтверждённого прогресса |
-| recoveries | 2 | 1–5 восстановлений на стратегию |
-| strategies | 3 | 1–3 стратегии до остановки |
-| retries | 2 | 0–4 повторных запросов команды сверх первого |
-| reasoningTokens | 768 | 64–4096, бюджет локального вывода на шаг |
-| timeoutMs | 90000 | 1000–600000 мс на ответ модели |
+| failures | 2 | 1–5 identical unsuccessful actions before diagnosis |
+| stagnant | 3 | 1–10 steps without confirmed progress |
+| recoveries | 2 | 1–5 recoveries per strategy |
+| strategies | 3 | 1–3 Strategies Before Stopping |
+| retreats | 2 | 0–4 repeated command requests beyond the first |
+| reasoningTokens | 768 | 64–4096, local output budget per step |
+| timeoutMs | 90000 | 1000–600000 ms for model response |
 
-Отдельные параметры `computerUse.maxActions`, `maxMinutes` и `retries` ограничивают число действий (25), длительность (10 минут) и повтор конкретной операции в Windows (2). Отказ, тайм-аут или лимит могут остановить задачу раньше. Ограничение модели передаётся как `num_predict`. В большинстве профилей используется до 256 токенов, в Qwen 3 до 1024, всегда в пределах бюджета. До получения итоговой статистики поток оценивается по символам и повторяющимся предложениям. Данные токенов доступны, если сервер успел прислать их.
+Individual parameters `computerUse.maxActions`, `maxMinutes` and `retries` limit the number of actions (25), duration (10 minutes) and repetition of a specific operation in Windows (2). A failure, timeout, or limit can stop the task early. The model constraint is passed as `num_predict`. Most profiles use up to 256 tokens, Qwen 3 up to 1024, always within budget. Before obtaining the final statistics, the stream is evaluated based on characters and repeated sentences. Token data is available if the server managed to send it.
 
-## Что считается прогрессом
+## What counts as progress
 
-- Ключ действия учитывает упорядоченные аргументы, URL, кнопки, пробелы в сочетаниях клавиш и числовые поля. В журнал попадает сокращённый хеш.
-- Наблюдение учитывает окно, заголовок, URL, сетку изображения или доступный снимок и поля UI Automation. Номера UIA не участвуют в сравнении. Появление нового номера само по себе ничего не доказывает.
-- История включает до 32 пар действие–наблюдение и 80 переходов. Проверяются циклы длиной от двух до четырёх шагов. Оценка 1 означает подтверждённое изменение, 0 означает отсутствие нового подтверждения. Полоса в интерфейсе показывает расход лимита действий.
-- При устаревшем элементе движок запрашивает новый снимок, при других сбоях сверяет окно и обновляет наблюдение. Следующие стратегии предлагают модели проверить фокус, использовать координаты, клавиатуру или прямой переход. Самостоятельного повторного клика после ошибки нет.
-- Коды результата включают `SUCCESS`, `NO_CHANGE`, `WRONG_TARGET`, `TIMEOUT`, `PERMISSION_DENIED`, `STALE_ELEMENT`, `APPLICATION_CRASHED` и `UNKNOWN_FAILURE`. Отдельные коды определяются по тексту ответа помощника. Закрытие окна само по себе не доказывает сбой процесса.
+- The action key takes into account ordered arguments, URLs, buttons, spaces in keyboard shortcuts, and numeric fields. The shortened hash is included in the log.
+- Monitoring takes into account window, title, URL, image grid or available snapshot and UI Automation fields. UIA numbers are not included in the comparison. The appearance of a new number in itself does not prove anything.
+- The story includes up to 32 action-observation pairs and 80 transitions. Cycles of length from two to four steps are checked. A score of 1 means a confirmed change, 0 means no new confirmation. The bar in the interface shows the consumption of the action limit.
+- If an element is outdated, the engine requests a new snapshot; in case of other failures, it checks the window and updates the observation. The following strategies ask the model to check focus, use coordinates, keyboard, or forward navigation. There is no independent re-click after an error.
+- Result codes include `SUCCESS`, `NO_CHANGE`, `WRONG_TARGET`, `TIMEOUT`, `PERMISSION_DENIED`, `STALE_ELEMENT`, `APPLICATION_CRASHED` and `UNKNOWN_FAILURE`. Individual codes are determined by the text of the assistant's response. Closing a window does not in itself prove that the process has failed.
 
-## Вызовы и приватность
+## Challenges and privacy
 
-Первый нативный вызов останавливает генерацию и проходит проверку схемы и разрешений. Следующее действие выбирается по новому состоянию. Без поддержки tools разрешён один JSON-объект с полями `name` и `arguments`, также допускается обёртка `<tool_call>`. Плохой ввод вызывает ограниченную коррекцию с JSON-форматом. Доступны только предложенные операции. При запросе действия простой просмотр списка окон не подтверждает выполнение.
+The first native call stops generation and passes schema and permissions checks. The next action is selected based on the new state. Without tools support, one JSON object is allowed with the fields `name` and `arguments`, and the `<tool_call>` wrapper is also allowed. Bad input causes limited correction with JSON format. Only suggested operations are available. When an action is requested, simply viewing the list of windows does not confirm execution.
 
-Старые описания сокращаются, остаются два последних результата и только последнее изображение. Поток рассуждений рабочего стола скрыт. Журнал `logs/computer.jsonl` в каталоге данных содержит время, длительность, классификацию и отпечатки. Ротация выполняется примерно при 5 МиБ, сохраняется одна предыдущая копия. Очередь ограничена 128 записями. История в памяти ограничена 24 чатами и 200 действиями в чате. Сообщения и карточки вызовов в обычной истории чата могут содержать аргументы и текст интерфейса. Учитывайте это при работе с личными данными.
+Old descriptions are truncated, leaving the last two results and only the last image. The desktop thread is hidden. The `logs/computer.jsonl` log in the data directory contains time, duration, classification and fingerprints. Rotation is performed at approximately 5 MiB, retaining one previous copy. The queue is limited to 128 entries. Memory history is limited to 24 chats and 200 chat actions. Messages and call cards in regular chat history can contain arguments and interface text. Please take this into account when working with personal data.

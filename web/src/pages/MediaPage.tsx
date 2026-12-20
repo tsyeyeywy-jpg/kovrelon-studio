@@ -52,23 +52,23 @@ export default function MediaPage() {
         }}
       >
         <div className="flex items-center gap-2 border-b border-line px-3 py-3">
-          <h1 className="flex-1 text-sm font-semibold">Медиа</h1>
+          <h1 className="flex-1 text-sm font-semibold">Media</h1>
           <input ref={fileRef} type="file" hidden accept=".mp4,.webm,.mov,.mkv,.avi,.m4v,.mp3,.wav,.ogg,.flac,.m4a,.opus,.aac" onChange={(e) => (e.target.files?.[0] && upload(e.target.files[0]), (e.target.value = ''))} />
-          <button className="btn btn-primary" onClick={() => fileRef.current?.click()} disabled={!!up || !tools?.ffmpeg}><Upload size={13} /> Загрузить</button>
+          <button className="btn btn-primary" onClick={() => fileRef.current?.click()} disabled={!!up || !tools?.ffmpeg}><Upload size={13} /> Download</button>
         </div>
         {tools && !tools.ffmpeg && (
           <div className="m-2 rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-xs text-warn">
-            FFmpeg не найден. Установите: <code>winget install Gyan.FFmpeg</code> или укажите путь в Настройках → Медиа.
+            FFmpeg not found. Install: <code>winget install Gyan.FFmpeg</code> or specify the path in Settings → Media.
           </div>
         )}
         {up && (
           <div className="m-2 rounded-lg border border-line p-2 text-xs">
-            <div className="mb-1 flex items-center gap-2"><span className="flex-1 truncate">{up.name}</span><button className="text-faint hover:text-danger" onClick={() => up.ac.abort()} aria-label="Отменить"><X size={12} /></button></div>
+            <div className="mb-1 flex items-center gap-2"><span className="flex-1 truncate">{up.name}</span><button className="text-faint hover:text-danger" onClick={() => up.ac.abort()} aria-label="Cancel"><X size={12} /></button></div>
             <Bar p={up.p} />
           </div>
         )}
         <div className="flex-1 overflow-y-auto p-1.5">
-          {list.length === 0 && !up && <div className="p-4 text-center text-xs text-faint">Перетащите видео или аудио сюда. Файлы остаются на этом компьютере.</div>}
+          {list.length === 0 && !up && <div className="p-4 text-center text-xs text-faint">Drag video or audio here. The files remain on this computer.</div>}
           {list.map((m) => (
             <button key={m.id} onClick={() => setSel(m.id)} className={`mb-0.5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs ${sel === m.id ? 'bg-hover text-text' : 'text-muted hover:bg-hover'}`}>
               {m.kind === 'video' ? <Film size={14} className="shrink-0" /> : <Music size={14} className="shrink-0" />}
@@ -80,7 +80,7 @@ export default function MediaPage() {
           ))}
         </div>
       </aside>
-      {sel ? <MediaWorkspace key={sel} id={sel} tools={tools} onDeleted={() => (setSel(null), refresh())} /> : <div className="grid flex-1 place-items-center text-sm text-faint">Выберите или загрузите файл</div>}
+      {sel ? <MediaWorkspace key={sel} id={sel} tools={tools} onDeleted={() => (setSel(null), refresh())} /> : <div className="grid flex-1 place-items-center text-sm text-faint">Select or upload a file</div>}
     </div>
   );
 }
@@ -115,7 +115,7 @@ function MediaWorkspace({ id, tools, onDeleted }: { id: string; tools: Tools | n
   useEffect(() => {
     for (const j of d?.jobs ?? []) {
       if (j.status === 'done' && !prevDone.current.has(j.id) && prevDone.current.size + 1 > 0) {
-        if (j.kind === 'clip' && j.result?.clip) toast('ok', `Фрагмент готов: ${j.result.clip}`);
+        if (j.kind === 'clip' && j.result?.clip) toast('ok', `The fragment is ready: ${j.result.clip}`);
       }
       if (j.status === 'error' && !prevDone.current.has(j.id)) toast('error', `${j.title}: ${j.error}`);
       if (j.status !== 'queued' && j.status !== 'running') prevDone.current.add(j.id);
@@ -134,7 +134,7 @@ function MediaWorkspace({ id, tools, onDeleted }: { id: string; tools: Tools | n
     setT(c);
   };
   const del = async () => {
-    if (await confirmDialog({ title: `Удалить «${m.originalName}»?`, body: 'Будут удалены файл, кадры, транскрипт и отчёты анализа.', danger: true, okLabel: 'Удалить' })) {
+    if (await confirmDialog({ title: `Delete "${m.originalName}»?`, body: 'The file, footage, transcript and analysis reports will be deleted.', danger: true, okLabel: 'Delete' })) {
       await api.deleteMedia(m.id);
       onDeleted();
     }
@@ -157,11 +157,11 @@ function MediaWorkspace({ id, tools, onDeleted }: { id: string; tools: Tools | n
           <div className="text-[11px] text-faint">
             {m.fileName.split(".").pop()?.toUpperCase()} · {clock(dur)} · {bytes(m.size)}
             {m.info.video && ` · ${m.info.video.codec} ${m.info.video.width}×${m.info.video.height}`}
-            {m.info.video?.containerFps ? ` · ${m.info.video.containerFps.toFixed(2)} к/с контейнера (это не FPS игры)` : ''}
-            {m.info.audio && ` · ${m.info.audio.codec} ${m.info.audio.sampleRate} Гц ${m.info.audio.channels}ch`}
+            {m.info.video?.containerFps ? ` · ${m.info.video.containerFps.toFixed(2)} fps container (this is not an FPS game)` : ''}
+            {m.info.audio && ` · ${m.info.audio.codec} ${m.info.audio.sampleRate} Hz ${m.info.audio.channels}ch`}
           </div>
         </div>
-        <button className="icon-btn" onClick={del} title="Удалить"><Trash2 size={15} /></button>
+        <button className="icon-btn" onClick={del} title="Delete"><Trash2 size={15} /></button>
       </div>
 
       <div className="mx-auto w-full max-w-5xl p-4">
@@ -181,11 +181,10 @@ function MediaWorkspace({ id, tools, onDeleted }: { id: string; tools: Tools | n
               />
             ) : (
               <div className="relative">
-                <img src={frameUrl(m.id, t, 960)} alt="Кадр" className="mx-auto max-h-[44vh]" />
+                <img src={frameUrl(m.id, t, 960)} alt="Frame" className="mx-auto max-h-[44vh]" />
                 <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-3 bg-black/70 p-3 text-xs text-white">
-                  Браузер не воспроизводит {m.fileName.split('.').pop()?.toUpperCase()} напрямую.
-                  <button className="btn btn-primary" onClick={() => startJob(api.makePreview(m.id))} disabled={d.jobs.some((j) => j.kind === 'preview' && j.status === 'running')}>
-                    Создать MP4-превью
+                  Browser doesn't play {m.fileName.split('.').pop()?.toUpperCase()} directly.<button className="btn btn-primary" onClick={() => startJob(api.makePreview(m.id))} disabled={d.jobs.some((j) => j.kind === 'preview' && j.status === 'running')}>
+                    Create MP4 preview
                   </button>
                 </div>
               </div>
@@ -200,32 +199,32 @@ function MediaWorkspace({ id, tools, onDeleted }: { id: string; tools: Tools | n
         {/* Transport */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
           {playable && (
-            <button className="icon-btn" onClick={() => (vref.current?.paused ? vref.current.play() : vref.current?.pause())} aria-label={playing ? 'Пауза' : 'Воспроизвести'}>
+            <button className="icon-btn" onClick={() => (vref.current?.paused ? vref.current.play() : vref.current?.pause())} aria-label={playing ? 'Pause' : 'Play'}>
               {playing ? <Pause size={15} /> : <Play size={15} />}
             </button>
           )}
           {m.kind === 'video' && (
             <>
-              <button className="icon-btn" onClick={() => seek(t - 1 / fps)} title="Кадр назад (по частоте контейнера)"><ChevronLeft size={15} /></button>
-              <button className="icon-btn" onClick={() => seek(t + 1 / fps)} title="Кадр вперёд"><ChevronRight size={15} /></button>
+              <button className="icon-btn" onClick={() => seek(t - 1 / fps)} title="Frame back (by container frequency)"><ChevronLeft size={15} /></button>
+              <button className="icon-btn" onClick={() => seek(t + 1 / fps)} title="Frame forward"><ChevronRight size={15} /></button>
             </>
           )}
           <span className="tabular-nums text-muted">{clock(t, 2)} / {clock(dur, 2)}</span>
           <div className="mx-2 h-4 w-px bg-line" />
-          <button className="btn" onClick={() => setRange((r) => ({ ...r, a: t }))}>Начало: {range.a == null ? '—' : clock(range.a)}</button>
-          <button className="btn" onClick={() => setRange((r) => ({ ...r, b: t }))}>Конец: {range.b == null ? '—' : clock(range.b)}</button>
-          {(range.a != null || range.b != null) && <button className="icon-btn" onClick={() => setRange({ a: null, b: null })} aria-label="Сбросить диапазон"><X size={13} /></button>}
+          <button className="btn" onClick={() => setRange((r) => ({ ...r, a: t }))}>Start: {range.a == null ? '—' : clock(range.a)}</button>
+          <button className="btn" onClick={() => setRange((r) => ({ ...r, b: t }))}>End: {range.b == null ? '—' : clock(range.b)}</button>
+          {(range.a != null || range.b != null) && <button className="icon-btn" onClick={() => setRange({ a: null, b: null })} aria-label="Reset range"><X size={13} /></button>}
           <button
             className="btn"
             disabled={range.a == null || range.b == null || range.b <= range.a}
             onClick={() => startJob(api.clip(m.id, range.a!, range.b!))}
-            title="Вырезать фрагмент без перекодирования, если возможно"
+            title="Cut the fragment without recoding, if possible"
           >
-            <Scissors size={13} /> Вырезать
+            <Scissors size={13} /> Cut
           </button>
           <div className="flex-1" />
           {m.info.audio && (
-            <button className="btn" onClick={() => startJob(api.extractAudio(m.id))} title="Извлечь WAV 16 кГц моно"><FileAudio size={13} /> Аудио WAV</button>
+            <button className="btn" onClick={() => startJob(api.extractAudio(m.id))} title="Extract WAV 16 kHz mono"><FileAudio size={13} /> Audio WAV</button>
           )}
           {d.hasAudio && <a className="btn" href={`/api/media/${m.id}/audio.wav`}><Download size={13} /> WAV</a>}
         </div>
@@ -238,10 +237,10 @@ function MediaWorkspace({ id, tools, onDeleted }: { id: string; tools: Tools | n
         <div className="mt-4 flex gap-1 border-b border-line">
           {(
             [
-              ['analyze', 'Анализ ИИ'],
-              ['transcript', `Транскрипт${d.transcript ? ` (${d.transcript.length})` : ''}`],
-              ['reports', `Отчёты (${d.analyses.length})`],
-              ...(m.kind === 'video' ? [['compare', 'Сравнение кадров']] : []),
+              ['analyze', 'AI Analysis'],
+              ['transcript', `Transcript${d.transcript ? ` (${d.transcript.length})` : ''}`],
+              ['reports', `Reports (${d.analyses.length})`],
+              ...(m.kind === 'video' ? [['compare', 'Frame comparison']] : []),
             ] as [Tab, string][]
           ).map(([k, label]) => (
             <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 text-xs ${tab === k ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}>{label}</button>
@@ -303,14 +302,14 @@ function Waveform({ id, dur, t, range, onSeek }: { id: string; dur: number; t: n
       g.fillRect(i * step, (h - v) / 2, Math.max(1, step - 0.5), v);
     }
   }, [peaks]);
-  if (err) return <div className="mt-2 text-xs text-faint">Волна недоступна: {err}</div>;
+  if (err) return <div className="mt-2 text-xs text-faint">Wave not available: {err}</div>;
   return (
     <div className="relative mt-2 h-14 overflow-hidden rounded-lg border border-line bg-raised text-accent/70" onClick={(e) => {
       const r = e.currentTarget.getBoundingClientRect();
       onSeek(((e.clientX - r.left) / r.width) * dur);
     }}>
       {!peaks && <div className="absolute inset-0 animate-pulse bg-line/30" />}
-      <canvas ref={cv} className="h-full w-full" aria-label="Звуковая волна" />
+      <canvas ref={cv} className="h-full w-full" aria-label="sound wave" />
       <RangeOverlay dur={dur} t={t} range={range} />
     </div>
   );
@@ -326,9 +325,9 @@ function Jobs({ jobs, onChange }: { jobs: Job[]; mediaId: string; onChange: () =
           <div className="mb-1.5 flex items-center gap-2">
             <span className="flex-1 truncate">{j.title}</span>
             <span className={j.status === 'error' ? 'text-danger' : j.status === 'done' ? 'text-ok' : 'text-faint'}>
-              {{ queued: 'в очереди', running: j.progress >= 0 ? `${Math.round(j.progress * 100)}%` : 'выполняется', done: 'готово', error: 'ошибка', cancelled: 'отменено' }[j.status]}
+              {{ queued: 'in line', running: j.progress >= 0 ? `${Math.round(j.progress * 100)}%` : 'running', done: 'ready', error: 'error', cancelled: 'canceled' }[j.status]}
             </span>
-            {(j.status === 'queued' || j.status === 'running') && <button className="text-faint hover:text-danger" onClick={() => api.cancelJob(j.id).then(onChange)} aria-label="Отменить"><X size={12} /></button>}
+            {(j.status === 'queued' || j.status === 'running') && <button className="text-faint hover:text-danger" onClick={() => api.cancelJob(j.id).then(onChange)} aria-label="Cancel"><X size={12} /></button>}
           </div>
           {(j.status === 'queued' || j.status === 'running') && <Bar p={j.status === 'queued' ? 0 : j.progress} />}
           {j.message && <div className="mt-1 text-faint">{j.message}</div>}
@@ -346,59 +345,59 @@ function AnalyzeForm({ d, range, onStart }: { d: MediaDetail; range: { a: number
   useEffect(() => {
     if (!p.model && vision[0]) setP((x) => ({ ...x, model: vision[0]!.name }));
   }, [vision, p.model]);
-  if (d.media.kind !== 'video') return <div className="text-sm text-muted">Для аудио доступна транскрипция (вкладка «Транскрипт»). Модели Ollama сейчас не принимают звук напрямую.</div>;
+  if (d.media.kind !== 'video') return <div className="text-sm text-muted">Transcription is available for audio (transcript tab). Ollama models do not currently receive audio directly.</div>;
   const set = <K extends keyof AnalyzeParams>(k: K, v: AnalyzeParams[K]) => setP((x) => ({ ...x, [k]: v }));
   const useRange = range.a != null && range.b != null && range.b > range.a;
   const frameCount = { quick: 6, balanced: 12, detailed: 24, interval: Math.min(64, Math.ceil(((useRange ? range.b! - range.a! : d.media.info.duration) || 1) / (p.intervalSec || 5))), manual: 0 }[p.mode];
   return (
     <div className="space-y-3 text-sm">
       <div className="rounded-lg border border-line-soft bg-panel p-3 text-xs text-muted">
-        Как это работает: из видео извлекаются отдельные кадры, vision-модель описывает каждый, затем составляется сводка. Это <b>не</b> непрерывный просмотр видео: события между кадрами могут быть пропущены. Звук учитывается только через транскрипт.
+        How it works: individual frames are extracted from the video, the vision model describes each, and then a summary is compiled. This <b>not</b> Continuous video viewing: events between frames may be missed. The sound is taken into account only through the transcript.
       </div>
       {!vision.length && (
         <div className="flex items-center gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
-          <AlertTriangle size={14} /> Нет моделей с поддержкой изображений. Например: <code>ollama pull gemma3:4b</code> или <code>qwen2.5vl:7b</code>.
+          <AlertTriangle size={14} /> No models with image support. For example: <code>ollama pull gemma3:4b</code> or <code>qwen2.5vl:7b</code>.
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <label className="block text-xs text-muted">Модель (vision)
+        <label className="block text-xs text-muted">Model (vision)
           <select className="input mt-1 w-full" value={p.model} onChange={(e) => set('model', e.target.value)}>
             {vision.map((m) => <option key={m.name}>{m.name}</option>)}
           </select>
         </label>
-        <label className="block text-xs text-muted">Режим
+        <label className="block text-xs text-muted">Mode
           <select className="input mt-1 w-full" value={p.mode} onChange={(e) => set('mode', e.target.value as AnalyzeParams['mode'])}>
-            <option value="quick">Быстрый (6 кадров)</option>
-            <option value="balanced">Сбалансированный (12)</option>
-            <option value="detailed">Подробный (24)</option>
-            <option value="interval">Каждые N секунд</option>
+            <option value="quick">Fast (6 frames)</option>
+            <option value="balanced">Balanced (12)</option>
+            <option value="detailed">Detailed (24)</option>
+            <option value="interval">Every N seconds</option>
           </select>
         </label>
         {p.mode === 'interval' && (
-          <label className="block text-xs text-muted">Интервал, с
+          <label className="block text-xs text-muted">Interval, s
             <input type="number" min={0.2} step={0.5} className="input mt-1 w-full" value={p.intervalSec} onChange={(e) => set('intervalSec', Number(e.target.value))} />
           </label>
         )}
       </div>
       <div className="flex flex-wrap gap-4 text-xs">
-        <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!p.sceneDetect} onChange={(e) => set('sceneDetect', e.target.checked)} /> Добавить кадры на сменах сцен</label>
-        <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!p.gameplay} onChange={(e) => set('gameplay', e.target.checked)} /> Геймплей / рендер (артефакты, UI, освещение)</label>
-        <label className={`flex items-center gap-1.5 ${d.transcript ? '' : 'opacity-50'}`} title={d.transcript ? '' : 'Сначала создайте транскрипт'}>
-          <input type="checkbox" disabled={!d.transcript} checked={!!p.includeTranscript && !!d.transcript} onChange={(e) => set('includeTranscript', e.target.checked)} /> Учитывать транскрипт
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!p.sceneDetect} onChange={(e) => set('sceneDetect', e.target.checked)} /> Add frames at scene changes</label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!p.gameplay} onChange={(e) => set('gameplay', e.target.checked)} /> Gameplay/rendering (artifacts, UI, lighting)</label>
+        <label className={`flex items-center gap-1.5 ${d.transcript ? '' : 'opacity-50'}`} title={d.transcript ? '' : 'First create a transcript'}>
+          <input type="checkbox" disabled={!d.transcript} checked={!!p.includeTranscript && !!d.transcript} onChange={(e) => set('includeTranscript', e.target.checked)} /> Take into account the transcript
         </label>
       </div>
-      <label className="block text-xs text-muted">На что обратить внимание (необязательно)
-        <textarea className="input mt-1 w-full" rows={2} maxLength={2000} value={p.prompt ?? ''} onChange={(e) => set('prompt', e.target.value)} placeholder="Например: мерцание теней, z-fighting, читаемость HUD" />
+      <label className="block text-xs text-muted">What to look for (optional)
+        <textarea className="input mt-1 w-full" rows={2} maxLength={2000} value={p.prompt ?? ''} onChange={(e) => set('prompt', e.target.value)} placeholder="For example: shadow flickering, z-fighting, HUD readability" />
       </label>
       <div className="flex items-center gap-3">
         <button className="btn btn-primary" disabled={!p.model} onClick={() => onStart({ ...p, ...(useRange ? { start: range.a!, end: range.b! } : {}) })}>
-          <Sparkles size={13} /> Запустить анализ
+          <Sparkles size={13} /> Run analysis
         </button>
         <span className="text-xs text-faint">
-          ≈ {frameCount}{p.sceneDetect ? '+' : ''} кадров {useRange ? `в диапазоне ${clock(range.a!)}–${clock(range.b!)}` : 'по всему видео'}. Время зависит от модели и GPU.
+          ≈ {frameCount}{p.sceneDetect ? '+' : ''} personnel {useRange ? `in the range ${clock(range.a!)}–${clock(range.b!)}` : 'throughout the video'}. Time depends on model and GPU.
         </span>
       </div>
-      {p.gameplay && <div className="text-[11px] text-faint">FPS игры по видео не оценивается: частота кадров контейнера отражает запись, а не производительность. Для FPS используйте Performance Lab с логами frametime.</div>}
+      {p.gameplay && <div className="text-[11px] text-faint">Game FPS is not estimated from video: container frame rate reflects recording, not performance. For FPS, use Performance Lab with frametime logs.</div>}
     </div>
   );
 }
@@ -417,25 +416,25 @@ function Transcript({ d, tools, t, onSeek, onStart, onSaved }: { d: MediaDetail;
   const save = async () => {
     await api.saveTranscript(d.media.id, segs);
     setDirty(false);
-    toast('ok', 'Транскрипт сохранён');
+    toast('ok', 'Transcript saved');
     onSaved();
   };
   return (
     <div className="space-y-3 text-sm">
       {!ready && (
         <div className="rounded-lg border border-line-soft bg-panel p-3 text-xs text-muted">
-          Локальное распознавание речи не настроено. Установите <b>whisper.cpp</b> (whisper-cli.exe) и модель ggml (например <code>ggml-small.bin</code>), затем укажите пути в Настройках → Медиа. Аудио никуда не отправляется.
+          Local speech recognition is not configured. Install <b>whisper.cpp</b> (whisper-cli.exe) and ggml model (for example<code>ggml-small.bin</code>), then specify the paths in Settings → Media. The audio is not sent anywhere.
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-primary" onClick={onStart} disabled={!ready || running}><RefreshCw size={13} /> {segs.length ? 'Распознать заново' : 'Создать транскрипт'}</button>
+        <button className="btn btn-primary" onClick={onStart} disabled={!ready || running}><RefreshCw size={13} /> {segs.length ? 'Recognize' : 'Create transcript'}</button>
         {segs.length > 0 && (
           <>
             <div className="relative">
               <Search size={13} className="absolute left-2.5 top-2 text-faint" />
-              <input className="input w-56 pl-8" placeholder="Поиск по тексту" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input w-56 pl-8" placeholder="Search by text" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <button className="btn" disabled={!dirty} onClick={save}><Save size={13} /> Сохранить</button>
+            <button className="btn" disabled={!dirty} onClick={save}><Save size={13} /> Save</button>
             <div className="flex-1" />
             {(['srt', 'vtt', 'txt'] as const).map((f) => <a key={f} className="btn" href={`/api/media/${d.media.id}/transcript.${f}`}><Download size={13} /> {f.toUpperCase()}</a>)}
           </>
@@ -466,14 +465,14 @@ function Reports({ d, onSeek }: { d: MediaDetail; onSeek: (s: number) => void })
   const newest = d.analyses[0]?.id ?? null;
   const [open, setOpen] = useState<string | null>(newest);
   useEffect(() => setOpen(newest), [newest]);
-  if (!d.analyses.length) return <div className="text-sm text-faint">Отчётов пока нет.</div>;
+  if (!d.analyses.length) return <div className="text-sm text-faint">There are no reports yet.</div>;
   return (
     <div className="space-y-2">
       {d.analyses.map((a) => (
         <div key={a.id} className="rounded-lg border border-line bg-panel">
           <button className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs" onClick={() => setOpen(open === a.id ? null : a.id)}>
             <Sparkles size={13} className="text-accent" />
-            <span className="flex-1">{new Date(a.createdAt).toLocaleString()} · {a.model} · {String(a.params.mode)} · {a.observations.length} наблюдений</span>
+            <span className="flex-1">{new Date(a.createdAt).toLocaleString()} · {a.model} · {String(a.params.mode)} · {a.observations.length} observations</span>
             <a className="text-faint hover:text-text" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(a.report)}`} download={`analysis-${a.id.slice(0, 8)}.md`} onClick={(e) => e.stopPropagation()}><Download size={13} /></a>
           </button>
           {open === a.id && (
@@ -505,7 +504,7 @@ function Compare({ id, dur, t }: { id: string; dur: number; t: number }) {
       <span className="w-4 font-semibold">{label}</span>
       <input type="range" min={0} max={dur} step={0.01} value={v} onChange={(e) => set(Number(e.target.value))} className="flex-1" />
       <span className="w-20 tabular-nums">{clock(v, 2)}</span>
-      <button className="btn" onClick={() => set(t)}>= текущий</button>
+      <button className="btn" onClick={() => set(t)}>= current</button>
     </div>
   );
   return (
@@ -513,8 +512,8 @@ function Compare({ id, dur, t }: { id: string; dur: number; t: number }) {
       <Pick v={a} set={setA} label="A" />
       <Pick v={b} set={setB} label="B" />
       <div className="flex gap-1 text-xs">
-        <button className={`btn ${split === 'side' ? 'btn-primary' : ''}`} onClick={() => setSplit('side')}><Columns2 size={13} /> Рядом</button>
-        <button className={`btn ${split === 'slider' ? 'btn-primary' : ''}`} onClick={() => setSplit('slider')}>Шторка</button>
+        <button className={`btn ${split === 'side' ? 'btn-primary' : ''}`} onClick={() => setSplit('side')}><Columns2 size={13} /> Nearby</button>
+        <button className={`btn ${split === 'slider' ? 'btn-primary' : ''}`} onClick={() => setSplit('slider')}>Curtain</button>
       </div>
       {split === 'side' ? (
         <div className="grid grid-cols-2 gap-2">

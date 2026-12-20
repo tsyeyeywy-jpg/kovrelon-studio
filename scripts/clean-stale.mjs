@@ -24,18 +24,18 @@ if (stale.length) {
     const to = path.join(backup, f);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.renameSync(path.join(root, f), to);
-    console.log(`[clean-stale] перемещён файл от старой версии: ${f}`);
+    console.log(`[clean-stale] moved file from old version: ${f}`);
   }
-  console.log(`[clean-stale] ${stale.length} файл(ов) перенесено в ${path.relative(root, backup)}`);
-} else console.log('[clean-stale] файлов от старых версий нет');
+  console.log(`[clean-stale] ${stale.length} file(s) moved to ${path.relative(root, backup)}`);
+} else console.log('[clean-stale] no files from older versions');
 
 const mf = path.join(root, MANIFEST);
 if (fs.existsSync(mf)) {
   const known = new Set(readList(mf));
   const extra = present.filter((f) => !known.has(f) && !removed.has(f));
   if (extra.length) {
-    console.log(`[clean-stale] ${extra.length} файл(ов) нет в ${MANIFEST} (ваши или новые файлы; не трогаю):`);
+    console.log(`[clean-stale] ${extra.length} file(s) not in ${MANIFEST} (yours or new files; I don’t touch them):`);
     for (const f of extra.slice(0, 20)) console.log(`  ${f}`);
-    if (extra.length > 20) console.log(`  … и ещё ${extra.length - 20}`);
+    if (extra.length > 20) console.log(`  ...and more ${extra.length - 20}`);
   }
 }

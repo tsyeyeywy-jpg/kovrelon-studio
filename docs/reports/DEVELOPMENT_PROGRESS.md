@@ -1,235 +1,235 @@
 # Kovrelon Studio — Development Progress
 
-Живой документ: обновляется после каждой фазы. Статусы: ✅ реализовано и протестировано автотестами · 🟡 реализовано, проверено частично (см. примечание) · ⛔ заблокировано средой · ⏳ не начато.
+Living document: updated after each phase. Statuses: ✅ implemented and tested by autotests · 🟡 implemented, partially tested (see note) · ⛔ blocked by environment · ⏳ not started.
 
-Легенда тестов: **[mock]** — против имитации Ollama/внешних сервисов; **[real]** — против настоящего процесса/программы (FFmpeg, git, файловая система); **[win]** — требует проверки на Windows-ПК пользователя.
+Test legend: **[mock]** - against imitation of Ollama/external services; **[real]** - against a real process/program (FFmpeg, git, file system); **[win]** - requires verification on the user's Windows PC.
 
-## Phase 1 — Аудит Alpha 0.1 (2026-12-17)
+## Phase 1 - Audit Alpha 0.1 (2026-12-17)
 
-### Реализовано
-- Нативный клиент Ollama (`server/src/ollama/*`): tags/ps/show/chat/generate/pull/delete/embed/version, NDJSON, отмена, классификация ошибок, проба эндпоинтов.
-- Слой совместимости (vision/think/tools/num_ctx), обнаружение возможностей.
-- Чат: SQLite, папки, поиск, правка, перегенерация, стоп, экспорт, Markdown/KaTeX/hljs.
-- Изображения: загрузка, конвертация, просмотр, кроп, сравнение.
-- Модели: список, pull/cancel, load/unload, delete, override возможностей.
-- Диагностика, настройки, i18n, темы, палитра команд.
-- Безопасность: loopback, Host/Origin/CSRF, CSP, безопасный Markdown, сигнатуры загрузок.
+### Implemented
+- Ollama native client (`server/src/ollama/*`): tags/ps/show/chat/generate/pull/delete/embed/version, NDJSON, cancel, error classification, endpoint testing.
+- Compatibility layer (vision/think/tools/num_ctx), opportunity detection.
+- Chat: SQLite, folders, search, edit, regenerate, stop, export, Markdown/KaTeX/hljs.
+- Images: download, convert, view, crop, compare.
+- Models: list, pull/cancel, load/unload, delete, override capabilities.
+- Diagnostics, settings, i18n, themes, command palette.
+- Security: loopback, Host/Origin/CSRF, CSP, secure Markdown, download signatures.
 
-### Симулировано / нефункционально
-- Скриншоты и UI-проверка шли против mock-Ollama; интерфейс **никак не помечал** mock-сервер — виден был только суффикс версии. → Phase 2.
-- Разделы Проекты/Медиа/GitHub/Performance Lab — заглушки.
-- Режимы PLAN/BUILD/MEDIA отключены; tool calls показывались, но не исполнялись.
-- Правая панель «Действия агента / Изменённые файлы» — текстовая заглушка.
+### Simulated/non-functional
+- Screenshots and UI check went against mock-Ollama; the interface **did not mark** the mock server in any way - only the version suffix was visible. → Phase 2.
+- Projects/Media/GitHub/Performance Lab sections are stubs.
+- PLAN/BUILD/MEDIA modes are disabled; tool calls were shown but not executed.
+- The right panel “Agent Actions / Modified Files” is a text stub.
 
-### Найденные проблемы в коде
-1. `MessageItem` и `Composer` подписаны на весь store через `useApp()` без селектора → каждый токен стрима перерисовывает все сообщения. (Phase 3)
-2. Повторное использование вложения возвращает 500 вместо 409. (Phase 3)
-3. `window.prompt/confirm` для папок и удаления — неудобно и блокирует поток UI. (Phase 4)
-4. Панели фиксированной ширины, нет сворачивания секций. (Phase 4)
-5. Нет автоповтора при кратком перезапуске Ollama; после возврата Ollama список моделей не обновлялся сам. (Phase 2)
-6. Нет поиска моделей и пользовательских пресетов. (Phase 5)
-7. Нет ветвления диалогов: правка/перегенерация уничтожают старую ветку. (Phase 3)
+### Found problems in the code
+1. `MessageItem` and `Composer` are subscribed to the entire store via `useApp()` without a selector → each stream token redraws all messages. (Phase 3)
+2. Reusing the attachment returns 500 instead of 409. (Phase 3)
+3. `window.prompt/confirm` for folders and deletion - inconvenient and blocks the UI flow. (Phase 4)
+4. Panels are fixed width, there is no folding of sections. (Phase 4)
+5. No auto-repeat when Ollama is briefly restarted; After returning Ollama, the list of models did not update itself. (Phase 2)
+6. No search for models and custom presets. (Phase 5)
+7. There is no branching of dialogues: editing/regeneration destroys the old branch. (Phase 3)
 
-### Тесты на момент аудита
-- server: 49/49 [mock], web: 5/5, integration [real Ollama]: 6 skipped (Ollama недоступна из облака).
+### Tests at the time of audit
+- server: 49/49 [mock], web: 5/5, integration [real Ollama]: 6 skipped (Ollama is not available from the cloud).
 
-### Ограничения среды (облачный контейнер Linux)
-- Нет доступа к Ollama и GPU пользователя → реальные тесты инференса выполняются скриптом `SMOKE_TEST_KOVRELON.cmd` на ПК. [win]
-- Есть FFmpeg 6.1, git, poppler (pdftoppm), FTS5 в SQLite → медиа, git и документы тестируются **[real]**.
-- Нет nvidia-smi, tesseract, whisper.cpp → парсеры тестируются на фикстурах, реальный запуск [win].
+### Environment Limitations (Linux Cloud Container)
+- No access to Ollama and user GPU → real inference tests are performed by the `SMOKE_TEST_KOVRELON.cmd` script on a PC. [win]
+- Have FFmpeg 6.1, git, poppler (pdftoppm), FTS5 in SQLite → media, git and docs tested **[real]**.
+- No nvidia-smi, tesseract, whisper.cpp → parsers are tested on fixtures, real launch [win].
 
-## Phase 2 — Реальная интеграция с Ollama ✅/🟡
-- Сервер помечает mock-сервер (`status.mock`), UI показывает жёлтый баннер «MOCK-режим» и подпись «реальный инференс» в строке статуса.
-- Автоповтор запросов при `ECONNREFUSED` (400 мс, 1200 мс) — переживает перезапуск Ollama; UI сам перезагружает список моделей, когда Ollama возвращается, и сообщает о потере связи.
-- `SMOKE_TEST_KOVRELON.cmd` → `server/dist/tools/smoke.js`: **реальные** проверки на ПК (version, discovery, стриминг + ток/с, отмена, /api/ps, think, tool calling, vision, unload/load, сквозной тест через Kovrelon API). Отчёт: `data/smoke-report.md`.
-- Тесты: retry [mock] ✅; smoke-скрипт прогнан против mock для проверки самого скрипта (корректно пометил сервер как MOCK). Реальный прогон — [win].
-- Файлы: `server/src/ollama/client.ts`, `server/src/tools/smoke.ts`, `server/src/lib/png.ts`, `server/src/routes/api.ts`, `web/src/store.ts`, `web/src/App.tsx`, `SMOKE_TEST_KOVRELON.cmd`.
+## Phase 2 - Real integration with Ollama ✅/🟡
+- The server marks the mock server (`status.mock`), the UI shows a yellow banner “MOCK mode” and the signature “real inference” in the status line.
+- Auto-repeat queries at `ECONNREFUSED` (400 ms, 1200 ms) - survives Ollama restart; The UI itself reloads the list of models when Ollama returns and reports a loss of connection.
+- `SMOKE_TEST_KOVRELON.cmd` → `server/dist/tools/smoke.js`: **real** checks on PC (version, discovery, streaming + current/s, cancel, /api/ps, think, tool calling, vision, unload/load, end-to-end test via Kovrelon API). Report: `data/smoke-report.md`.
+- Tests: retry [mock] ✅; The smoke script was run against the mock to check the script itself (the server was correctly marked as MOCK). Real run - [win].
+- Files: `server/src/ollama/client.ts`, `server/src/tools/smoke.ts`, `server/src/lib/png.ts`, `server/src/routes/api.ts`, `web/src/store.ts`, `web/src/App.tsx`, `SMOKE_TEST_KOVRELON.cmd`.
 
-## Phase 3 — Чат ✅
-- Ветвление: `POST /api/conversations/:id/fork {uptoSeq}` (копирует сообщения и файлы вложений), кнопка ⑂ у каждого сообщения, «Изменить в новой ветке», ссылка на исходный диалог.
-- Скачивание отдельного сообщения `.md`; повтор вложения → 409.
-- Производительность: узкие селекторы zustand в `MessageItem`/`Composer` (токен не перерисовывает остальные сообщения); Markdown при стриминге делится на стабильную «голову» (memo) и «хвост».
-- Тесты: fork + независимые копии файлов, 409 [mock] ✅.
+## Phase 3 — Chat ✅
+- Branching: `POST /api/conversations/:id/fork {uptoSeq}` (copies messages and attachment files), button ⑂ for each message, “Edit in a new thread”, link to the original dialogue.
+- Downloading a separate message `.md`; repeat attachment → 409.
+- Performance: narrow zustand selectors in `MessageItem`/`Composer` (the token does not redraw other messages); When streaming, Markdown is divided into a stable “head” (memo) and a “tail”.
+- Tests: fork + independent copies of files, 409 [mock] ✅.
 
 ## Phase 4 — UI/UX ✅
-- Изменяемая ширина списка чатов и правой панели (перетаскивание, стрелки с клавиатуры, двойной клик — сброс), сохраняется.
-- Сворачиваемые секции правой панели (состояние сохраняется).
-- Собственные диалоги подтверждения/ввода вместо `window.prompt/confirm` (удаление модели требует ввода имени).
-- Повышен контраст вторичного текста; адаптивность: панели автоматически сворачиваются на узких окнах.
+- Changeable width of the chat list and the right panel (drag, keyboard arrows, double click - reset), saved.
+- Collapsible sections of the right panel (the state is saved).
+- Custom confirmation/entry dialogs instead of `window.prompt/confirm` (deleting a model requires entering a name).
+- Increased contrast of secondary text; adaptability: panels automatically collapse on narrow windows.
 
-## Phase 5 — Модели ✅
-- Поиск и фильтр по возможностям, скелетон загрузки, дата изменения и digest.
-- Умолчания для модели (`PUT /api/models/:name/defaults`) — применяются под параметрами чата.
-- Пользовательские пресеты (`/api/presets` CRUD), сохранение из правой панели.
-- Тест: пресеты + слияние умолчаний модели с параметрами чата [mock] ✅.
+## Phase 5 - Models ✅
+- Search and filter by capabilities, loading skeleton, modification date and digest.
+- Model defaults (`PUT /api/models/:name/defaults`) - applied under chat parameters.
+- Custom presets (`/api/presets` CRUD), saving from the right panel.
+- Test: presets + merging model defaults with chat parameters [mock] ✅.
 
-## Phase 6 — Изображения ✅ (без изменений, функциональность Alpha 0.1 покрывает требования)
+## Phase 6 - Images ✅ (no changes, Alpha 0.1 functionality covers requirements)
 
-## Phase 7 — Видео ✅ [real FFmpeg]
-- Медиа-пространство (`/api/media`, страница «Медиа»): загрузка до 8 ГБ с прогрессом, ffprobe-метаданные, плеер (MP4/WebM) или просмотр кадров + «Создать MP4-превью» для MKV/AVI, покадровый шаг по fps контейнера, отрезок in/out, вырезка клипа, извлечение WAV, лента миниатюр, осциллограмма, сравнение кадров (рядом и шторкой).
-- Все вызовы FFmpeg — без shell, массивом аргументов; задачи идут через очередь `JobQueue` (полоса `media`, по одной), с отменой и паузой фоновых задач.
-- Тесты: `media.real.test.ts` 16/16 [real FFmpeg 6.1 на Linux].
-- Ограничения: аппаратное декодирование не используется; FPS игры **не** выводится из частоты кадров контейнера (это прямо написано в интерфейсе).
+## Phase 7 — Video ✅ [real FFmpeg]
+- Media space (`/api/media`, “Media” page): upload up to 8 GB with progress, ffprobe metadata, player (MP4/WebM) or frame viewing + “Create MP4 preview” for MKV/AVI, frame-by-frame step by container fps, in/out segment, clip cutting, WAV extraction, thumbnail strip, oscillogram, comparison of frames (side by side and curtain).
+- All calls to FFmpeg - without shell, with an array of arguments; tasks go through the `JobQueue` queue (`media` lane, one at a time), with background tasks being canceled and paused.
+- Tests: `media.real.test.ts` 16/16 [real FFmpeg 6.1 on Linux].
+- Limitations: hardware decoding is not used; The game's FPS is **not** derived from the frame rate of the container (this is explicitly written in the interface).
 
-## Phase 8 — ИИ-анализ видео и аудио ✅/🟡
-- Режимы: quick / balanced / detailed / interval / manual, детектор смены сцен, «геймплей» (поиск артефактов рендера с таймкодами и уверенностью), фокус-промпт, пакеты по 1–8 кадров.
-- Анализ разрешён только vision-моделям (422 иначе); в отчёте прямо сказано, что модель видела отдельные кадры, а не видео, и анализировалось ли аудио.
-- Транскрипция — whisper.cpp (локально), редактор сегментов, экспорт SRT/VTT/TXT.
-- Тесты: путь анализа [mock vision-модель + real FFmpeg] ✅. whisper.cpp в контейнере нет → реальная транскрипция [win].
+## Phase 8 - AI video and audio analysis ✅/🟡
+- Modes: quick / balanced / detailed / interval / manual, scene change detector, “gameplay” (search for rendering artifacts with timecodes and confidence), focus prompt, packages of 1–8 frames.
+- Analysis is allowed only for vision models (422 otherwise); the report explicitly states that the model saw individual frames, not video, and whether audio was analyzed.
+- Transcription - whisper.cpp (local), segment editor, SRT/VTT/TXT export.
+- Tests: analysis path [mock vision model + real FFmpeg] ✅. whisper.cpp is not in the container → real transcription [win].
 
-## Phase 9 — Документы ✅ [real]
-- PDF (pdfjs-dist), DOCX (mammoth), текст и код (40+ расширений), CSV/JSON/лог; OCR сканов через tesseract + pdftoppm, если установлены.
-- Просмотр документа с поиском и подсветкой; BM25-поиск по фрагментам; в промпт попадают только подходящие фрагменты, с пометкой «ДАННЫЕ, не инструкции» и заметкой, сколько фрагментов вошло.
-- Тесты: `docs.real.test.ts` 8/8 (настоящие PDF и DOCX, собранные в тесте), API документов [mock] 3/3.
-- Ограничения: tesseract в контейнере нет → OCR реально не прогонялся [win].
+## Phase 9 — Documents ✅ [real]
+- PDF (pdfjs-dist), DOCX (mammoth), text and code (40+ extensions), CSV/JSON/log; OCR scans via tesseract + pdftoppm, if installed.
+- Document viewing with search and highlighting; BM25-search by fragments; Only suitable fragments are included in the prompt, marked “DATA, not instructions” and a note indicating how many fragments are included.
+- Tests: `docs.real.test.ts` 8/8 (real PDF and DOCX compiled in the test), API documents [mock] 3/3.
+- Limitations: there is no tesseract in the container → OCR was not really run [win].
 
-## Phase 10 — Проекты ✅ [real fs]
-- Открытие папки проекта (выбор через браузер папок или путь), дерево с ленивой загрузкой, поиск, чтение и запись файлов с проверкой sha256 (конфликт → 409).
-- Песочница `Workspace`: отказ при `..`, абсолютных путях вне корня, NUL; realpath по самому длинному существующему префиксу (симлинки наружу не проходят); запрет записи в `.git/`, `.env`, ключи; отказ открыть корень диска, системные папки и домашнюю папку целиком.
-- Тесты: `workspace.real.test.ts` 7/7 (обход пути, симлинк наружу, конфликты, бинарные файлы).
+## Phase 10 — Projects ✅ [real fs]
+- Opening the project folder (selecting through the folder browser or path), lazy loading tree, searching, reading and writing files with sha256 checking (conflict → 409).
+- Sandbox `Workspace`: failure on `..`, absolute paths outside the root, NUL; realpath by the longest existing prefix (symlinks do not go outside); prohibiting writing to `.git/`, `.env`, keys; refusal to open the root of the disk, system folders and the entire home folder.
+- Tests: `workspace.real.test.ts` 7/7 (path traversal, symlink outward, conflicts, binary files).
 
-## Phase 11 — Редактор Monaco ✅
-- monaco-editor 0.58 (локально, без CDN), вкладки, маркер несохранённых изменений, Ctrl+S, тема `nexus-dark`, подсветка HLSL/GLSL (как C++), side-by-side дифф.
-- Проверено в headless Chrome: открытие `shadow.cpp`, сохранение, перезагрузка после правки агентом.
+## Phase 11 - Monaco Editor ✅
+- monaco-editor 0.58 (locally, without CDN), tabs, unsaved changes marker, Ctrl+S, `nexus-dark` theme, HLSL/GLSL highlighting (like C++), side-by-side diff.
+- Tested in headless Chrome: opening `shadow.cpp`, saving, rebooting after editing by the agent.
 
-## Phase 12–13 — Нативный tool calling и управляемый агент ✅ [mock модель + real fs]
-- Инструменты: list_dir, read_file, search, write_file, edit_file, delete_file, run_command, git_status, git_diff. Результаты инструментов помечаются как данные проекта, не инструкции.
-- Классы риска: safe / routine / elevated / destructive / external. Команды без shell; запрещены `| & ; < >`, подстановки и переменные окружения в аргументах; из окружения команд вырезаются токены и секреты.
-- Тесты: `agent.mock.test.ts` 9/9 (подтверждение, отказ, инструкции внутри файла не исполняются, выход за пределы проекта, откат).
+## Phase 12–13 — Native tool calling and managed agent ✅ [mock model + real fs]
+- Tools: list_dir, read_file, search, write_file, edit_file, delete_file, run_command, git_status, git_diff. The results of the tools are marked as design data, not instructions.
+- Risk classes: safe / routine / elevated / destructive / external. Commands without shell; `| & ; < >`, substitutions and environment variables in arguments are prohibited; Tokens and secrets are removed from the teams’ environment.
+- Tests: `agent.mock.test.ts` 9/9 (confirmation, refusal, instructions inside the file are not executed, leaving the project, rollback).
 
-## Phase 14–15 — Git и GitHub ✅ [real git + mock GitHub API]
-- Статус, дифф (staged/unstaged), stage/unstage, коммит, ветки (создание, переключение — отказ при грязном дереве), история, remotes с маскировкой учётных данных.
-- GitHub: токен хранится через DPAPI (Windows) или AES-256-GCM с ключом 0600; в логи, ответы API и фронтенд не попадает. Push и создание PR требуют `confirm: true` и диалога подтверждения; PR по умолчанию черновой. Токен передаётся git через `GIT_CONFIG_*` в окружении, не в аргументах.
-- Страница «GitHub»: проверена в headless Chrome (дифф, stage, коммит).
-- Тесты: `git.real.test.ts` 6/6 (настоящие репозитории и bare-remote, mock-сервер GitHub API). Реальный github.com не использовался.
+## Phase 14–15 - Git and GitHub ✅ [real git + mock GitHub API]
+- Status, diff (staged/unstaged), stage/unstage, commit, branches (creation, switching - failure if the tree is dirty), history, remotes with credential masking.
+- GitHub: the token is stored via DPAPI (Windows) or AES-256-GCM with key 0600; does not appear in logs, API responses and frontend. Push and PR creation require `confirm: true` and a confirmation dialog; PR is draft by default. The token is passed to git via `GIT_CONFIG_*` in the environment, not in the arguments.
+- "GitHub" page: tested in headless Chrome (diff, stage, commit).
+- Tests: `git.real.test.ts` 6/6 (real repositories and bare-remote, GitHub API mock server). The real github.com was not used.
 
-## Phase 16 — Память проекта 🟡
-- Заметки проекта (`project.settings.memory`) подставляются в системный промпт агента, если включено «Память».
-- Ограничение: нет автоматического извлечения фактов и семантического поиска по прошлым запускам; только ручные заметки.
+## Phase 16 - Project Memory 🟡
+- Project notes (`project.settings.memory`) are inserted into the agent system prompt if “Memory” is enabled.
+- Limitation: there is no automatic fact extraction and semantic search for past runs; hand notes only.
 
-## Phase 17 — Чекпоинты ✅
-- Каждое изменение файла агентом сохраняет состояние до/после с sha256; откат по файлу или целиком, файлы, изменённые после агента, не перезаписываются без явного «force».
+## Phase 17 — Checkpoints ✅
+- Each file change by the agent saves the state before/after with sha256; rollback by file or entire file, files changed after the agent are not overwritten without an explicit “force”.
 
-## Phase 18 — Мониторинг железа и бенчмарки ✅/🟡
-- `HardwareMonitor`: nvidia-smi запускается **только по запросу** (пока открыта вкладка «Мониторинг» или идёт бенчмарк) в режиме `-lms 1000` и останавливается, когда слушателей нет. CPU и RAM — из ОС, модели в памяти — из `/api/ps`.
-- Автоопределение пресета железа по объёму VRAM (кнопка «Определить» в Настройках, ничего не применяется без нажатия «Сохранить»).
-- Бенчмарки моделей: прогрев, 1–5 прогонов, temperature 0 и фиксированный seed, тот же num_ctx у прогрева и замера; скорость из счётчиков Ollama, время до первого токена по часам, пик VRAM/загрузки/температуры/мощности, доля модели в VRAM. Результат хранит версию Ollama; замеры против mock помечаются MOCK.
-- Тесты: `perf.mock.test.ts` — парсер nvidia-smi на строках формата CSV, запуск и остановка сэмплера (через поддельный скрипт nvidia-smi), бенчмарк против mock-Ollama.
-- Ограничения: в контейнере нет GPU и nvidia-smi → реальные цифры [win]. Формат вывода nvidia-smi взят из документации и не проверен на драйвере 610.x пользователя.
+## Phase 18 — Hardware monitoring and benchmarks ✅/🟡
+- `HardwareMonitor`: nvidia-smi starts **on demand only** (while the Monitoring tab is open or a benchmark is running) in `-lms 1000` mode and stops when there are no listeners. CPU and RAM are from the OS, models in memory are from `/api/ps`.
+- Auto-detection of hardware preset by VRAM volume (the “Detect” button in Settings, nothing is applied without clicking “Save”).
+- Benchmarks of models: warming up, 1–5 runs, temperature 0 and fixed seed, the same num_ctx for warming up and measuring; speed from Ollama counters, time to first token by hour, VRAM/load/temperature/power peak, model share in VRAM. The result stores the Ollama version; measurements against mock are marked MOCK.
+- Tests: `perf.mock.test.ts` - nvidia-smi parser on CSV format strings, starting and stopping the sampler (via a fake nvidia-smi script), benchmark against mock-Ollama.
+- Limitations: there is no GPU and nvidia-smi in the container → real numbers [win]. The nvidia-smi output format is taken from the documentation and has not been tested on the user's 610.x driver.
 
 ## Phase 19 — Performance Lab (frametime) ✅ [real]
-- Импорт логов: PresentMon/CapFrameX/OCAT (`MsBetweenPresents`), MangoHud (с преамбулой), свои CSV (CognacEngine) с колонкой `frametime/ft/ft_ms/ms/dt` или отметками времени, простой список чисел; запятая как десятичный разделитель; выбор колонки и единиц (авто по медиане с пометкой).
-- Метрики: средний FPS = кадры ÷ общее время; 1% и 0.1% low двумя способами (среднее худших кадров и по перцентилю, оба подписаны); медиана, P95, P99, P99.9, максимум, σ; фризы относительно медианы 60 предыдущих кадров (порог настраивается).
-- Графики: время кадра с полосой min/max (пики не теряются при прореживании), FPS по секундам, гистограмма; сравнение до 4 записей с общими корзинами гистограммы и процентами «лучше/хуже» с учётом направления метрики. У каждого графика есть табличный вид.
-- Тесты: `frametime.real.test.ts` 8/8 (известные ответы на синтетических данных), загрузка/сравнение/удаление через API.
+- Import logs: PresentMon/CapFrameX/OCAT (`MsBetweenPresents`), MangoHud (with preamble), your own CSV (CognacEngine) with column `frametime/ft/ft_ms/ms/dt` or timestamps, a simple list of numbers; comma as decimal separator; selection of column and units (auto by median with mark).
+- Metrics: average FPS = frames ÷ total time; 1% and 0.1% low in two ways (average of the worst frames and by percentile, both signed); median, P95, P99, P99.9, maximum, σ; friezes relative to the median of 60 previous frames (the threshold is adjustable).
+- Graphs: frame time with min/max strip (peaks are not lost during thinning), FPS by seconds, histogram; comparison of up to 4 records with common histogram bins and “better/worse” percentages, taking into account the direction of the metric. Each graph has a tabular view.
+- Tests: `frametime.real.test.ts` 8/8 (known answers on synthetic data), loading/comparing/deleting via API.
 
-## Phase 20 / 28 — Релиз 0.5.0-beta ✅
-- Глобальный обработчик ошибок: ошибки валидации zod теперь 400, а не 500, во всех маршрутах.
-- Реальные интеграционные тесты пропускаются, если по адресу Ollama отвечает mock (раньше могли засчитать mock как реальный сервер).
-- npm audit: KaTeX обновлён до 0.19.1 через `overrides`. Остаётся предупреждение по DOMPurify 3.4.17 внутри monaco-editor: Monaco использует свою встроенную копию и не включает режим `SAFE_FOR_TEMPLATES`, к которому относятся оба advisory; рантайм сервера — 0 уязвимостей (`npm audit --omit=dev`).
-- Версия 0.5.0-beta, документация обновлена.
+## Phase 20 / 28 — Release 0.5.0-beta ✅
+- Global error handler: zod validation errors are now 400, rather than 500, in all routes.
+- Real integration tests are skipped if a mock responds to the Ollama address (previously, a mock could be counted as a real server).
+- npm audit: KaTeX updated to 0.19.1 via `overrides`. There remains a warning for DOMPurify 3.4.17 inside monaco-editor: Monaco uses its built-in copy and does not enable the `SAFE_FOR_TEMPLATES` mode, which both advisories belong to; Server runtime - 0 vulnerabilities (`npm audit --omit=dev`).
+- Version 0.5.0-beta, documentation updated.
 
-## Phases 21–27 — Рассуждение, совместимость, режимы агента, пресеты, настройки ✅
-- **21** Уровни: Низкий / Средний (рекомендуется) / Высокий / Сверхвысокий / Максимальный (ru, uk, en). Low–High отображаются на нативные `think` (bool или low/medium/high по метаданным `/api/show`). Сверхвысокий = +1 проход проверки приложением, Максимальный = критика + переработка (2 прохода); это подписано как «Проверка приложением Kovrelon», а не как изменение «интеллекта» модели. Перед Максимальным — предупреждение о времени.
-- **22** Совместимость: неподдерживаемые параметры не отправляются, модель никогда не подменяется молча; «Нативное управление рассуждением недоступно для этой модели» показывается, когда так и есть. Источник правил — то, что Ollama сообщает о конкретной установленной модели (`capabilities` и `thinking.values` из `/api/show`), потому что название семейства этого не определяет (qwen3 и qwen3-thinking ведут себя по-разному, у gemma3:1b нет vision). Жёстко заданное правило по семейству есть только для GPT-OSS (уровни low/medium/high, отключить нельзя) — на случай старой Ollama без метаданных. Для Gemma, Qwen, DeepSeek, GLM и Mistral отдельных таблиц нет: 🟡 это сознательное решение, а не пропуск, но поведение каждой модели на вашей Ollama стоит проверить реальным запуском (`SMOKE_TEST_KOVRELON.cmd`).
-- **23** Блок рассуждения: раскрывается, реальное время (из `thinking_ms`), автопрокрутка и «скрывать по умолчанию» сохраняются; предупреждение, если ответ упёрся в num_predict.
-- **24–25** Режимы ASK / PLAN / CODE / BUILD / AGENT / BYPASS; перед BYPASS — диалог подтверждения (без него сервер отвечает 428). Панель управления: лимиты шагов, времени и токенов, контекст, рассуждение, память, инструменты, авто-чекпоинты, ревью, команды сборки, рутинные подтверждения; живой журнал, пауза / продолжить / стоп / ревью / откат. BYPASS не снимает подтверждение для destructive, elevated, external и действий вне проекта.
-- **26** Пресеты железа: RTX 4050 6 ГБ, RTX 3060 12 ГБ, 16 ГБ, 24 ГБ, только CPU, свой; контекст 4096 / 8192 / 16384 / 32768 / свой с оценкой KV-кэша по геометрии модели и предупреждением о выходе за VRAM.
-- **27** Настройки сохраняются по модели, чату, проекту и режиму агента; свои пресеты; сброс к умолчаниям; экспорт/импорт (без токенов и чатов); сброс пресетов отдельной модели.
-- Тесты: `reasoning.test.ts` 9/9, расширенные `api.mock.test.ts` (32 теста).
+## Phases 21–27 - Reasoning, compatibility, agent modes, presets, settings ✅
+- **21** Levels: Low / Medium (recommended) / High / Ultra-high / Maximum (ru, uk, en). Low–High are mapped to native `think` (bool or low/medium/high according to `/api/show` metadata). Ultra High = +1 app review pass, Maximum = Criticism + Rework (2 passes); this is labeled as “Verified by the Kovrelon app” and not as a change in the “intelligence” of the model. Before Maximum - time warning.
+- **22** Compatibility: unsupported parameters are not sent, the model is never silently replaced; "Native reasoning control is not available for this model" is shown when this is the case. The source of the rules is what Ollama reports about the specific model installed (`capabilities` and `thinking.values` from `/api/show`), because the family name does not specify this (qwen3 and qwen3-thinking behave differently, gemma3:1b has no vision). There is a strictly defined family rule only for GPT-OSS (low/medium/high levels, cannot be disabled) - in case of the old Ollama without metadata. There are no separate tables for Gemma, Qwen, DeepSeek, GLM and Mistral: 🟡 this is a conscious decision, not an omission, but the behavior of each model on your Ollama is worth checking with a real run (`SMOKE_TEST_KOVRELON.cmd`).
+- **23** Reasoning block: expands, real time (from `thinking_ms`), autoscroll and "hide by default" are preserved; warning if the answer hits num_predict.
+- **24–25** ASK / PLAN / CODE / BUILD / AGENT / BYPASS modes; before BYPASS there is a confirmation dialog (without it the server responds with 428). Control panel: steps, time and token limits, context, reasoning, memory, tools, auto-checkpoints, reviews, build commands, routine confirmations; live log, pause / continue / stop / review / rollback. BYPASS does not remove confirmation for destructive, elevated, external, and actions outside the project.
+- **26** Hardware presets: RTX 4050 6 GB, RTX 3060 12 GB, 16 GB, 24 GB, CPU only, custom; context 4096 / 8192 / 16384 / 32768 / own with KV cache assessment based on model geometry and warning about going beyond VRAM.
+- **27** Settings are saved by model, chat, project and agent mode; your presets; reset to default; export/import (without tokens and chats); resetting the presets of an individual model.
+- Tests: `reasoning.test.ts` 9/9, extended `api.mock.test.ts` (32 tests).
 
-## Ноутбук RTX 4050 (Remote Control, реальные замеры)
-- Ollama 0.40.23, RTX 4050 Laptop 6141 MiB, драйвер 610.74. Скачаны: qwen3:4b (13 ток/с, 3.2 ГБ, 100% GPU), gemma3:4b (vision, 60 ток/с, 2.9 ГБ), qwen2.5-coder:3b (78.1 ток/с, 2.2 ГБ), nomic-embed-text.
-- Один замер на модель, num_ctx 4096; первая загрузка 20–64 с не перемерялась. qwen3:4b потратил все 64 токена на рассуждение → появилась подсказка о num_predict.
+## Laptop RTX 4050 (Remote Control, real measurements)
+- Ollama 0.40.23, RTX 4050 Laptop 6141 MiB, driver 610.74. Downloaded: qwen3:4b (13 current/s, 3.2 GB, 100% GPU), gemma3:4b (vision, 60 current/s, 2.9 GB), qwen2.5-coder:3b (78.1 current/s, 2.2 GB), nomic-embed-text.
+- One measurement per model, num_ctx 4096; The first load 20–64 s was not remeasured. qwen3:4b spent all 64 tokens on reasoning → a hint about num_predict appeared.
 
-## Итог тестов 0.5.0-beta (Linux-контейнер, Node 22.23, без GPU)
-- Сервер: **127 пройдено**, 6 пропущено (реальная Ollama недоступна). Из них [real]: FFmpeg, git, файловая система, PDF/DOCX, frametime; [mock]: Ollama, GitHub API, nvidia-smi.
-- Веб: 5/5. Типы: `tsc --noEmit` без ошибок в обоих пакетах. Сборка: `npm run build` успешна.
-- Ручная проверка в headless Chrome (против mock): медиа, документы в чате, Ultra-рассуждение, проекты + агент + ревью, Git, Performance Lab (все три вкладки). Ошибок в консоли нет.
+## Summary of tests 0.5.0-beta (Linux container, Node 22.23, without GPU)
+- Server: **127 passed**, 6 missed (real Ollama unavailable). Of these [real]: FFmpeg, git, file system, PDF/DOCX, frametime; [mock]: Ollama, GitHub API, nvidia-smi.
+- Web: 5/5. Types: `tsc --noEmit` no errors in both packages. Build: `npm run build` successful.
+- Manual check in headless Chrome (versus mock): media, chat documents, Ultra-reasoning, projects + agent + review, Git, Performance Lab (all three tabs). There are no errors in the console.
 
 
-## Phases 55–68 — Инструменты, приложение, Computer Use (0.6.0-beta)
+## Phases 55–68 - Tools, application, Computer Use (0.6.0-beta)
 
-| Фаза | Что сделано | Статус |
+| Phase | What's done | Status |
 |---|---|---|
-| 55 Файловые инструменты | create/read/edit/list/mkdir/search/move/rename/copy/info/delete, только в рабочей папке, удаление с подтверждением | ✅ [mock+real fs] |
-| 56 Нативные tool calls | проверка, выполнение, реальные результаты, цикл, отмена, таймауты, лимит шагов, история шагов | ✅ [mock] · реальные модели [win] |
-| 57 Артефакты | карточки файлов, PDF/DOCX/XLSX/CSV/ZIP, Сохранить как, Показать в проводнике | ✅ [real: LibreOffice, pdftotext] |
-| 58 Рабочая область проекта | открыть/создать/импорт, нативный выбор папки (в приложении), дерево, вкладки, поиск, недавние, чаты проекта | ✅ |
-| 59 Редактор и diff | Monaco, поиск/замена, сворачивание, сравнение версий, откат по блокам, история файла | ✅ [браузер] |
-| 60 Терминал | PowerShell/CMD/sh, реальный вывод, код выхода, время; команды модели — только с подтверждением | ✅ [real: sh] · PowerShell [win] |
-| 61 Предпросмотр | песочница, перезагрузка, полный экран, размеры, консоль, dev-сервер, Markdown | ✅ [браузер] |
-| 62 Контекст | обзор проекта (манифесты, языки, точки входа, связи), лимит контекста 8192 для инструментов | ✅ |
-| 63 Навыки | реальная доступность, переключатели, свои навыки без самовыдачи прав | ✅ |
-| 64 Прогресс в чате | фазы по реальным статусам шагов | ✅ |
-| 65 Совместимость моделей | по метаданным, адаптер текстовых вызовов, ручной режим | ✅ [mock] · реальные модели [win] |
-| 66 Приложение | Electron, нативные диалоги, уведомления, перетаскивание, буфер, проводник, папка данных | 🟡 Linux/Xvfb проверено, Windows [win] |
-| 67 E2E | игра → файлы → предпросмотр → ZIP (браузер, mock-модель); проект → правка с diff → откат (тест) | 🟡 сборка C++ с компилятором не проверялась |
-| 68 Универсальная архитектура | без имён моделей, обнаружение, проверка надёжности, общий Computer Use | ✅ [mock] |
-| 41–54 Приложение и Computer Use | portable собран; установщик — скриптом на Windows; помощник Computer Use написан | 🟡 C#-помощник не компилировался (нет Windows), установщик не собран (нужен Wine, установка заблокирована) |
+| 55 File Tools | create/read/edit/list/mkdir/search/move/rename/copy/info/delete, only in the working folder, deletion with confirmation | ✅ [mock+real fs] |
+| 56 Native tool calls | check, execution, real results, loop, cancel, timeouts, step limit, step history | ✅ [mock] · real models [win] |
+| 57 Artifacts | file cards, PDF/DOCX/XLSX/CSV/ZIP, Save As, Show in Explorer | ✅ [real: LibreOffice, pdftotext] |
+| 58 Project workspace | open/create/import, native folder selection (in application), tree, tabs, search, recent, project chats | ✅ |
+| 59 Editor and diff | Monaco, search/replace, collapse, version comparison, block rollback, file history | ✅ [browser] |
+| 60 Terminal | PowerShell/CMD/sh, real output, exit code, time; model commands - only with confirmation | ✅ [real: sh] · PowerShell [win] |
+| 61 Preview | sandbox, reboot, full screen, dimensions, console, dev server, Markdown | ✅ [browser] |
+| 62 Context | project overview (manifests, languages, entry points, connections), context limit 8192 for tools | ✅ |
+| 63 Skills | real accessibility, switches, your skills without self-issuing rights | ✅ |
+| 64 Chat progress | phases based on real step statuses | ✅ |
+| 65 Model compatibility | by metadata, text call adapter, manual mode | ✅ [mock] · real models [win] |
+| 66 Appendix | Electron, native dialogs, notifications, drag and drop, buffer, explorer, data folder | 🟡 Linux/Xvfb verified, Windows [win] |
+| 67 E2E | game → files → preview → ZIP (browser, mock model); project → edit with diff → rollback (test) | 🟡 C++ compiler assembly has not been tested |
+| 68 Universal Architecture | without model names, detection, reliability testing, general Computer Use | ✅ [mock] |
+| 41–54 Application and Computer Use | portable assembled; installer - script on Windows; Computer Use Assistant written by | 🟡 C# helper did not compile (no Windows), installer not built (Wine required, installation blocked) |
 
-Ограничения честно: в облаке нет вашей Ollama, GPU и Windows. Всё, что помечено [win], нужно проверить у себя: `SMOKE_TEST_KOVRELON.cmd`, кнопка 🔧 на странице «Модели», первая сессия Computer Use.
+Limitations honestly: the cloud does not have your Ollama, GPU and Windows. Everything marked [win] needs to be checked for yourself: `SMOKE_TEST_KOVRELON.cmd`, button 🔧 on the “Models” page, first Computer Use session.
 
 ## Phases 68–97 — Beta 0.7.0
 
-Обозначения: ✅ сделано и проверено тестом или в браузере · 🟡 сделано, проверено частично · [mock] против имитации Ollama/GitHub · [real] настоящие программы или файлы · [win] проверить на Windows.
+Legend: ✅ made and verified by test or in the browser · 🟡 made, partially verified · [mock] vs Ollama/GitHub imitation · [real] real programs or files · [win] test on Windows.
 
-| Фаза | Что сделано | Статус |
+| Phase | What's done | Status |
 |---|---|---|
-| 68 Сборка | причина ошибки `ComingSoon.tsx` — файл от 0.1-alpha после распаковки поверх; перед сборкой известные старые файлы переносятся в `data/stale-backup/`; TS, Vite, сервер, Electron, установщик собраны | ✅ [real] |
-| 69 Надёжность моделей | проверка зрения (картинка), рассуждения (think:true) и инструментов настоящими запросами, хранится по digest; архитектура и квантование в сведениях | ✅ [mock] · настоящие модели [win] |
-| 70 Проверка кода | только синтаксис компилятором, без запуска; DirectX по заголовкам SDK; «подтверждено» / «гипотеза» | ✅ [real g++/node] · MSVC и dxc [win] |
-| 71 Выбор модели | модель на задачу, выгрузка остальных, откат к модели чата | ✅ [mock] |
-| 72 Интеллект проекта | индекс символов и зависимостей, FTS-поиск, вкладка в проекте, выдержки в запрос как данные | ✅ [real fs] |
-| 73 Память | локальная, глобальная или проектная, пересказ чата моделью, страница «Память» | ✅ [mock] |
-| 74 Продвинутый чат | Ctrl+K по всему, закладки, ветки (были), режим Review | ✅ |
-| 75–76 Артефакты, рабочая область | были в 0.6 (карточки файлов, предпросмотр, проекты); новых изменений нет | ✅ из 0.6 |
-| 77 GitHub 2.0 | задачи: список, просмотр, создание с подтверждением; приватные репозитории GitHub App | ✅ [mock API] · github.com [win] |
-| 78 Computer Use | пауза и продолжение, лимит действий, лимит времени | ✅ [имитация помощника] · Windows [win] |
-| 79 Медиа | изменений в 0.7 нет | — |
-| 80 Performance Lab 2.0 | изменений в 0.7 нет, кроме измерений в кольце контекста | — |
-| 81 Оптимизация под железо | оценка «в VRAM / впритык / частично CPU» в меню модели по nvidia-smi или пресету | ✅ [браузер] · реальная VRAM [win] |
-| 82 Менеджер моделей 2.0 | папка моделей, занятое и свободное место, смена через `setx` с подтверждением | 🟡 чтение проверено; `setx` [win] |
-| 83 Режимы агента | права каждого режима в меню режима | ✅ |
-| 84 Восстановление | резервные копии SQLite по расписанию и вручную, восстановление при запуске | ✅ [real sqlite] |
-| 85 Приватность | выключатели GitHub и загрузки моделей; запросов при выключении нет | ✅ [mock] |
-| 86 Приложение | заставка, значок в трее, сворачивание в трей с остановкой Computer Use, наборы цветов, масштаб | 🟡 Linux/Xvfb; трей Windows [win] |
-| 87 Выпуск | версия 0.7.0-beta, документация, тесты, zip, portable, установщик | ✅ сборка · запуск на Windows [win] |
-| 88 Без правой панели | убрана; диагностика — выдвижная панель Ctrl+] | ✅ [браузер] |
-| 89 Управление в композере | режим, модель, рассуждение, инструменты, настройки, контекст | ✅ [браузер] |
-| 90 Рассуждение | компактное меню; честная пометка, если модель умеет только вкл/выкл | ✅ |
-| 91 Настройки модели | temperature, top-p, top-k, контекст, длина, repeat penalty, пресеты, сброс; закрывается кликом мимо | ✅ [браузер: значения доходят до Ollama] |
-| 92 Выбор модели | поиск, параметры, размер, квантование, возможности, загружена, оценка памяти | ✅ [браузер] |
-| 93 Режимы | Chat, Plan, Code, Build, Review, Optimization, Vision, Media, Computer Use с описанием и правами | ✅ |
-| 94 Кольцо контекста | по счётчикам Ollama, скорость, первый токен, GPU/CPU | ✅ [mock-счётчики] |
-| 95 Адаптивность | 1024×640 — 3840×2160 без горизонтальной прокрутки и обрезанных кнопок | ✅ [браузер] |
-| 96 Полировка | анимации с учётом reduced motion, уведомления не закрывают «Стоп» | ✅ |
-| 97 Проверка | TS без ошибок, тесты, сборка приложения | ✅ |
+| 68 Assembly | the cause of the error `ComingSoon.tsx` is a file from 0.1-alpha after unpacking on top; known old files are moved to `data/stale-backup/` before assembly; TS, Vite, server, Electron, installer assembled | ✅ [real] |
+| 69 Model reliability | checking vision (picture), reasoning (think:true) and tools with real queries, stored in digest; architecture and quantization in information | ✅ [mock] · real models [win] |
+| 70 Code Review | only syntax by the compiler, without running; DirectX by SDK headers; "confirmed" / "hypothesis" | ✅ [real g++/node] · MSVC and dxc [win] |
+| 71 Model selection | model for the task, unloading the rest, rollback to the chat model | ✅ [mock] |
+| 72 Project Intelligence | index of symbols and dependencies, FTS search, tab in the project, extracts in the request as data | ✅ [real fs] |
+| 73 Memory | local, global or project, chat retelling by model, Memory page | ✅ [mock] |
+| 74 Advanced Chat | Ctrl+K throughout, bookmarks, branches (were), Review mode | ✅ |
+| 75–76 Artifacts, workspace | were in 0.6 (file cards, previews, projects); no new changes | ✅ out of 0.6 |
+| 77 GitHub 2.0 | tasks: list, view, create with confirmation; private GitHub App repositories | ✅ [mock API] · github.com [win] |
+| 78 Computer Use | pause and continuation, action limit, time limit | ✅ [imitation assistant] · Windows [win] |
+| 79 Media | no changes in 0.7 | — |
+| 80 Performance Lab 2.0 | there are no changes in 0.7, except for measurements in the context ring | — |
+| 81 Optimization for hardware | rating “in VRAM / butt / partially CPU” in the model menu by nvidia-smi or preset | ✅ [browser] · real VRAM [win] |
+| 82 Model Manager 2.0 | models folder, occupied and free space, change via `setx` with confirmation | 🟡read verified; `setx` [win] |
+| 83 Agent Modes | rights of each mode in the mode menu | ✅ |
+| 84 Recovery | scheduled and manual SQLite backups, startup recovery | ✅ [real sqlite] |
+| 85 Privacy | GitHub switches and model downloads; no prompts when shutting down | ✅ [mock] |
+| 86 Appendix | splash screen, tray icon, minimizing to tray with stop Computer Use, color sets, scale | 🟡 Linux/Xvfb; Windows tray [win] |
+| Issue 87 | version 0.7.0-beta, documentation, tests, zip, portable, installer | ✅ assembly · launch on Windows [win] |
+| 88 Without right panel | removed; diagnostics - sliding panel Ctrl+] | ✅ [browser] |
+| 89 Controls in Composer | mode, model, reasoning, tools, settings, context | ✅ [browser] |
+| 90 Reasoning | compact menu; honest note if the model can only turn on/off | ✅ |
+| 91 Model settings | temperature, top-p, top-k, context, length, repeat penalty, presets, reset; closes by clicking past | ✅ [browser: values ​​reach Ollama] |
+| 92 Model selection | search, parameters, size, quantization, capabilities, loaded, memory evaluation | ✅ [browser] |
+| 93 Modes | Chat, Plan, Code, Build, Review, Optimization, Vision, Media, Computer Use with description and rights | ✅ |
+| 94 Context Ring | by Ollama counters, speed, first token, GPU/CPU | ✅ [mock counters] |
+| 95 Adaptability | 1024x640 - 3840x2160 without horizontal scrolling and cropped buttons | ✅ [browser] |
+| 96 Polishing | animations taking into account reduced motion, notifications do not close “Stop” | ✅ |
+| 97 Check | TS without errors, tests, application assembly | ✅ |
 
-| 98 Умный контекст | пересказ старой части чата, удаление старых картинок, доли контекста для памяти и индекса | ✅ [mock-модель] · реальные модели [win] |
-| 99 Восстановление агента | повтор раунда, остановка на повторах, подсказка параметров, «Продолжить» и «Повторить» | ✅ [mock-модель] |
-| 100 Контрольные точки | точка на ответ, diff, откат шага и файла с подтверждением | ✅ [real fs + браузер] |
-| 101 Конвейер моделей | план, код, проверка моделью и компилятором, выгрузка между этапами | ✅ [mock-модель] · VRAM [win] |
-| 102 Арена | две модели по очереди, измеренные метрики, голоса, статистика | ✅ [mock] · настоящие цифры [win] |
-| 103 База знаний | эмбеддинги Ollama, поиск, запасной поиск по словам, файлы проекта | ✅ [mock-эмбеддинги] · реальная модель [win] |
-| 104 Веб-поиск | выключен по умолчанию, 4 источника, лимиты, пометка «непроверено» | ✅ [локальный тестовый сервер] · настоящие сайты не проверялись |
-| 105 Голос | push-to-talk, whisper.cpp, озвучивание | 🟡 интерфейс и 501 без whisper; распознавание [win] |
-| 106 Автонастройка | профили, предупреждения VRAM, выгрузка | ✅ [mock] · RTX 3060/4050 [win] |
-| 107 Расширения | формат nexus-skill, совместимость, выбор разрешений | ✅ |
-| 108 Промпты | встроенные и свои, импорт и экспорт | ✅ [браузер] |
-| 109 Таймлайн | из сохранённых сообщений чата | ✅ [браузер] |
-| 110 Обновления | GitHub Releases, SHA-256, резервная копия, запуск установщика | ✅ [mock API] · настоящий выпуск и установщик [win] |
-| 111 QA | тесты, типы, браузер, сборка 0.8 | ✅ здесь · Windows и GPU [win] |
-| CU в чате | галочка в настройках, проверка подключения, разрешение окна в чате, без отдельной вкладки | ✅ [имитация помощника + браузер] · Windows [win] |
+| 98 Smart Context | retelling the old part of the chat, deleting old pictures, context shares for memory and index | ✅ [mock model] · real models [win] |
+| 99 Agent Recovery | repeat round, stop on repeats, hint options, “Continue” and “Repeat” | ✅ [mock model] |
+| 100 Checkpoints | point to response, diff, rollback step and file with confirmation | ✅ [real fs + browser] |
+| 101 Model Conveyor | plan, code, model and compiler verification, unloading between stages | ✅ [mock model] · VRAM [win] |
+| 102 Arena | two models taking turns, measured metrics, votes, statistics | ✅ [mock] · real numbers [win] |
+| 103 Knowledge Base | Ollama embeddings, search, spare word search, project files | ✅ [mock embeddings] · real model [win] |
+| 104 Web Search | disabled by default, 4 sources, limits, marked “unverified” | ✅ [local test server] · real sites have not been tested |
+| 105 Voice | push-to-talk, whisper.cpp, voice acting | 🟡 interface and 501 without whisper; recognition [win] |
+| 106 Auto-tuning | profiles, VRAM warnings, unloading | ✅ [mock] · RTX 3060/4050 [win] |
+| 107 Extensions | nexus-skill format, compatibility, choice of resolutions | ✅ |
+| 108 Prompts | built-in and custom, import and export | ✅ [browser] |
+| 109 Timeline | from saved chat messages | ✅ [browser] |
+| 110 Updates | GitHub Releases, SHA-256, backup, launch installer | ✅ [mock API] · real release and installer [win] |
+| 111 QA | tests, types, browser, build 0.8 | ✅ here · Windows and GPU [win] |
+| CU in chat | checkbox in settings, connection check, window resolution in chat, without separate tab | ✅ [imitation assistant + browser] · Windows [win] |
 
-### Итог тестов 0.8.0-beta (Linux-контейнер, Node 22, без GPU)
-- `npm test -w server`: 194 пройдено, 6 пропущено. `npm test -w web`: 5 пройдено. TypeScript без ошибок, Vite собрал.
-- Headless Chrome против mock-Ollama: все сценарии 0.8 и прежние проверки композера, папок и Computer Use — ошибок нет.
-- **Не проверено здесь:** Windows 11, ваша Ollama и модели, RTX 3060 и 4050, whisper.cpp, настоящий веб-поиск и GitHub Releases, запуск установщика.
+### Summary of tests 0.8.0-beta (Linux container, Node 22, without GPU)
+- `npm test -w server`: 194 passed, 6 missed. `npm test -w web`: 5 passed. TypeScript without errors, Vite compiled.
+- Headless Chrome vs mock-Ollama: all 0.8 scripts and previous checks of composer, folders and Computer Use - no errors.
+- **Not tested here:** Windows 11, your Ollama and models, RTX 3060 and 4050, whisper.cpp, real web search and GitHub Releases, running installer.
 
-### Итог тестов 0.7.0-beta (Linux-контейнер, Node 22, без GPU)
-- `npm test -w server`: 174 пройдено, 0 провалено. `npm test -w web`: 5 пройдено.
-- `npm run build`: TypeScript сервера и интерфейса без ошибок, Vite собрал.
-- Headless Chrome против mock-Ollama: композер, настройки, резервная копия, поиск, индекс, проверка модели — ошибок в консоли нет.
-- Electron 45 под Xvfb: заставка и окно.
-- **Не проверено здесь:** Windows 11, ваша Ollama и модели, RTX 3060 и 4050, MSVC и dxc, помощник Computer Use на C#, запуск установщика.
+### Summary of tests 0.7.0-beta (Linux container, Node 22, without GPU)
+- `npm test -w server`: 174 passed, 0 failed. `npm test -w web`: 5 passed.
+- `npm run build`: TypeScript server and interface without errors, compiled by Vite.
+- Headless Chrome vs mock-Ollama: composer, settings, backup, search, index, model checking - no errors in the console.
+- Electron 45 under Xvfb: screensaver and window.
+- **Not tested here:** Windows 11, your Ollama and models, RTX 3060 and 4050, MSVC and dxc, Computer Use assistant in C#, installer launch.

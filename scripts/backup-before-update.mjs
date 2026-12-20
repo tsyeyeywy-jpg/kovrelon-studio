@@ -11,7 +11,7 @@ const file = path.join(dir, 'nexus-manual-' + stamp + '.db');
 const db = new DatabaseSync(path.resolve('data', 'nexus.db'), { readOnly: true });
 try {
   db.prepare('VACUUM INTO ?').run(file);
-  console.log('Резервная копия создана', file);
+  console.log('Backup created', file);
 } finally {
   db.close();
 }

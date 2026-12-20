@@ -9,11 +9,11 @@ import { Popover } from './Popover';
 
 type NumKey = 'temperature' | 'top_p' | 'top_k' | 'num_predict' | 'repeat_penalty';
 const FIELDS: { key: NumKey; label: string; min: number; max: number; step: number; hint: string }[] = [
-  { key: 'temperature', label: 'Temperature', min: 0, max: 2, step: 0.05, hint: 'Случайность ответа: ниже — точнее и однообразнее' },
-  { key: 'top_p', label: 'Top-p', min: 0, max: 1, step: 0.01, hint: 'Выбор из самых вероятных токенов с суммарной вероятностью p' },
-  { key: 'top_k', label: 'Top-k', min: 0, max: 200, step: 1, hint: 'Выбор из k самых вероятных токенов (0 — без ограничения)' },
-  { key: 'num_predict', label: 'Макс. длина ответа', min: -1, max: 32768, step: 128, hint: 'num_predict: лимит токенов ответа, -1 — без лимита' },
-  { key: 'repeat_penalty', label: 'Repeat penalty', min: 0.5, max: 2, step: 0.01, hint: 'Штраф за повторы: выше — меньше повторов' },
+  { key: 'temperature', label: 'Temperature', min: 0, max: 2, step: 0.05, hint: 'Randomness of the answer: lower - more accurate and more uniform' },
+  { key: 'top_p', label: 'Top-p', min: 0, max: 1, step: 0.01, hint: 'Selecting from the most probable tokens with total probability p' },
+  { key: 'top_k', label: 'Top-k', min: 0, max: 200, step: 1, hint: 'Selecting from the k most likely tokens (0 - no limit)' },
+  { key: 'num_predict', label: 'Max. response length', min: -1, max: 32768, step: 128, hint: 'num_predict: limit of response tokens, -1 - no limit' },
+  { key: 'repeat_penalty', label: 'Repeat penalty', min: 0.5, max: 2, step: 0.01, hint: 'Penalty for repetitions: higher - fewer repetitions' },
 ];
 
 /** Ollama's documented defaults, used only to place a disabled slider when the model sets none. */
@@ -27,7 +27,7 @@ function Field({ f, value, fallback, onChange }: { f: (typeof FIELDS)[number]; v
       <div className="mb-1 flex items-center gap-2 text-xs">
         <span className="flex-1 text-muted">{f.label}</span>
         <label className="flex items-center gap-1 text-[11px] text-faint">
-          <input type="checkbox" checked={auto} onChange={(e) => onChange(e.target.checked ? undefined : shown)} /> авто
+          <input type="checkbox" checked={auto} onChange={(e) => onChange(e.target.checked ? undefined : shown)} /> auto
         </label>
         <input
           type="number"
@@ -37,7 +37,7 @@ function Field({ f, value, fallback, onChange }: { f: (typeof FIELDS)[number]; v
           max={f.max}
           step={f.step}
           value={auto ? '' : value}
-          placeholder={fallback !== undefined ? String(fallback) : 'авто'}
+          placeholder={fallback !== undefined ? String(fallback) : 'auto'}
           onChange={(e) => {
             if (e.target.value === '') return onChange(undefined);
             const v = Number(e.target.value);
@@ -45,7 +45,7 @@ function Field({ f, value, fallback, onChange }: { f: (typeof FIELDS)[number]; v
           }}
         />
       </div>
-      <input type="range" className="slider" aria-label={`${f.label} (ползунок)`} min={f.min} max={f.max} step={f.step} value={shown} disabled={auto} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" className="slider" aria-label={`${f.label} (slider)`} min={f.min} max={f.max} step={f.step} value={shown} disabled={auto} onChange={(e) => onChange(Number(e.target.value))} />
     </div>
   );
 }
@@ -67,55 +67,55 @@ export function ModelSettings({ plan }: { plan: ModelPlan | null }) {
     <Popover
       width={380}
       align="right"
-      label="Настройки модели"
-      title={`Настройки модели${changed ? ` (изменено: ${changed})` : ''}${preset ? ` · пресет ${preset.name}` : ''}`}
+      label="Model settings"
+      title={`Model settings${changed ? ` (changed: ${changed})` : ''}${preset ? ` · preset ${preset.name}` : ''}`}
       trigger={<><Settings2 size={14} className={changed ? 'text-accent' : ''} />{changed > 0 && <span className="tabular-nums text-accent">{changed}</span>}</>}
     >
       <div className="p-2">
-        <div className="pop-head -mx-0.5 px-0">Пресет</div>
+        <div className="pop-head -mx-0.5 px-0">Preset</div>
         <div className="flex gap-1">
           <select
             className="input py-1 text-xs"
-            aria-label="Пресет"
+            aria-label="Preset"
             value={o.preset ?? ''}
             onChange={(e) => {
               const p = presets.find((x) => x.id === e.target.value);
               void update(current.id, { options: p ? { ...p.options, reasoning: o.reasoning, tools: o.tools, preset: p.id } : { reasoning: o.reasoning, tools: o.tools } });
             }}
           >
-            <option value="">Свои значения / умолчания модели</option>
+            <option value="">Custom values / model defaults</option>
             {presets.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.description}</option>)}
           </select>
-          <button className="icon-btn" title="Сохранить текущие значения как пресет" onClick={async () => {
-            const name = await promptDialog({ title: 'Новый пресет', body: 'Сохранит текущие параметры этого чата.', placeholder: 'Название' });
+          <button className="icon-btn" title="Save current values as preset" onClick={async () => {
+            const name = await promptDialog({ title: 'New preset', body: 'Saves the current settings for this chat.', placeholder: 'Title' });
             if (!name?.trim()) return;
             const { preset: _p, tools: _t, ...opts } = current.options;
-            try { await api.savePreset(name.trim(), '', opts); await useApp.getState().refreshPresets(); toast('ok', 'Пресет сохранён'); } catch (e) { toast('error', (e as Error).message); }
+            try { await api.savePreset(name.trim(), '', opts); await useApp.getState().refreshPresets(); toast('ok', 'Preset saved'); } catch (e) { toast('error', (e as Error).message); }
           }}><Save size={14} /></button>
           {preset?.custom && (
-            <button className="icon-btn" title="Удалить этот пресет" onClick={async () => {
-              if (!(await confirmDialog({ title: `Удалить пресет «${preset.name}»?`, danger: true, okLabel: 'Удалить' }))) return;
+            <button className="icon-btn" title="Delete this preset" onClick={async () => {
+              if (!(await confirmDialog({ title: `Delete preset "${preset.name}»?`, danger: true, okLabel: 'Delete' }))) return;
               await api.deletePreset(preset.id);
               await useApp.getState().refreshPresets();
             }}><Trash2 size={14} /></button>
           )}
         </div>
 
-        <div className="pop-head -mx-0.5 mt-2 px-0">Параметры генерации</div>
+        <div className="pop-head -mx-0.5 mt-2 px-0">Generation parameters</div>
         {FIELDS.map((f) => <Field key={f.key} f={f} value={o[f.key]} fallback={defaults[f.key]} onChange={(v) => setOpt({ [f.key]: v })} />)}
         <ContextPicker options={o} setOpt={setOpt} plan={plan} maxCtx={model?.profile?.contextLength} />
 
-        <div className="pop-head -mx-0.5 mt-2 px-0">Возможности модели</div>
+        <div className="pop-head -mx-0.5 mt-2 px-0">Model capabilities</div>
         {model ? (
           <div className="space-y-1 text-[11.5px] text-muted">
             <CapBadges caps={model.profile?.capabilities ?? []} labels />
-            <div>{[model.family, model.parameterSize, model.quantization].filter(Boolean).join(' · ')}{model.profile?.contextLength ? ` · контекст до ${compact(model.profile.contextLength)}` : ''}</div>
-            <div className="text-faint">{model.profile?.source === 'ollama' ? 'По данным Ollama (/api/show).' : model.profile?.source === 'override' ? 'Возможности заданы вручную в разделе «Модели».' : 'Возможности определены эвристикой: Ollama их не сообщила.'}</div>
-            {Object.keys(model.defaults ?? {}).length > 0 && <div className="text-faint">Умолчания модели: {Object.entries(model.defaults ?? {}).map(([k, v]) => `${k}=${v}`).join(', ')}</div>}
+            <div>{[model.family, model.parameterSize, model.quantization].filter(Boolean).join(' · ')}{model.profile?.contextLength ? ` · context before ${compact(model.profile.contextLength)}` : ''}</div>
+            <div className="text-faint">{model.profile?.source === 'ollama' ? 'According to Ollama (/api/show).' : model.profile?.source === 'override' ? 'The capabilities are set manually in the “Models” section.' : 'Capabilities are determined by heuristics: Ollama did not report them.'}</div>
+            {Object.keys(model.defaults ?? {}).length > 0 && <div className="text-faint">Model defaults: {Object.entries(model.defaults ?? {}).map(([k, v]) => `${k}=${v}`).join(', ')}</div>}
           </div>
-        ) : <div className="text-xs text-faint">Модель не выбрана.</div>}
+        ) : <div className="text-xs text-faint">No model selected.</div>}
 
-        <button className="btn btn-ghost mt-2 w-full justify-center" onClick={() => void update(current.id, { options: { reasoning: o.reasoning, tools: o.tools } })}><RotateCcw size={13} /> Сбросить к умолчаниям модели</button>
+        <button className="btn btn-ghost mt-2 w-full justify-center" onClick={() => void update(current.id, { options: { reasoning: o.reasoning, tools: o.tools } })}><RotateCcw size={13} /> Reset models to default</button>
       </div>
     </Popover>
   );

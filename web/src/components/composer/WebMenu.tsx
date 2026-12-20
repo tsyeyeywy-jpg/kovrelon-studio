@@ -7,20 +7,20 @@ import { MenuItem, Popover } from './Popover';
 
 type WebMode = NonNullable<ConvOptions['webMode']>;
 const MODES: { id: WebMode; icon: typeof Globe; title: string; text: string }[] = [
-  { id: 'off', icon: GlobeLock, title: 'Веб-поиск выключен', text: 'Ответ только из знаний модели и ваших файлов.' },
+  { id: 'off', icon: GlobeLock, title: 'Web search is disabled', text: 'The answer is based only on knowledge of the model and your files.' },
   {
     id: 'auto',
     icon: Sparkles,
-    title: 'Автоматический поиск',
-    text: 'Ищет, только если вопрос требует свежих или внешних сведений (уровень «Быстро»).',
+    title: 'Automatic search',
+    text: 'Searches only if the question requires recent or external information (Quick level).',
   },
-  { id: 'google', icon: Search, title: 'Веб-поиск', text: 'Искать по тексту текущего сообщения, читать страницы и проверять ссылки.' },
-  { id: 'deep', icon: Telescope, title: 'Глубокое исследование', text: 'Три запроса, чтение до пяти страниц и ответ со ссылками.' },
+  { id: 'google', icon: Search, title: 'Web search', text: 'Search the text of the current message, read pages and check links.' },
+  { id: 'deep', icon: Telescope, title: 'Deep Research', text: 'Three requests, reading up to five pages and responding with links.' },
   {
     id: 'docs',
     icon: BookOpenCheck,
-    title: 'Техническая документация',
-    text: 'Официальные источники: Microsoft Learn, NVIDIA, Khronos, MDN, Ollama и др. Проверка имён API.',
+    title: 'Technical documentation',
+    text: 'Official sources: Microsoft Learn, NVIDIA, Khronos, MDN, Ollama, etc. API name checking.',
   },
 ];
 const PROVIDER_NAME: Record<string, string> = {
@@ -46,9 +46,9 @@ export function WebMenu({ draft }: { draft: string }) {
       if (
         !settings ||
         !(await confirmDialog({
-          title: 'Разрешить веб-поиск?',
-          body: 'Текст вопроса попадёт во внешние поисковики. Не включайте в него приватные данные. При первом поиске uvx может скачать и запустить SearXNG и резервный free-search-mcp. В других чатах поиск включается отдельно.',
-          okLabel: 'Разрешить',
+          title: 'Allow web search?',
+          body: 'The text of the question will be included in external search engines. Do not include private data. On the first search, uvx can download and launch SearXNG and the backup free-search-mcp. In other chats, search is enabled separately.',
+          okLabel: 'Allow',
         }))
       )
         return;
@@ -71,9 +71,9 @@ export function WebMenu({ draft }: { draft: string }) {
       <button
         type="button"
         role="switch"
-        aria-label="Веб-поиск"
+        aria-label="Web search"
         aria-checked={on && netOn}
-        title={on && netOn ? 'Отключить поиск в этом чате' : 'Искать в интернете по тексту каждого вопроса'}
+        title={on && netOn ? 'Disable search in this chat' : 'Search the Internet for the text of each question'}
         onClick={() => void set(on && netOn ? 'off' : 'google')}
         className={`flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors ${on && netOn ? 'bg-cyan' : 'bg-white/15'}`}
       >
@@ -82,16 +82,16 @@ export function WebMenu({ draft }: { draft: string }) {
       <Popover
         title={
           on
-            ? `Веб-поиск: ${MODES.find((m) => m.id === mode)?.title} · ${PROVIDER_NAME[provider]}${netOn ? '' : ' (выключен в настройках)'}`
-            : 'Веб-поиск выключен'
+            ? `Web search: ${MODES.find((m) => m.id === mode)?.title} · ${PROVIDER_NAME[provider]}${netOn ? '' : ' (disabled in settings)'}`
+            : 'Web search is disabled'
         }
-        label="Веб-поиск"
+        label="Web search"
         width={360}
         trigger={
           <>
             <Icon size={15} className={on ? (netOn ? 'text-cyan' : 'text-warn') : ''} />
             <span className={on ? 'text-cyan' : 'hidden sm:inline'}>
-              {mode === 'deep' ? 'Исследование' : mode === 'docs' ? 'Документация' : 'Веб-поиск'}
+              {mode === 'deep' ? 'Research' : mode === 'docs' ? 'Documentation' : 'Web search'}
             </span>
             {on && <span className="size-1.5 rounded-full bg-cyan" />}
           </>
@@ -99,11 +99,10 @@ export function WebMenu({ draft }: { draft: string }) {
       >
         {(close) => (
           <div>
-            <div className="pop-head">Веб-поиск · провайдер: {PROVIDER_NAME[provider]}</div>
+            <div className="pop-head">Web search provider: {PROVIDER_NAME[provider]}</div>
             {!netOn && (
               <div className="mx-2 mb-1 rounded-lg bg-warn/10 px-2.5 py-1.5 text-[11.5px] text-warn">
-                Выберите режим, чтобы разрешить локальный поиск без API-ключей.
-              </div>
+                Select a mode to allow local search without API keys.</div>
             )}
             {MODES.map((m) => (
               <MenuItem key={m.id} active={mode === m.id} onClick={() => (set(m.id), close())}>
@@ -118,14 +117,14 @@ export function WebMenu({ draft }: { draft: string }) {
               <button
                 className="btn btn-ghost h-7 text-xs"
                 disabled={!draft.trim()}
-                title="Откроет google.com в вашем браузере. Kovrelon эту страницу не читает."
+                title="Opens google.com in your browser. Kovrelon does not read this page."
                 onClick={async () => {
                   const { url } = await api.researchGoogleUrl(draft.trim());
                   desktop() ? void desktop()!.openExternal(url) : window.open(url, '_blank', 'noopener');
                   close();
                 }}
               >
-                <ExternalLink size={12} /> Google в браузере
+                <ExternalLink size={12} /> Google in the browser
               </button>
               <button
                 className="btn btn-ghost h-7 text-xs"
@@ -135,12 +134,12 @@ export function WebMenu({ draft }: { draft: string }) {
                   close();
                 }}
               >
-                <Settings2 size={12} /> Настройки провайдера
+                <Settings2 size={12} /> Provider settings
               </button>
             </div>
             {netOn && (
               <div className="px-2.5 py-2 text-[11px] text-faint">
-                В поисковики отправится текст текущего вопроса. Не вставляйте пароли и данные проекта.
+                The text of the current question will be sent to search engines. Do not insert passwords or project data.
               </div>
             )}
           </div>

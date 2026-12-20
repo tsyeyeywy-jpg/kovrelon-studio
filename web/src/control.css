@@ -692,10 +692,10 @@
 .studio-composer .studio-options .cmp-chip {padding-inline:7px;gap:5px}
 .studio-composer .studio-options .cmp-chip>.hidden:not(.truncate){display:none}
 .studio-composer .studio-options .cmp-chip[aria-label="Computer Use"]>.hidden{display:inline}
-.studio-options .cmp-chip[aria-label="Веб-поиск"]>span{display:inline}
+.studio-options .cmp-chip[aria-label="Web search"]>span{display:inline}
 @container composer (max-width:890px) {
  .studio-composer .studio-options .cmp-chip[aria-label="Computer Use"]>.hidden,
- .studio-options .cmp-chip[aria-label="Веб-поиск"]>span.hidden,
+ .studio-options .cmp-chip[aria-label="Web search"]>span.hidden,
  .studio-options .cmp-chip>.hidden.truncate{display:none}
  .studio-composer .studio-options{gap:2px}
  .studio-composer .studio-options .cmp-chip {padding-inline:6px}

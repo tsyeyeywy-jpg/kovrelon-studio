@@ -1,17 +1,17 @@
-# Голос
+#Voice
 
-Распознавание остаётся локальным whisper.cpp (ffmpeg + `whisper-cli` + файл ggml). Если их нет, панель прямо говорит, что распознавание не настроено, и ничего никуда не отправляет. Облачный STT не подключён. Faster-Whisper и Piper не ставятся.
+Recognition remains local whisper.cpp (ffmpeg + `whisper-cli` + ggml file). If they are not there, the panel directly says that recognition is not configured and does not send anything anywhere. Cloud STT is not connected. Faster-Whisper and Piper are not installed.
 
-Озвучка — голоса Windows (`speechSynthesis`). В списке настроек видно, какой голос локальный, а какой помечен системой как сетевой. Отдельные русские, украинские и английские голоса появляются только если они установлены в Windows. Кнопка «Проверить голос» проигрывает одну фразу и не доказывает распознавание.
+Voice acting - Windows voices (`speechSynthesis`). In the list of settings you can see which voice is local and which is marked by the system as network. Separate Russian, Ukrainian and English voices only appear if they are installed on Windows. The “Check Voice” button plays one phrase and does not prove recognition.
 
-Кнопка микрофона в поле ввода открывает панель **Kovrelon Voice**. Запись идёт только пока панель открыта и нажато «Микрофон» (или включено слово «Коврелон», и то лишь при открытой панели). Файл записи лежит во временной папке на время распознавания и удаляется. Полоски уровня берутся из `AnalyserNode` этого микрофона; в простое они не играют сами.
+The microphone button in the input field opens the **Kovrelon Voice** panel. Recording occurs only while the panel is open and “Microphone” is pressed (or the word “Carpet” is turned on, and then only with the panel open). The recording file is stored in a temporary folder for the duration of recognition and is deleted. Level strips are taken from `AnalyserNode` of this microphone; They don't play on their own during idle time.
 
-Режимы:
+Modes:
 
-- Диктовка — текст попадает в поле, сообщение само не уходит.
-- Разговор — текст уходит в текущий чат, готовый ответ читается вслух. Новая запись обрывает речь.
-- Команда — тот же чат, с теми инструментами и подтверждениями, которые уже включены. Фразы вроде «открой Steam» не зашиты списком. Слова «стоп», «остановись», «отмена», «верни управление», `stop`, `cancel` обрабатываются в панели и останавливают генерацию, не дожидаясь модели. «Верни управление» дополнительно ставит Computer Use на паузу пользователя. Esc и Ctrl+Shift+F12 не заменяются голосом.
+- Dictation - the text goes into the field, the message does not go away on its own.
+- Conversation - the text goes into the current chat, the finished answer is read aloud. The new recording interrupts the speech.
+- Team - the same chat, with the tools and confirmations that are already included. Phrases like “open Steam” are not protected by the list. The words “stop”, “stop”, “cancel”, “return control”, `stop`, `cancel` are processed in the panel and stop generation without waiting for the model. “Take Back Control” additionally pauses the user’s Computer Use. Esc and Ctrl+Shift+F12 are not replaced by voice.
 
-Слово пробуждения выключено по умолчанию. Пока оно включено, панель это пишет. Фоновой записи при закрытой панели нет.
+Wake word is disabled by default. While it is on, the panel writes this. There is no background recording when the panel is closed.
 
-Живой микрофон, смена устройства и фразы на трёх языках в этом заходе не проверялись: отчёт о них появится только после реального прогона.
+The live microphone, device change and phrases in three languages were not tested in this run: a report on them will appear only after the actual run.

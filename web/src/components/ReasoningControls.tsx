@@ -17,9 +17,9 @@ export function useModelPlan(model: string | null | undefined, ctx?: number, non
 }
 
 const FIT: Record<string, { cls: string; label: string }> = {
-  gpu: { cls: 'border-ok/50 text-ok', label: 'в VRAM' },
-  tight: { cls: 'border-warn/60 text-warn', label: 'впритык' },
-  spill: { cls: 'border-danger/60 text-danger', label: 'частично CPU' },
+  gpu: { cls: 'border-ok/50 text-ok', label: 'in VRAM' },
+  tight: { cls: 'border-warn/60 text-warn', label: 'end to end' },
+  spill: { cls: 'border-danger/60 text-danger', label: 'partially CPU' },
   cpu: { cls: 'border-line text-muted', label: 'CPU' },
   unknown: { cls: 'border-line text-muted', label: '?' },
 };
@@ -32,11 +32,11 @@ export function ContextPicker({ options, setOpt, plan, maxCtx }: { options: Conv
   return (
     <div className="mt-2">
       <div className="mb-1 flex items-center justify-between text-xs text-muted">
-        <span>Контекст (num_ctx)</span>
+        <span>Context (num_ctx)</span>
         {plan && <span className="text-[10.5px] text-faint">{plan.preset.label}</span>}
       </div>
       <div className="grid grid-cols-2 gap-1">
-        <button onClick={() => setOpt({ num_ctx: undefined })} className={`rounded-md border px-1.5 py-1 text-[11px] ${cur === undefined ? 'border-accent bg-accent/15' : 'border-line text-muted'}`}>авто</button>
+        <button onClick={() => setOpt({ num_ctx: undefined })} className={`rounded-md border px-1.5 py-1 text-[11px] ${cur === undefined ? 'border-accent bg-accent/15' : 'border-line text-muted'}`}>auto</button>
         {(plan?.context ?? []).map((c) => (
           <button
             key={c.ctx}
@@ -51,16 +51,16 @@ export function ContextPicker({ options, setOpt, plan, maxCtx }: { options: Conv
         ))}
       </div>
       <div className="mt-1 flex gap-1">
-        <input className="input w-full" inputMode="numeric" placeholder="своё значение" value={custom} onChange={(e) => setCustom(e.target.value.replace(/\D/g, ''))} />
+        <input className="input w-full" inputMode="numeric" placeholder="its meaning" value={custom} onChange={(e) => setCustom(e.target.value.replace(/\D/g, ''))} />
         <button className="btn" disabled={!custom || Number(custom) < 256 || (!!maxCtx && Number(custom) > maxCtx)} onClick={() => (setOpt({ num_ctx: Number(custom) }), setCustom(''))}>OK</button>
       </div>
       {sel && (
         <div className="mt-1 text-[11px] text-faint">
-          {sel.kvBytes != null && <>KV-кэш ≈ {bytes(sel.kvBytes)}{sel.totalBytes ? `, всего ≈ ${bytes(sel.totalBytes)}` : ''} (оценка). </>}
+          {sel.kvBytes != null && <>KV cache ≈ {bytes(sel.kvBytes)}{sel.totalBytes ? `, total ≈ ${bytes(sel.totalBytes)}` : ''} (assessment). </>}
           {sel.note}
         </div>
       )}
-      {plan && <details className="mt-1 text-[11px] text-faint"><summary className="cursor-pointer">Что даёт больший контекст?</summary>{plan.tradeoffs} Рекомендуемый для пресета: {plan.preset.recommendedCtx}. {plan.preset.models && `Подходит: ${plan.preset.models}.`} {plan.preset.note}</details>}
+      {plan && <details className="mt-1 text-[11px] text-faint"><summary className="cursor-pointer">What gives more context?</summary>{plan.tradeoffs} Recommended for preset: {plan.preset.recommendedCtx}. {plan.preset.models && `Suitable: ${plan.preset.models}.`} {plan.preset.note}</details>}
     </div>
   );
 }

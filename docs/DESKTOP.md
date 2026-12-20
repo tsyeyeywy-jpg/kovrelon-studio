@@ -1,53 +1,53 @@
-# Приложение для Windows
+# Application for Windows
 
-`Kovrelon Studio.exe` — окно приложения (Electron 45) вокруг того же локального сервера Kovrelon. Браузер и ручной запуск Node.js не нужны: Node встроен в приложение.
+`Kovrelon Studio.exe` - application window (Electron 45) around the same local Kovrelon server. No browser or manual launch of Node.js is needed: Node is built into the application.
 
-## Файлы
+## Files
 
-| Файл | Что это |
+| File | What is this |
 |---|---|
-| `KovrelonStudio-Portable.exe` | одна программа без установки; данные рядом с ней в `NexusData\` |
-| `KovrelonStudio-Setup.exe` | установщик для текущего пользователя (без прав администратора): папка `%LOCALAPPDATA%\Programs\Kovrelon Studio` или своя, ярлыки в «Пуске» и на рабочем столе (по желанию), удаление через «Приложения». При удалении данные в `%APPDATA%\Kovrelon Studio` остаются, если не отметить их удаление |
+| `KovrelonStudio-Portable.exe` | one program without installation; data next to it in `NexusData\` |
+| `KovrelonStudio-Setup.exe` | installer for the current user (without administrator rights): folder `%LOCALAPPDATA%\Programs\Kovrelon Studio` or your own, shortcuts in “Start” and on the desktop (optional), removal through “Applications”. When deleting, the data in `%APPDATA%\Kovrelon Studio` remains, unless you mark its deletion |
 
-## Неподписанный файл
+## Unsigned file
 
-Файлы **не подписаны** сертификатом разработчика. При первом запуске Windows SmartScreen покажет «Windows защитила ваш компьютер». Нажмите «Подробнее» → «Выполнить в любом случае», если доверяете источнику. Kovrelon не отключает и не обходит SmartScreen.
+The files are **not signed** with a developer certificate. When you first start Windows, SmartScreen will show “Windows has protected your PC.” Click “More details” → “Run anyway” if you trust the source. Kovrelon does not disable or bypass SmartScreen.
 
-## Как работает
+## How it works
 
-- При запуске приложение проверяет `http://127.0.0.1:3210/api/health`. Если там уже работает Kovrelon (например, запущенный `START_KOVRELON.cmd`), приложение подключается к нему и при закрытии **оставляет его работать**.
-- Иначе запускает свой сервер (порт 3210, или свободный, если 3210 занят другой программой) и при закрытии останавливает его по токену остановки; если сервер не завершился за 5 секунд — завершает процесс.
-- **Ollama не останавливается, не перезапускается и не настраивается.** Модели не скачиваются без вашей команды.
-- Данные: установленная версия — `%APPDATA%\Kovrelon Studio\data`, portable — `NexusData\data` рядом с exe. Папку можно поменять (настройка `dataDir` в `desktop.json`), действует после перезапуска.
-- Логи: `<данные>\logs\desktop.log` и `server.log`.
+- When launched, the application checks for `http://127.0.0.1:3210/api/health`. If Kovrelon is already running there (for example, running `START_KOVRELON.cmd`), the application connects to it and when closed **leaves it running**.
+- Otherwise, it starts its server (port 3210, or free if 3210 is occupied by another program) and when closed, stops it using a stop token; if the server has not completed within 5 seconds, it terminates the process.
+- **Ollama does not stop, restart or configure.** Models are not downloaded without your command.
+- Data: installed version - `%APPDATA%\Kovrelon Studio\data`, portable - `NexusData\data` next to exe. The folder can be changed (setting `dataDir` in `desktop.json`), valid after restart.
+- Logs: `<данные>\logs\desktop.log` and `server.log`.
 
-## Возможности окна
+## Window capabilities
 
-- Своя строка заголовка в цветах Kovrelon, системные кнопки Windows поверх неё; размер и положение окна запоминаются; второй запуск открывает уже открытое окно.
-- Заставка «Запуск локального сервера…» пока сервер стартует; закрывается, когда открылось окно.
-- Значок в трее: открыть окно, остановить Computer Use, папка логов, выход. «Сворачивать в трей при закрытии окна» выключено по умолчанию; если включить, крестик прячет окно, а идущая сессия Computer Use при этом останавливается (скрытое окно не наблюдает за экраном).
-- F11 — полный экран (только когда окно в фокусе).
-- Нативные диалоги: «Сохранить как…» для файлов и архивов, выбор папки для проектов.
-- Уведомления Windows: ответ готов (когда окно не в фокусе), модель ждёт подтверждения.
-- Ctrl+Shift+F12 — экстренная остановка Computer Use (регистрируется только на время сессии).
-- Перетаскивание файлов в чат, буфер обмена, «Показать в проводнике».
+- Own title bar in Kovrelon colors, Windows system buttons on top of it; the size and position of the window are remembered; the second launch opens an already open window.
+- Screensaver “Starting local server...” while the server starts; closes when the window is opened.
+- Tray icon: open window, stop Computer Use, log folder, exit. “Minimize to tray when closing window” is disabled by default; if enabled, the cross hides the window, and the running Computer Use session stops (the hidden window does not watch the screen).
+- F11 - full screen (only when the window is in focus).
+- Native dialogs: “Save as...” for files and archives, selecting a folder for projects.
+- Windows notifications: response is ready (when the window is not in focus), the model is waiting for confirmation.
+- Ctrl+Shift+F12 — emergency stop Computer Use (registered only for the duration of the session).
+- Drag and drop files to chat, clipboard, “Show in Explorer”.
 
-## Безопасность
+## Security
 
-- `contextIsolation`, `sandbox`, без Node.js на странице; навигация разрешена только на локальный сервер; внешние ссылки (только https и локальные http) открываются в системном браузере.
-- Мост `window.nexusDesktop` (preload) даёт только: сохранить файл с локального сервера (только адреса `/api/ws/…/raw|zip`), выбрать папку или файлы, открыть внешнюю ссылку, уведомление, настройки окна, открыть папку данных или логов. Произвольных команд и чтения файлов нет.
-- Все разрешения браузера, кроме записи в буфер обмена, уведомлений и полного экрана, отклонены.
+- `contextIsolation`, `sandbox`, without Node.js on the page; navigation is allowed only to the local server; external links (only https and local http) open in the system browser.
+- The `window.nexusDesktop` bridge (preload) only allows you to: save a file from the local server (`/api/ws/…/raw|zip` addresses only), select a folder or files, open an external link, notification, window settings, open a data or logs folder. There are no arbitrary commands or file reading.
+- All browser permissions except clipboard writing, notifications and full screen are denied.
 
-## Сборка
+## Assembly
 
-- На Windows: `BUILD_DESKTOP_APP.cmd` (нужны Node.js 22 и интернет для npm/GitHub) → `desktop\release\`.
-- Вручную: `cd desktop && npm ci && npm run dist:win`.
-- Иконка и сведения о версии записываются в exe скриптом `desktop/scripts/afterPack.cjs` (resedit), без подписи.
-- Установщик: `desktop/installer/nexus.nsi`, собирает `desktop/scripts/installer.mjs` из папки `release/win-unpacked` с NSIS 3.0.4.1, который скачивает и проверяет по контрольной сумме electron-builder. На Linux работает без Wine.
+- On Windows: `BUILD_DESKTOP_APP.cmd` (needs Node.js 22 and internet for npm/GitHub) → `desktop\release\`.
+- Manually: `cd desktop && npm ci && npm run dist:win`.
+- The icon and version information are written to the exe by the script `desktop/scripts/afterPack.cjs` (resedit), without a signature.
+- Installer: `desktop/installer/nexus.nsi`, builds `desktop/scripts/installer.mjs` from the `release/win-unpacked` folder with NSIS 3.0.4.1, which downloads and checksums electron-builder. Works on Linux without Wine.
 
-## Что проверено, а что нет
+## What is verified and what is not
 
-- **[Linux, Xvfb, настоящий Electron]** окно открывается, сервер стартует, мост узкий (`require` и `process` на странице отсутствуют), запрещённые адреса и настройки отклоняются, закрытие мягко останавливает свой сервер, а уже запущенный сервер и Ollama не трогает.
-- **[Linux, Xvfb]** 0.7: заставка показывается с версией и закрывается после открытия окна; значок в трее создаётся без ошибок (системного трея в Xvfb нет, сам значок не виден).
-- **[сборка]** `KovrelonStudio-Portable-0.8.0-beta.exe` и `KovrelonStudio-Setup-0.8.0-beta.exe` собраны на Linux, суммы в `SHA256SUMS.txt`; содержимое установщика проверено списком файлов архива.
-- **Не проверено:** запуск exe и установщика на Windows, значок в трее Windows.
+- **[Linux, Xvfb, real Electron]** the window opens, the server starts, the bridge is narrow (`require` and `process` are missing on the page), prohibited addresses and settings are rejected, the closure softly stops its server, and the already running server is not touched by Ollama.
+- **[Linux, Xvfb]** 0.7: the splash screen is shown with the version and closes after opening the window; The tray icon is created without errors (there is no system tray in Xvfb, the icon itself is not visible).
+- **[build]** `KovrelonStudio-Portable-0.8.0-beta.exe` and `KovrelonStudio-Setup-0.8.0-beta.exe` compiled on Linux, amounts in `SHA256SUMS.txt`; The contents of the installer have been verified by the list of archive files.
+- **Not verified:** launching exe and installer on Windows, icon in the Windows tray.

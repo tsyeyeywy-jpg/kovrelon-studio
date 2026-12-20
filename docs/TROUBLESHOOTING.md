@@ -1,33 +1,33 @@
-# Решение проблем
+# Problem solving
 
-Начните с раздела **Диагностика** (левая панель внизу): он проверяет всё автоматически.
+Start with the **Diagnostics** section (bottom left panel): it checks everything automatically.
 
-| Симптом | Причина | Что сделать |
+| Symptom | Reason | What to do |
 |---|---|---|
-| «Сервер Ollama недоступен» | Ollama не запущена | Запустите приложение Ollama (значок в трее) или `ollama serve` |
-| «Неверный адрес Ollama» | Опечатка в URL | Настройки → Адрес Ollama → `http://127.0.0.1:11434` |
-| «Модель не установлена» | Модель удалена или не скачана | Модели → Скачать |
-| «Модель не поддерживает изображения» | У модели нет capability `vision` | Выберите vision-модель (`gemma3`, `qwen2.5vl`, `llava`) |
-| «Недостаточно памяти» | Модель или контекст не помещаются в RAM/VRAM | Уменьшите `num_ctx`, выгрузите другие модели, возьмите модель меньше или пресет LOW MEMORY |
-| Ответ помечен «Прервано» | Ollama упала или перезапустилась во время генерации | Частичный ответ сохранён, нажмите «Перегенерировать» |
-| Долгий первый ответ | Модель загружается в память | Время загрузки видно в кольце контекста и в панели диагностики (Ctrl+]). Модель можно заранее загрузить кнопкой ▶ в разделе «Модели» |
-| Эндпоинт помечен `missing` | Старая версия Ollama | Обновите Ollama |
-| `Port 3210 is already in use` | Kovrelon уже запущен или порт занят | `STOP_KOVRELON.cmd` или задайте `NEXUS_PORT` |
-| START: «Сервер не ответил за 30 секунд» | Ошибка при старте | См. `data\logs\console.log` |
-| Сборка: `ComingSoon.tsx` … TS2345 или другой файл, которого нет в этой версии | Новая версия распакована поверх старой папки, и старый файл остался | `npm run build` сам переносит известные старые файлы в `data\stale-backup\`. Надёжнее распаковать версию в пустую папку |
-| `npm` пишет `EPERM` или ищет `package.json` в `C:\WINDOWS\system32` | Команда запущена из окна PowerShell в System32 | Запускайте `.cmd` двойным щелчком или сначала `cd /d D:\Kovrelon` (своя папка) |
-| `BUILD_DESKTOP_APP.cmd`: `tsc` или `vite` не найдены | Установлены только пакеты для запуска (`INSTALL_KOVRELON.cmd` ставит `--omit=dev`) | Скрипт теперь сам выполнит `npm ci`; вручную: `npm ci` в папке Kovrelon |
-| Ошибка «Доступ к GitHub выключен» или «Загрузка моделей выключена» | Выключено в Настройки → Сеть | Включите переключатель |
-| После «Восстановить» ничего не поменялось | Восстановление выполняется при следующем запуске | Закройте и снова откройте Kovrelon. Прежняя база лежит в `data\backups\nexus-pre-restore-…db` |
-| Сменил папку моделей, а Ollama видит старую | Ollama читает `OLLAMA_MODELS` при старте | Закройте Ollama через значок в трее (Quit) и запустите снова. Модели не переносятся: скопируйте папку вручную |
-| Текст слишком мелкий на 4K | Масштаб Windows 100% | Настройки → Оформление → Масштаб 125–150% |
-| Неверно определены возможности модели | Старая Ollama без поля `capabilities` | Модели → ⓘ → отметьте нужные → «Переопределить» |
+| "Ollama server is unavailable" | Ollama is not running | Launch the Ollama application (tray icon) or `ollama serve` |
+| "Invalid Ollama address" | Typo in URL | Settings → Ollama Address → `http://127.0.0.1:11434` |
+| "Model not installed" | Model deleted or not downloaded | Models → Download |
+| "The model does not support images" | The model does not have the capability `vision` | Select vision model (`gemma3`, `qwen2.5vl`, `llava`) |
+| "Not enough memory" | Model or context does not fit into RAM/VRAM | Decrease `num_ctx`, unload other models, take a smaller model or LOW MEMORY preset |
+| Reply marked "Aborted" | Ollama crashed or restarted during generation | Partial answer saved, click “Regenerate” |
+| Long first reply | The model is loaded into memory | The loading time is visible in the context ring and in the diagnostic panel (Ctrl+]). The model can be loaded in advance using the ▶ button in the “Models” section |
+| The endpoint is labeled `missing` | Old version of Ollama | Update Ollama |
+| `Port 3210 is already in use` | Kovrelon is already running or the port is busy | `STOP_KOVRELON.cmd` or specify `NEXUS_PORT` |
+| START: “The server did not respond in 30 seconds” | Error at start | See `data\logs\console.log` |
+| Build: `ComingSoon.tsx` ... TS2345 or other file that is not in this version | The new version is unpacked over the old folder, and the old file remains | `npm run build` itself migrates known old files to `data\stale-backup\`. It is safer to unpack the version into an empty folder |
+| `npm` writes `EPERM` or searches `package.json` in `C:\WINDOWS\system32` | Command run from a PowerShell window on System32 | Launch `.cmd` by double clicking or first `cd /d D:\Kovrelon` (its own folder) |
+| `BUILD_DESKTOP_APP.cmd`: `tsc` or `vite` not found | Only startup packages are installed (`INSTALL_KOVRELON.cmd` installs `--omit=dev`) | The script will now execute `npm ci`; manually: `npm ci` in the Kovrelon folder |
+| Error: "Access to GitHub is disabled" or "Model downloading is disabled" | Disabled in Settings → Network | Turn on the switch |
+| Nothing has changed after “Restore” | Restore occurs at next startup | Close and reopen Kovrelon. The previous base lies in `data\backups\nexus-pre-restore-…db` |
+| I changed the models folder, but Ollama sees the old one | Ollama reads `OLLAMA_MODELS` at startup | Close Ollama via the tray icon (Quit) and launch it again. Models are not transferred: copy the folder manually |
+| Text too small on 4K | Windows scale 100% | Settings → Appearance → Scale 125–150% |
+| Model capabilities are incorrectly defined | Old Ollama without field `capabilities` | Models → ⓘ → mark the ones you need → “Override” |
 
-| Computer Use в чате не включается | Галочка выключена или помощник не запустился | Настройки → Computer Use в чате → поставьте галочку → «Проверить подключение». Если «недоступен», запустите приложение Kovrelon (а не только сайт в браузере) на Windows |
-| База знаний ищет только по словам | Нет модели эмбеддингов | `ollama pull nomic-embed-text`, затем выберите её в «База знаний» и добавьте файлы заново |
-| Веб-поиск ничего не находит | Выключен в настройках или сайт недоступен | Настройки → Сеть → Веб-поиск; смените источник |
-| Микрофон: «Распознавание речи не настроено» | Нет whisper.cpp, модели или ffmpeg | Настройки → Инструменты: укажите whisper.cpp и файл модели |
-| Обновление: «нет суммы SHA-256» | В выпуске нет `SHA256SUMS.txt` | Приложите его к выпуску; без суммы Kovrelon файл не скачивает |
-| SmartScreen при запуске установщика | Установщик не подписан | «Подробнее» → «Выполнить в любом случае», если файл из вашего репозитория |
+| Computer Use in chat does not turn on | The checkbox is disabled or the assistant has not started | Settings → Computer Use in chat → check the box → “Test connection”. If “unavailable”, launch the Kovrelon application (not just the website in the browser) on Windows |
+| Knowledge base searches only by words | No embedding model | `ollama pull nomic-embed-text`, then select it in the “Knowledge Base” and add the files again |
+| Web search finds nothing | Disabled in settings or site unavailable | Settings → Network → Web Search; change source |
+| Microphone: “Speech recognition is not configured” | No whisper.cpp, model or ffmpeg | Settings → Tools: specify whisper.cpp and model file |
+| Update: "no SHA-256 amount" | Not in the release `SHA256SUMS.txt` | Attach it to the release; Kovrelon does not download the file without the amount |
+| SmartScreen when installer starts | The installer is not signed | “More details” → “Run anyway” if the file is from your repository |
 
-Журналы: `data\logs\nexus.log` (JSON) и `data\logs\console.log`. Токены, пароли и учётные данные в URL вырезаются перед записью.
+Logs: `data\logs\nexus.log` (JSON) and `data\logs\console.log`. Tokens, passwords and credentials in the URL are stripped before being written.

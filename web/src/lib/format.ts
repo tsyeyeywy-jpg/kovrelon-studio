@@ -14,7 +14,7 @@ export function promptTokPerSec(m: Record<string, number> | null | undefined): n
   if (!m?.prompt_eval_count || !m.prompt_eval_duration) return null;
   return m.prompt_eval_count / (m.prompt_eval_duration / 1e9);
 }
-export const sec = (ns?: number) => (ns == null ? '—' : `${(ns / 1e9).toFixed(2)} с`);
+export const sec = (ns?: number) => (ns == null ? '—' : `${(ns / 1e9).toFixed(2)} with`);
 export function compact(n?: number) {
   if (n == null) return '—';
   return n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n);

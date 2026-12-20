@@ -1,21 +1,21 @@
-# Известные ограничения
+# Known limitations
 
-## P0 · Проверка и безопасность
+## P0 · Verification and Security
 
-- **Google в браузере.** В живом тесте пришёл редирект на проверку пользователя. Сквозное чтение выдачи и сверка сегодняшней даты на настоящей странице остаются непроверенными. Автоматического обхода CAPTCHA нет. Быстрый маршрут использует URL запроса. Ручной ввод в поле сайта этим тестом не проверен.
-- **Системные часы.** Используется время компьютера. Если часы или зона ОС неверны, локальный ответ тоже может быть ошибочным.
-- **Остановка.** Отмена действует на следующие шаги и прерываемые операции. Уже выполненное действие Windows или начавшаяся внешняя операция не откатываются автоматически.
-- **Память.** Во время параллельной упаковки при 2,6 ГБ свободной RAM проектный агент отклонил запуск. Отдельный прогон прошёл. Проверка ресурсов сохранена.
-- **Сборка Windows.** Локальная сборка x64 без цифровой подписи, ASAR выключен. Установка, обновление поверх существующего профиля и удаление на чистой машине не проверялись.
+- **Google in the browser.** In a live test, a redirect was received to verify the user. End-to-end reading of the issue and reconciliation of today's date on the real page remain unverified. There is no automatic CAPTCHA bypass. The fast route uses the request URL. Manual entry into the site field is not verified by this test.
+- **System clock.** Computer time is used. If the OS clock or zone is incorrect, the local response may also be incorrect.
+- **Stop.** Cancel affects the following steps and interrupted operations. A Windows action that has already completed or an external operation that has started is not rolled back automatically.
+- **Memory.** During parallel packaging with 2.6 GB of free RAM, the design agent rejected the launch. A separate run was completed. Resource check saved.
+- **Windows build.** Local x64 build without digital signature, ASAR disabled. Installation, update over an existing profile and removal on a clean machine have not been tested.
 
-## P1 · Качество и покрытие
+## P1 · Quality and coverage
 
-- Распознавание коротких вопросов опирается на правила. Сверка текста поддерживает ограниченный набор форматов дат. У источников может отсутствовать дата, а время изменения не гарантирует актуальность содержания. Проверки чисел, релевантности и ссылок не доказывают смысловую корректность всех утверждений.
-- Для Tavily проверен контракт с тестовым HTTP-ответом. Реальный платный ключ не использовался. Состав и доступность поисковой выдачи меняются.
-- Проверены наблюдение Windows и остановка во время планирования. Управление чужими приложениями, ввод чувствительных данных и необратимые действия не входили в живые тесты. Сценарий редактирования проверялся на временном проекте со сценарной моделью.
-- Возможности локальных моделей зависят от версии Ollama и шаблона. Автоматическая замена модели в середине задачи не реализована. Для несовместимых моделей доступна диагностика.
-- У проектного агента и рабочего стола разные журналы и механизмы восстановления. Единой гарантии возобновления произвольного шага после сбоя нет.
+- Recognition of short questions is based on rules. Text matching supports a limited set of date formats. Sources may not be dated, and times modified do not ensure that the content is current. Number, relevance, and reference checks do not prove that all statements are semantically correct.
+- For Tavily, the contract with a test HTTP response has been verified. A real paid key was not used. The composition and availability of search results are changing.
+- Tested Windows monitoring and stopping during planning. Managing other people's applications, entering sensitive data, and irreversible actions were not part of the live tests. The editing script was tested on a temporary project with a scenario model.
+- Local model capabilities depend on Ollama version and template. Automatic model replacement in the middle of a task is not implemented. Diagnostics are available for incompatible models.
+- The project agent and desktop have different logs and recovery mechanisms. There is no single guarantee for resuming an arbitrary step after a failure.
 
-## P2 · Дальнейшее развитие
+## P2 · Further development
 
-Нужны замеры времени до первого ответа, нагрузки снимков экрана и размера клиентских модулей. При сборке Vite предупреждает о крупном модуле редактора. Расширение Deep Research, памяти проекта, Skills, MCP, Performance Lab и отката вынесено в следующие итерации.
+We need to measure the time to the first response, the load of screenshots and the size of client modules. When building, Vite warns about a large editor module. Expansion of Deep Research, project memory, Skills, MCP, Performance Lab and rollback will be carried out in the next iterations.

@@ -78,11 +78,11 @@ export const DICTS = { ru, en, uk };
 export type TKey = keyof Dict;
 
 export function translate(lang: 'ru' | 'en' | 'uk', key: TKey, vars?: Record<string, string>) {
-  let s = (DICTS[lang] ?? ru)[key] ?? key;
+  let s = (DICTS[lang] ?? en)[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
   return s;
 }
 export function useT() {
-  const lang = useApp((s) => s.settings?.language ?? 'ru');
+  const lang = useApp((s) => s.settings?.language ?? 'en');
   return (key: TKey, vars?: Record<string, string>) => translate(lang, key, vars);
 }

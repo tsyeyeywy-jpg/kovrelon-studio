@@ -43,8 +43,8 @@ export function slidesFromMarkdown(title: string, markdown: string): SlideText[]
 }
 
 function para(text: string, size: number) {
-  if (!text) return `<a:p><a:endParaRPr lang="ru-RU" sz="${size}"/></a:p>`;
-  return `<a:p><a:r><a:rPr lang="ru-RU" sz="${size}" dirty="0"/><a:t>${xml(text)}</a:t></a:r></a:p>`;
+  if (!text) return `<a:p><a:endParaRPr lang="en-US" sz="${size}"/></a:p>`;
+  return `<a:p><a:r><a:rPr lang="en-US" sz="${size}" dirty="0"/><a:t>${xml(text)}</a:t></a:r></a:p>`;
 }
 
 function shape(id: number, name: string, x: number, y: number, cx: number, cy: number, body: string) {

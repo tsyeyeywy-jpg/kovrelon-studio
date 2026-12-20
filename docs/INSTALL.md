@@ -1,33 +1,33 @@
-# Установка
+# Installation
 
-## Требования
-- Windows 10/11 x64. Права администратора не нужны.
-- Node.js **22.13+** (LTS). Встроенный `node:sqlite` избавляет от нативных модулей и компилятора.
-- Ollama: любая актуальная версия. Kovrelon только обращается к её API, ничего в ней не настраивает.
-- Для видео и аудио (с Alpha 0.2) понадобится FFmpeg: `winget install Gyan.FFmpeg`.
+## Requirements
+- Windows 10/11 x64. Administrator rights are not needed.
+- Node.js **22.13+** (LTS). The built-in `node:sqlite` eliminates the need for native modules and the compiler.
+- Ollama: any current version. Kovrelon only accesses its API and does not configure anything in it.
+- For video and audio (with Alpha 0.2) you will need FFmpeg: `winget install Gyan.FFmpeg`.
 
-## Портативная установка из архива
-1. Распакуйте архив в любую папку, например `D:\Kovrelon`.
-2. Запустите `INSTALL_KOVRELON.cmd`. Скрипт:
-   - проверит версию Node.js и, если её нет, предложит установить через `winget` (только с вашего согласия);
-   - установит зависимости сервера через `npm ci --omit=dev` (около 36 МБ). Веб-интерфейс в архиве уже собран;
-   - найдёт Ollama (`where ollama`, `%LOCALAPPDATA%\Programs\Ollama`, `D:\Ollama`) и проверит, отвечает ли она;
-   - сообщит значение `OLLAMA_MODELS`, но **не изменит** его.
-3. Запустите `START_KOVRELON.cmd`.
+## Portable installation from archive
+1. Unpack the archive into any folder, for example `D:\Kovrelon`.
+2. Run `INSTALL_KOVRELON.cmd`. Script:
+   - will check the version of Node.js and, if it is not there, will offer to install it via `winget` (only with your consent);
+   - will install server dependencies via `npm ci --omit=dev` (about 36 MB). The web interface in the archive has already been assembled;
+   - will find Ollama (`where ollama`, `%LOCALAPPDATA%\Programs\Ollama`, `D:\Ollama`) and check if it responds;
+   - will report the value of `OLLAMA_MODELS`, but **will not change** it.
+3. Run `START_KOVRELON.cmd`.
 
-Чтобы собрать проект из исходников, выполните `INSTALL_KOVRELON.cmd --dev`: будут установлены dev-зависимости и выполнен `npm run build`.
+To build the project from sources, run `INSTALL_KOVRELON.cmd --dev`: dev dependencies will be installed and `npm run build` will be executed.
 
-## Где хранятся данные
-Всё лежит в `<папка Kovrelon>\data\`:
-| Путь | Что там |
+## Where the data is stored
+Everything is in `<папка Kovrelon>\data\`:
+| Path | What's there |
 |---|---|
-| `nexus.db` | SQLite: чаты, сообщения, настройки, переопределения возможностей моделей |
-| `uploads\` | Прикреплённые изображения |
-| `logs\nexus.log`, `logs\console.log` | Журналы сервера (секреты вырезаются) |
-| `backups\` | Резервные копии БД, которые UPDATE делает перед каждым обновлением |
-| `config.json` | Необязательный файл конфигурации (см. CONFIGURATION.md) |
+| `nexus.db` | SQLite: chats, messages, settings, overriding model capabilities |
+| `uploads\` | Attached images |
+| `logs\nexus.log`, `logs\console.log` | Server logs (secrets cut) |
+| `backups\` | Database backups that UPDATE makes before each update |
+| `config.json` | Optional configuration file (see CONFIGURATION.md) |
 
-Модели Ollama Kovrelon не копирует и не перемещает: они остаются там, где их хранит Ollama (например `D:\Ollama\Models`, если вы задали `OLLAMA_MODELS`).
+Ollama Kovrelon does not copy or move models: they remain where Ollama stores them (for example `D:\Ollama\Models`, if you specified `OLLAMA_MODELS`).
 
-## Удаление
-Остановите Kovrelon (`STOP_KOVRELON.cmd`) и удалите папку. Ollama и её модели при этом не затрагиваются.
+## Delete
+Stop Kovrelon (`STOP_KOVRELON.cmd`) and delete the folder. Ollama and its models are not affected.

@@ -191,7 +191,7 @@ export const useApp = create<AppState>((set, get) => ({
       set({ settings, presets: presets.presets, modes: modes.modes });
       applyTheme(settings);
     } catch (e) {
-      get().toast('error', `Сервер Kovrelon недоступен: ${(e as Error).message}`);
+      get().toast('error', `Kovrelon server is unavailable: ${(e as Error).message}`);
     }
     await Promise.all([get().refreshStatus(), get().refreshModels(), get().refreshConversations()]);
     // 0.9: tabs survive a restart; tabs of deleted chats are dropped.
@@ -223,10 +223,10 @@ export const useApp = create<AppState>((set, get) => ({
       set({ status });
       // Ollama came back (e.g. after a restart): reload the model list automatically.
       if (prev && !prev.connected && status.connected) {
-        get().toast('ok', `Ollama снова доступна (${status.version})`);
+        get().toast('ok', `Ollama is available again (${status.version})`);
         void get().refreshModels();
       } else if (prev?.connected && !status.connected) {
-        get().toast('error', 'Соединение с Ollama потеряно', status.error?.hint);
+        get().toast('error', 'Connection to Ollama lost', status.error?.hint);
       }
     } catch {
       set({ status: { connected: false, url: '', error: { kind: 'server', message: 'Kovrelon server unreachable' } } });
@@ -240,7 +240,7 @@ export const useApp = create<AppState>((set, get) => ({
       const { models, toolTests } = await api.models();
       const added = prev.size ? models.filter((m) => !prev.has(m.name)) : [];
       set({ models, toolTests: toolTests ?? {}, modelsError: null });
-      for (const m of added) get().toast('ok', `Найдена новая модель: ${m.name}${m.profile ? ` (${m.profile.capabilities.join(', ')})` : ''}`);
+      for (const m of added) get().toast('ok', `New model found: ${m.name}${m.profile ? ` (${m.profile.capabilities.join(', ')})` : ''}`);
     } catch (e) {
       set({ modelsError: (e as ApiError).hint ?? (e as Error).message });
     } finally {
@@ -343,13 +343,13 @@ export const useApp = create<AppState>((set, get) => ({
       const branch = await api.fork(current.id, message.seq);
       if (get().currentId !== current.id || get().stream) return;
       const copy = branch.messages.at(-1);
-      if (!copy || copy.role !== 'user') throw new Error('Не удалось скопировать запрос.');
+      if (!copy || copy.role !== 'user') throw new Error('Failed to copy request.');
       const id = branch.conversation.id;
       set(s => ({ conversations: [branch.conversation, ...s.conversations], currentId: id, current: branch.conversation, messages: branch.messages }));
       for (const [index, part] of parts.entries()) {
         if (get().currentId !== id || get().stream) break;
-        const label = 'Часть ' + (index + 1) + ' из ' + parts.length;
-        const text = label + (index + 1 < parts.length ? '. Ответь «Принято» и дождись остальных частей.' : '. Теперь выполни запрос с учётом всех частей.') + '\n\n' + part;
+        const label = 'Part ' + (index + 1) + ' from ' + parts.length;
+        const text = label + (index + 1 < parts.length ? '. Reply “Accepted” and wait for the remaining parts.' : '. Now run the query taking into account all the parts.') + '\n\n' + part;
         if (index === 0) await get().editAndResend(copy.id, text);
         else await get().send(text, []);
         const last = get().messages.at(-1);
@@ -367,7 +367,7 @@ export const useApp = create<AppState>((set, get) => ({
     if (!conv) return;
     const r = await api.fork(conv.id, uptoSeq);
     set((s) => ({ conversations: [r.conversation, ...s.conversations], currentId: r.conversation.id, current: r.conversation, messages: r.messages }));
-    get().toast('ok', 'Создана ветка диалога');
+    get().toast('ok', 'A dialogue thread has been created');
   },
 
   async editAndResend(messageId, content, branch) {
@@ -434,7 +434,7 @@ export const useApp = create<AppState>((set, get) => ({
     try {
       const bookmarks = on ? await api.removeBookmark(m.id) : await api.addBookmark(m.id);
       set((s) => ({ settings: s.settings && { ...s.settings, bookmarks } }));
-      get().toast('ok', on ? 'Закладка удалена' : 'Добавлено в закладки');
+      get().toast('ok', on ? 'Bookmark deleted' : 'Bookmarked');
     } catch (e) {
       get().toast('error', (e as Error).message);
     }
@@ -523,7 +523,7 @@ async function runGenerate(conversationId: string, regenerate: boolean) {
               return { ...m, steps, artifacts };
             }),
           }));
-          if (data.step.kind === 'tool' && data.step.status === 'awaiting_approval') (get().toast('info', 'Модель ждёт вашего решения в чате'), void desktop()?.notify('approval', 'Нужно ваше подтверждение', `Модель хочет выполнить: ${data.step.name}`).catch(() => {}));
+          if (data.step.kind === 'tool' && data.step.status === 'awaiting_approval') (get().toast('info', 'The model is waiting for your decision in chat'), void desktop()?.notify('approval', 'Need your confirmation', `The model wants to do: ${data.step.name}`).catch(() => {}));
         } else if (event === 'tool_calls') {
           const id = get().stream?.messageId;
           set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, toolCalls: [...(m.toolCalls ?? []), ...data.toolCalls] } : m)) }));
@@ -532,7 +532,7 @@ async function runGenerate(conversationId: string, regenerate: boolean) {
           set((s) => ({ messages: s.messages.map((m) => (m.id === data.message.id ? data.message : m)) }));
           const vs = get().settings?.voice;
           if (vs?.autoSpeak && data.message.content) void import('./components/composer/BoostMenu').then((m) => m.speak(String(data.message.content), vs));
-          if (!document.hasFocus()) void desktop()?.notify('done', 'Ответ готов', String(data.message.content ?? '').slice(0, 140)).catch(() => {});
+          if (!document.hasFocus()) void desktop()?.notify('done', 'The answer is ready', String(data.message.content ?? '').slice(0, 140)).catch(() => {});
         } else if (event === 'error') {
           if (raf) cancelAnimationFrame(raf), flush();
           if (data.kind === 'request_too_large' && !data.message_id && get().currentId === conversationId) {

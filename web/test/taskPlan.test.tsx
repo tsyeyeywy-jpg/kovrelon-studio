@@ -8,7 +8,7 @@ it('displays one plan, marks progress and preserves failed steps', () => {
   const tools = [plan, { name: 'task_step_done', status: 'ok', args: { step: 1 } }, plan] as ToolStep[];
   const items = planFromTools(tools, true);
   expect(items.map(x => x.status)).toEqual(['done', 'active', 'pending']);
-  expect(renderToStaticMarkup(<TaskPlan items={items}/>)).toContain('1 из 3');
+  expect(renderToStaticMarkup(<TaskPlan items={items}/>)).toContain('1 from 3');
   tools.push({ name: 'task_done', status: 'ok', args: { summary: 'Не удалось' } } as ToolStep);
   expect(planFromTools(tools, false)[1]?.status).toBe('failed');
 });

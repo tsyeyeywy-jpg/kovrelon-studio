@@ -70,26 +70,26 @@ export function WorkspaceMenu() {
   };
   const addFolder = async () => {
     const d = desktop();
-    const path = d ? await d.pickFolder('Папка проекта или репозитория').catch(() => null) : await promptDialog({ title: 'Открыть папку', body: 'Путь к папке проекта или git-репозитория на этом компьютере', placeholder: 'D:\\Projects\\CognacEngine' });
+    const path = d ? await d.pickFolder('Project or repository folder').catch(() => null) : await promptDialog({ title: 'Open folder', body: 'Path to the project folder or git repository on this computer', placeholder: 'D:\\Projects\\CognacEngine' });
     if (!path) return;
     try {
       const p = await api.addProject(path);
       await load();
       bind(p.id);
-      toast('ok', `Чат работает в ${p.root}`);
+      toast('ok', `Chat works in ${p.root}`);
     } catch (e) {
       toast('error', (e as Error).message);
     }
   };
-  const label = proj?.name ?? (current.projectId ? 'Проект' : 'Папка чата');
+  const label = proj?.name ?? (current.projectId ? 'Project' : 'Chat folder');
 
   return (
     <Popover
       open={open}
       onOpenChange={setOpen}
       width={380}
-      title={proj ? `Чат работает в ${proj.root}${st?.branch ? ` (ветка ${st.branch})` : ''}` : 'Где чат работает с файлами: папка чата или проект/репозиторий'}
-      label="Рабочая папка и репозиторий"
+      title={proj ? `Chat works in ${proj.root}${st?.branch ? ` (branch ${st.branch})` : ''}` : 'Where does chat work with files: chat folder or project/repository'}
+      label="Working folder and repository"
       trigger={
         <>
           {current.projectId ? <FolderGit2 size={14} className="text-cyan" /> : <FolderOpen size={14} className="text-faint" />}
@@ -99,58 +99,58 @@ export function WorkspaceMenu() {
         </>
       }
     >
-      <div className="pop-head">Рабочая папка и репозиторий</div>
+      <div className="pop-head">Working folder and repository</div>
       <div className="px-2 pb-1">
         <label className="flex items-center gap-2 rounded-lg border border-line bg-bg px-2">
           <Search size={13} className="text-faint" />
-          <input autoFocus className="w-full bg-transparent py-1.5 text-[13px] outline-none" placeholder="Найти проект…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Найти проект" />
+          <input autoFocus className="w-full bg-transparent py-1.5 text-[13px] outline-none" placeholder="Find a project..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a project" />
         </label>
       </div>
       <div className="space-y-0.5 px-1.5 pb-1.5">
         <MenuItem active={!current.projectId} onClick={() => bind(null)}>
           <FolderOpen size={15} className="mt-0.5 shrink-0 text-faint" />
           <span className="min-w-0">
-            <span className="block text-[13px] text-text">Папка этого чата</span>
-            <span className="block text-[11.5px] text-faint">Отдельная папка для файлов чата; можно скачать ZIP</span>
+            <span className="block text-[13px] text-text">This chat folder</span>
+            <span className="block text-[11.5px] text-faint">Separate folder for chat files; you can download ZIP</span>
           </span>
         </MenuItem>
-        {projects === null && <div className="px-2.5 py-2 text-xs text-faint">Загрузка…</div>}
+        {projects === null && <div className="px-2.5 py-2 text-xs text-faint">Loading…</div>}
         {shown.map((p) => {
           const g = git[p.id];
           const gh = g?.remotes.map((r) => githubSlug(r.url)).find(Boolean) ?? null;
           const changed = g?.files.length ?? 0;
           return (
-            <MenuItem key={p.id} active={current.projectId === p.id} disabled={!p.exists} onClick={() => bind(p.id)} title={p.exists ? p.root : `Папка не найдена: ${p.root}`}>
+            <MenuItem key={p.id} active={current.projectId === p.id} disabled={!p.exists} onClick={() => bind(p.id)} title={p.exists ? p.root : `Folder not found: ${p.root}`}>
               {gh ? <GhIcon size={15} className="mt-0.5 shrink-0 text-text" /> : <FolderGit2 size={15} className="mt-0.5 shrink-0 text-cyan" />}
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate text-[13px] text-text">{p.name}</span>
                   {gh && <span className="truncate text-[11px] text-faint">{gh}</span>}
                 </span>
-                <span className="block truncate text-[11.5px] text-faint">{p.exists ? p.root : 'папка не найдена'}</span>
+                <span className="block truncate text-[11.5px] text-faint">{p.exists ? p.root : 'folder not found'}</span>
                 {g && g.repo && (
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted">
                     <span className="flex items-center gap-1"><GitBranch size={11} />{g.branch ?? (g.detached ? 'detached' : '—')}</span>
-                    {changed > 0 && <span className="text-warn">изменено {changed}</span>}
+                    {changed > 0 && <span className="text-warn">changed {changed}</span>}
                     {g.upstream && (g.ahead > 0 || g.behind > 0) && <span>↑{g.ahead} ↓{g.behind}</span>}
                   </span>
                 )}
-                {g && !g.repo && <span className="mt-0.5 block text-[11px] text-faint">не git-репозиторий</span>}
+                {g && !g.repo && <span className="mt-0.5 block text-[11px] text-faint">not a git repository</span>}
               </span>
             </MenuItem>
           );
         })}
-        {projects && projects.length === 0 && <div className="px-2.5 py-2 text-xs text-faint">Проектов пока нет. Откройте папку или склонируйте репозиторий.</div>}
-        {projects && projects.length > 0 && shown.length === 0 && <div className="px-2.5 py-2 text-xs text-faint">Ничего не найдено.</div>}
+        {projects && projects.length === 0 && <div className="px-2.5 py-2 text-xs text-faint">There are no projects yet. Open the folder or clone the repository.</div>}
+        {projects && projects.length > 0 && shown.length === 0 && <div className="px-2.5 py-2 text-xs text-faint">Nothing found.</div>}
       </div>
       <div className="flex flex-wrap gap-1 border-t border-line-soft px-2 py-2">
-        <button type="button" className="btn text-xs" onClick={addFolder}><FolderPlus size={13} /> Открыть папку…</button>
-        <button type="button" className="btn text-xs" onClick={() => (setOpen(false), setView('github'))} title="Список ваших репозиториев GitHub и клонирование"><GhIcon size={13} /> Клонировать с GitHub</button>
+        <button type="button" className="btn text-xs" onClick={addFolder}><FolderPlus size={13} /> Open folder...</button>
+        <button type="button" className="btn text-xs" onClick={() => (setOpen(false), setView('github'))} title="List your GitHub repositories and clone"><GhIcon size={13} /> Clone from GitHub</button>
         {current.projectId && (
-          <button type="button" className="btn text-xs" onClick={() => (setOpen(false), openInProject({ projectId: current.projectId! }))} title="Открыть проект в редакторе"><ExternalLink size={13} /> В редакторе</button>
+          <button type="button" className="btn text-xs" onClick={() => (setOpen(false), openInProject({ projectId: current.projectId! }))} title="Open project in editor"><ExternalLink size={13} /> In the editor</button>
         )}
       </div>
-      <p className="px-3 pb-2 text-[11px] leading-snug text-faint">Инструменты чата читают и меняют файлы только в выбранной папке. Push и pull request — только после вашего подтверждения.</p>
+      <p className="px-3 pb-2 text-[11px] leading-snug text-faint">Chat tools only read and change files in the selected folder. Push and pull requests - only after your confirmation.</p>
     </Popover>
   );
 }

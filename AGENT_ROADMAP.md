@@ -1,89 +1,89 @@
-# Итерация 20.12.2026 · Надёжность и интерфейс
+# Iteration 12/20/2026 · Reliability and interface
 
-Аудит выявил несколько разрывов между существующими подсистемами. Локальная дата зависела от выбранного пути поиска. Быстрый поиск в браузере мог завершиться после открытия URL. Доступная ссылка не гарантировала, что прочитан нужный текст. В интерфейсе повторялись переключатели, а состояние рабочего стола было трудно проверить во время выполнения.
+The audit identified several gaps between existing subsystems. The local date depended on the selected search path. A quick browser search might end after opening the URL. The available link did not guarantee that the desired text was read. The interface had repetitive switches and the desktop state was difficult to check at runtime.
 
-| Приоритет | Внесённые изменения | Следующее измеримое условие |
+| Priority | Changes made | Next measurable condition |
 | --- | --- | --- |
-| P0 | Контекст времени, проверка дат и чисел, резервный поиск, ограниченное восстановление JSON, остановка, защита ввода | Повторить B на доступной выдаче Google и G во время ввода в изолированном тестовом приложении |
-| P0 | Тест проекта с реальным чтением, подтверждением, правкой и проверкой синтаксиса | Пройти J с локальной моделью от диагностики до полного теста и отката небольшого проекта |
-| P1 | Обновлены рабочий стол, история, ввод, кнопки, представление источников и проверка возможностей модели | Проверить масштабирование Windows и несколько мониторов, сопоставить журналы проектного агента и Computer Use |
-| P1 | Добавлен Tavily, показан использованный движок, уточнены причины отказов | Проверить живой API с ключом и измерить точность на наборе датированных страниц |
-| P2 | Сохранены существующие подсистемы | Измерить скорость и память, расширить тесты восстановления, затем развивать Deep Research, Context Engine, Project Memory, Performance Lab, Skills и MCP |
+| P0 | Time Context, Dates and Numbers Validation, Fallback Lookup, Limited JSON Restore, Stop, Input Protection | Repeat B on available Google and G results while typing in isolated test app |
+| P0 | Project Test with Real Reading, Validation, Editing and Syntax Checking | Walk J with a local model from diagnostics to full test and rollback of a small project |
+| P1 | Updated desktop, history, input, buttons, source view and model capability check | Check Windows scaling and multiple monitors, compare project agent and Computer Use logs |
+| P1 | Tavily was added, the engine used was shown, the reasons for failures were clarified | Test live API with key and measure accuracy on a set of dated pages |
+| P2 | Existing subsystems retained | Measure speed and memory, expand recovery tests, then develop Deep Research, Context Engine, Project Memory, Performance Lab, Skills and MCP |
 
-Подробности в [описании архитектуры](ARCHITECTURE.md), [отчёте](TEST_REPORT.md) и [списке ограничений](KNOWN_ISSUES.md).
+Details in [architecture description](ARCHITECTURE.md), [report](TEST_REPORT.md) and [list of limitations](KNOWN_ISSUES.md).
 
 ---
 
 
 # Kovrelon Agent Runtime
 
-## Аудит исходной версии 6ebdf99
+## Audit of the original version 6ebdf99
 
-Ветка agent-runtime основана на локальном коммите Computer User 6. В исходной сборке успешно выполнялись 400 серверных и 13 клиентских тестов, 7 интеграционных проверок. Приложение собиралось через BUILD_STUDIO.ps1.
+The agent-runtime branch is based on the local commit Computer User 6. The initial build successfully ran 400 server and 13 client tests, and 7 integration checks. The application was built via BUILD_STUDIO.ps1.
 
-- Fastify обслуживает AgentManager, SSE и SQLite agent_runs. В runner.ts есть лимиты, пауза и журнал. После перезапуска пропадают счётчики и возможность продолжить. Тайм-аут проверяется между ходами и не прерывает ожидание решения.
-- В toolkit/registry.ts уже реализованы схемы, Workspace, история и Git. Для обычных правок отсутствует привязка согласованного diff к версии файла. Расширения и Computer User имеют самостоятельные границы доступа.
-- В projects/context.ts и indexer.ts уже есть выбор файлов, символы, зависимости и поиск по индексу. Память проекта подключена. Необходимы ограничение истории и маскирование на границе модели.
-- Performance Lab умеет считать время кадров. analysis.ts валидирует ссылки на строки и замеры. Отдельно нужны результаты анализа текстовых журналов движка.
-- В React AgentPanel есть согласования, история и просмотр изменений через редактор. Нет текущей фазы, ролевых моделей и статуса отдельных проверок.
+- Fastify serves AgentManager, SSE and SQLite agent_runs. runner.ts has limits, pause and log. After a restart, the counters and the ability to continue disappear. The timeout is checked between moves and does not interrupt the wait for a decision.
+- Toolkit/registry.ts already implements schemas, Workspace, history and Git. For regular edits, there is no link between the consistent diff and the file version. Extensions and Computer User have their own access boundaries.
+- Projects/context.ts and indexer.ts already have file selection, symbols, dependencies and index search. The project memory is connected. History constraint and masking at the model boundary are required.
+- Performance Lab can calculate frame time. analysis.ts validates string and measurement references. Separately, we need the results of analyzing the text logs of the engine.
+- React AgentPanel has approvals, history and viewing of changes through the editor. There is no current phase, role models and status of individual checks.
 
-## Приоритеты
+## Priorities
 
-1. P0 — детерминированные переходы, права, тайм-ауты, строгие команды, проверка правок, журнал и регрессии.
-2. P1 — последовательные роли, восстановление с проверкой файлов, задачи, DEBUG и анализ производительности.
-3. P2 — подключение разрешённых расширений, профили ограниченной памяти, контроль актуальности наблюдений и диагностика.
+1. P0 - deterministic transitions, rights, timeouts, strict commands, edit checking, log and regressions.
+2. P1 - sequential roles, file verification recovery, tasks, DEBUG and performance analysis.
+3. P2 - connection of allowed extensions, limited memory profiles, monitoring the relevance of observations and diagnostics.
 
-## Итерация Agent Runtime
+## Agent Runtime Iteration
 
-Изменения относительно 6ebdf99 находятся в локальной ветке agent-runtime. Предыдущая сборка сохранена в desktop/release-cu6. Новые зависимости не добавлялись.
+Changes regarding 6ebdf99 are in the local agent-runtime branch. The previous build is saved in desktop/release-cu6. No new dependencies were added.
 
-### P0 · реализовано и проверено
+### P0 · implemented and tested
 
-- Проектный цикл использует независимую от модели машину состояний. Разрешены только переходы из таблицы в server/src/agent/runtime.ts. Повторяющиеся результаты, циклы длиной до четырёх действий, повтор намерений без команды и последовательные ошибки останавливают задачу. Причина NO_PROGRESS видна в ленте. Упрощённая нормализация планов игнорирует порядок слов и некоторые синонимы.
-- По умолчанию действуют 20 ходов модели, 3 ошибки подряд, 20 минут, 80 000 токенов, 120 секунд на инструмент и 90 секунд на ответ модели. Для отдельного потока thinking установлен примерный предел в 768 токенов по три символа на токен. Оба тайм-аута и бюджет рассуждения доступны в настройках. Если в задаче явно запрошен доступный инструмент, допускаются две коррекции ответа без вызова. Один ход принимает до восьми вызовов. Учитываются доступные счётчики Ollama, иначе объём ответа оценивается по длине. Остановка отменяет запрос, ожидание разрешения и поддерживающие отмену инструменты. Пауза действует на ближайшей границе действия.
-- PLAN, REVIEW и PERFORMANCE работают только на чтение. BUILD и DEBUG допускают патчи и команды после подтверждения. CODE, ASK, AGENT и специальные режимы сохранены. Режим BYPASS остаётся отдельным явным согласием на рутинные правки. Автоматический повтор отклонённой команды блокируется в рамках запуска.
-- Разрешения пересекаются с доступными инструментами режима. Можно запретить инструменты, разрешить чтение, спрашивать каждый раз либо выбрать подмножество. Решение «На сеанс» относится только к чтению тем же инструментом в той же области до конца запуска. При ручном ограничении инструментов, запрете или запросе каждого действия автоматический подбор файлов и проектная память отключены.
-- Схемы проходят проверку в общем реестре. JSON-адаптер принимает один объект с name и arguments. Данные проекта отделены от системных правил. Отчёты со ссылками проверяются по источникам, а содержимое скрытых рассуждений не транслируется.
-- Предпросмотр текстовой записи, замены, удаления и патча связан с хешем файла. Ручные изменения блокируют устаревшее согласование. Проверки BUILD, DEBUG и Coding Agent учитывают код завершения команды. Непроверенные правки не получают успешный статус проверки.
-- Лента SSE показывает шаги, состояния, вызовы, аргументы, ответы, ошибки и решения. Для совместимости status=done означает конец диалога. Если последнее действие не выполнено, финальная фаза FAILED и сообщение о причине имеют приоритет.
+- The design cycle uses a model-independent state machine. Only transitions from the table to server/src/agent/runtime.ts are allowed. Repeated results, cycles of up to four actions, repeating intentions without a command, and consistent errors stop the task. The NO_PROGRESS reason is visible in the feed. Simplified plan normalization ignores word order and some synonyms.
+- The default is 20 model moves, 3 consecutive errors, 20 minutes, 80,000 tokens, 120 seconds per tool and 90 seconds for model response. For a single thinking thread, the approximate limit is 768 tokens, three characters per token. Both timeout and budget reasoning are available in settings. If a task explicitly requests an available tool, two response corrections are allowed without calling. One turn accepts up to eight challenges. The available Ollama counters are taken into account, otherwise the volume of the response is estimated by length. Stop cancel request, wait for permission, and cancel support tools. The pause operates at the nearest action boundary.
+- PLAN, REVIEW and PERFORMANCE are read-only. BUILD and DEBUG allow patches and commands after confirmation. CODE, ASK, AGENT and special modes are retained. BYPASS mode remains a separate explicit consent for routine edits. Automatic retry of a rejected command is blocked as part of the launch.
+- Permissions overlap with available mode tools. You can disable tools, allow reading, ask every time, or select a subset. The Per Session solution only applies to readings with the same tool in the same area until the end of the run. When manually limiting tools, prohibiting or prompting each action, automatic file selection and project memory are disabled.
+- Schemes are checked in the general register. The JSON adapter accepts one object with name and arguments. Project data is separated from system rules. Reports with links are checked by sources, and the content of hidden discussions is not broadcast.
+- Preview of text entry, replacement, deletion and patch is linked to the file hash. Manual changes block outdated approval. The BUILD, DEBUG, and Coding Agent checks take into account the command exit code. Unreviewed edits do not receive a successful review status.
+- The SSE feed shows steps, states, calls, arguments, responses, errors and solutions. For compatibility, status=done means the end of the conversation. If the last action is not completed, the final FAILED phase and the reason message take precedence.
 
-### P1 · реализовано с ограничениями
+### P1 · implemented with restrictions
 
-- В «Проектах» выберите режим и откройте настройки агента. Переключатель Planner → Executor → Reviewer включает дополнительные последовательные запросы. По умолчанию все три используют выбранного исполнителя. Можно назначить модели вручную или включить автоматический подбор. Planner и Reviewer не получают инструментов. Проверяющий возвращает замечания как гипотезы.
-- План содержит до восьми шагов с последовательными зависимостями. Интерфейс показывает факт успешного вызова ожидаемого инструмента со ссылкой на номер действия. Цель, критерии, сведения о проверках, ошибки, план и контрольные точки сохраняются в SQLite. Критерии на естественном языке остаются предметом проверки пользователем.
-- «История» → прерванный запуск → «Продолжить с проверкой» создаёт дочерний запуск через POST /api/agent/runs/:id/restart. Сверяются корни и контрольные суммы файлов из подобранного контекста, отслеживаемых чтений и правок. Старые разрешения, BYPASS и незавершённые вызовы не переносятся. Операция с неизвестным исходом требует ручной проверки. Старые запуски без снимка доступны для просмотра. Откат поддерживает отдельный файл и набор изменений запуска.
-- Подбор контекста переиспользует индекс, память, историю и открытые вкладки. Длинная история сжимается до последних ходов. Приватные пути исключены из автоподбора, чтения, поиска по содержимому и Git diff агента. Маскирование строк не гарантирует обнаружения всех секретов.
-- Для PERF и DEBUG доступны журналы и CSV. diagnose_log извлекает строки с признаками D3D11, D3D12, Vulkan, CPU/GPU, VRAM/RAM, компиляции шейдеров, сбоев и стека. Для каждой группы выводятся FACT или NO_DATA. Возможные причины помечаются HYPOTHESIS. Предел сканирования составляет два миллиона символов или 30 000 строк. compute_metrics и compare_builds используют реальные временные ряды.
+- In “Projects”, select a mode and open the agent settings. The Planner → Executor → Reviewer switch enables additional sequential queries. By default, all three use the selected artist. You can assign models manually or enable automatic selection. Planner and Reviewer do not receive tools. The reviewer returns comments as hypotheses.
+- The plan contains up to eight steps with sequential dependencies. The interface shows the fact that the expected tool was successfully called with a link to the action number. The goal, criteria, check details, errors, plan and checkpoints are stored in SQLite. Natural language criteria remain subject to user verification.
+- “History” → interrupted run → “Continue with verification” creates a child run via POST /api/agent/runs/:id/restart. The roots and checksums of files from the selected context, tracked reads and edits are verified. Old permissions, BYPASS and pending calls are not carried over. An operation with an unknown outcome requires manual review. Old runs without a snapshot are available for viewing. Rollback maintains a single file and set of startup changes.
+- Context selection reuses index, memory, history and open tabs. A long story is compressed down to the last moves. Private paths are excluded from auto-selection, reading, content search and Git diff agent. String masking does not guarantee that all secrets will be found.
+- Logs and CSV are available for PERF and DEBUG. diagnose_log extracts lines with symptoms of D3D11, D3D12, Vulkan, CPU/GPU, VRAM/RAM, shader compilation, crashes and stack. FACT or NO_DATA is output for each group. Possible causes are marked HYPOTHESIS. The scan limit is two million characters or 30,000 lines. compute_metrics and compare_builds use real time series.
 
-### P2 · частичная интеграция
+### P2 · partial integration
 
-- В настройках AGENT, BUILD или DEBUG выбирается один подключённый MCP-сервер. Сначала добавьте и проверьте его в менеджере MCP, затем разрешите конкретные инструменты. До 16 инструментов сортируются по словам задачи. Каждый вызов требует отдельного решения, проверяется SDK и отменяется при отзыве доступа. Настройки учётных данных остаются в существующем хранилище. Данные ответа считаются недоверенными.
-- Восемь сценариев в меню навыков задают режим и редактируемую задачу либо открывают Computer Use. Выбор сценария сам по себе ничего не запускает.
-- Computer Use и проектный агент разделяют детектор циклов и формат фаз. Управление окнами сохраняет собственную машину состояний, список приложений и подтверждения. Снимки старше минуты требуют обновления. Для кадров с изображением Windows-помощник сверяет идентификатор, геометрию окна и маскированную сетку 32 × 18 перед действием, кроме перемещения указателя. Порог изменения составляет 8% ячеек. Минимальная пауза между обычными действиями в окне составляет 180 мс. Esc исключён из задержки.
-- При автоматическом выборе учитываются возможности, размер модели, контекст, свободная RAM и загруженные модели. Целевой предел веса модели составляет 10 ГиБ с запасом для контекста на устройствах с 12 ГиБ VRAM. При OOM до первого фрагмента разрешена одна попытка на CPU с контекстом до 4096. Это эвристика, работа на 26B не проверялась.
+- In the AGENT, BUILD or DEBUG settings, one connected MCP server is selected. First add and test it in the MCP manager, then allow specific tools. Up to 16 tools are sorted by task words. Each call requires a separate solution, is verified by the SDK and is canceled when access is revoked. Credential settings remain in the existing storage. The response data is considered untrusted.
+- Eight scenarios in the skills menu set the mode and editable task or open Computer Use. Selecting a scenario by itself does not trigger anything.
+- Computer Use and the design agent share the cycle detector and phase format. Window management maintains its own state machine, application list, and confirmations. Pictures older than a minute require updating. For image frames, Windows Assistant checks the ID, the window geometry, and the 32×18 masked grid before taking action other than moving the pointer. The change threshold is 8% of cells. The minimum pause between normal actions in a window is 180 ms. Esc is excluded from the delay.
+- Automatic selection takes into account capabilities, model size, context, free RAM and loaded models. The target model weight limit is 10 GiB with headroom for context on devices with 12 GiB VRAM. With OOM, one attempt is allowed per CPU with context up to 4096 before the first fragment. This is a heuristic; work on 26B has not been tested.
 
-### Следующие приоритеты
+### Next priorities
 
-1. Расширить проверку актуальности на все зависимости, результаты поиска, Git HEAD и внешние изменения сборки. Повторно проверять состояние непосредственно перед каждой необратимой операцией. Текущие хеши не заменяют атомарную блокировку ОС.
-2. Добавить машинно проверяемые критерии подзадач и граф независимых зависимостей. Сейчас соответствие имени инструмента подтверждает вызов, смысл результата требует ревью. Защита от ложных текстовых заявлений основана в том числе на эвристиках.
-3. Проверить физические конфигурации нескольких мониторов, динамичные окна, многочасовые сессии и медленные модели. Изменения небольшого участка интерфейса могут не попасть в сетку. Разобрать бинарные дампы с символами отдельно. Пока поддерживаются текстовые отчёты о сбоях.
-4. Сохранить разделение полномочий при дальнейшем объединении реестров. Команды, запущенные с разрешения пользователя, работают с его правами ОС. Изоляция путей Workspace не ограничивает дочерние процессы и внешние MCP-серверы. Откат текстовых файлов не отменяет эффекты команд, архивирования или внешних вызовов.
-5. Проверить подписанный установщик на чистой Windows. Оставлены прежние версия продукта и режим упаковки Electron без ASAR. Результаты этой итерации приведены в TEST-RESULTS.md.
+1. Extend up-to-date checking to all dependencies, search results, Git HEAD and external build changes. Recheck the status immediately before each irreversible operation. Current hashes do not replace OS atomic locking.
+2. Add machine verifiable criteria for subtasks and a graph of independent dependencies. Now matching the tool name confirms the call, the meaning of the result requires a review. Protection against false text statements is based, among other things, on heuristics.
+3. Check physical configurations of multiple monitors, dynamic windows, multi-hour sessions and slow models. Changes to a small area of ​​the interface may not be included in the grid. Parse binary dumps with symbols separately. Text crash reports are currently supported.
+4. Maintain the separation of powers during further merging of registers. Commands launched with the user's permission work with the user's OS rights. Workspace path isolation does not restrict child processes or external MCP servers. Rolling back text files does not undo the effects of commands, archiving, or external calls.
+5. Check the signed installer on a clean Windows. The previous version of the product and the Electron packaging mode without ASAR were retained. The results of this iteration are given in TEST-RESULTS.md.
 
-### Файлы итерации
+### Iteration files
 
-| Область | Изменённые файлы относительно 6ebdf99 |
+| Region | Changed files regarding 6ebdf99 |
 | --- | --- |
-| Агент и модели | server/src/agent/runtime.ts, server/src/agent/tasks.ts, server/src/agent/runner.ts, server/src/agent/tools.ts, server/src/agent/analysis.ts, server/src/ollama/client.ts, server/src/ollama/ndjson.ts |
-| API, сессии и инструменты | server/src/app.ts, server/src/db.ts, server/src/routes/agent.ts, server/src/toolkit/registry.ts, server/src/projects/context.ts, server/src/projects/workspace.ts |
+| Agent and models | server/src/agent/runtime.ts, server/src/agent/tasks.ts, server/src/agent/runner.ts, server/src/agent/tools.ts, server/src/agent/analysis.ts, server/src/ollama/client.ts, server/src/ollama/ndjson.ts |
+| APIs, sessions and tools | server/src/app.ts, server/src/db.ts, server/src/routes/agent.ts, server/src/toolkit/registry.ts, server/src/projects/context.ts, server/src/projects/workspace.ts |
 | Windows | server/assets/cu/NexusCu.cs, server/src/cu/engine.ts, server/src/cu/types.ts, server/src/cu/windowsRuntime.js |
-| Интерфейс | web/src/components/AgentPanel.tsx, web/src/lib/api.ts, web/src/pages/ComputerPage.tsx |
-| Тесты | server/package.json, server/test/unit/agent.mock.test.ts, server/test/unit/runtime.test.ts, server/test/unit/ndjson.test.ts, server/test/unit/cu6.test.ts, server/test/integration/agent.real.test.ts, web/test/agentRuntime.test.tsx |
-| Выпуск и документация | BUILD_STUDIO.ps1, desktop/scripts/installer.mjs, SOURCE_MANIFEST.txt, AGENT_ROADMAP.md, TEST-RESULTS.md |
+| Interface | web/src/components/AgentPanel.tsx, web/src/lib/api.ts, web/src/pages/ComputerPage.tsx |
+| Tests | server/package.json, server/test/unit/agent.mock.test.ts, server/test/unit/runtime.test.ts, server/test/unit/ndjson.test.ts, server/test/unit/cu6.test.ts, server/test/integration/agent.real.test.ts, web/test/agentRuntime.test.tsx |
+| Release and Documentation | BUILD_STUDIO.ps1, desktop/scripts/installer.mjs, SOURCE_MANIFEST.txt, AGENT_ROADMAP.md, TEST-RESULTS.md |
 
-### Повторение
+### Repetition
 
-Из корня репозитория в PowerShell запустите следующие команды. Для реальной интеграции нужен работающий Ollama с указанными установленными моделями. Тестовые наборы выполняются последовательно, чтобы снизить нагрузку при смене моделей.
+From the root of the repository, run the following commands in PowerShell. For real integration you need a working Ollama with the specified installed models. Test cases are executed sequentially to reduce the load when changing models.
 
 ~~~powershell
 npm.cmd run typecheck
@@ -94,4 +94,4 @@ npm.cmd run test:integration
 .\BUILD_STUDIO.ps1 -AgentRuntime
 ~~~
 
-На стенде RTX 4050 Laptop с 6 ГиБ VRAM для qwen3:4b проверяется профиль с лимитом 180 000 мс на ответ и бюджетом рассуждения 2048. Эти параметры можно задать в настройках проекта. Стандартные значения оставлены более строгими. Если модель исчерпала лимит, состояние NO_PROGRESS объясняет причину и позволяет выбрать другую модель для нового запуска.
+On the RTX 4050 Laptop with 6 GiB VRAM for qwen3:4b, a profile with a response limit of 180,000 ms and a reasoning budget of 2048 is tested. These parameters can be set in the project settings. The default values ​​are left more stringent. If a model has reached its limit, the NO_PROGRESS state explains why and allows you to select another model for a new run.

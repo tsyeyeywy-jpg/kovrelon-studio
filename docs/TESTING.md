@@ -1,32 +1,32 @@
-# Тестирование
+# Testing
 
-Тесты разделены честно. В имени файла и в первой строке каждого теста указано, против чего он работает:
-- **[mock]** — имитация внешнего сервиса (Ollama, GitHub API, nvidia-smi). Проверяет логику и протокол, но **не** реальные модели и железо.
-- **[real]** — настоящая программа или формат: FFmpeg, git, файловая система, PDF/DOCX, чистые вычисления.
-- **[win]** — требует проверки на Windows-ПК пользователя (в облачной среде разработки нет Windows, GPU и Ollama).
+Tests are divided fairly. The file name and the first line of each test indicate what it runs against:
+- **[mock]** — imitation of an external service (Ollama, GitHub API, nvidia-smi). Tests logic and protocol, but **not** real models and hardware.
+- **[real]** - real program or format: FFmpeg, git, file system, PDF/DOCX, pure computing.
+- **[win]** - requires testing on the user’s Windows PC (there is no Windows, GPU or Ollama in the cloud development environment).
 
-## Автотесты (`npm test`)
-| Файл | Тип | Тестов | Что проверяется |
+## Autotests (`npm test`)
+| File | Type | Tests | What is being checked |
 |---|---|---|---|
-| `ndjson.test.ts` | real | 4 | сборка разорванных объектов, CRLF, UTF-8 на границе пакетов |
-| `capabilities.test.ts` | real | 11 | возможности моделей, эвристика, переопределения, think-уровни, слой совместимости |
-| `images.test.ts` | real | 5 | сигнатуры изображений, поддельный PNG, вырезание секретов |
-| `reasoning.test.ts` | real | 9 | отображение 5 уровней на нативные настройки, проходы проверки, KV-кэш и пресеты |
-| `client.mock.test.ts` | mock | 8 | клиент Ollama: стриминг, отмена, ошибки, pull, embed, load/unload |
-| `api.mock.test.ts` | mock | 32 | Host/Origin/CSRF/CSP, модели, чат, ветки, загрузки, документы, рассуждение, экспорт/импорт настроек |
-| `docs.real.test.ts` | real | 8 | настоящие PDF и DOCX, сканы, текст, BM25 |
-| `media.real.test.ts` | real | 16 | FFmpeg/ffprobe: метаданные, кадры, клипы, WAV, осциллограмма, превью, анализ кадров (модель — mock) |
-| `workspace.real.test.ts` | real | 7 | песочница: обход пути, симлинки наружу, запрещённые файлы, конфликты |
-| `agent.mock.test.ts` | mock модель + real fs | 9 | подтверждения, отказ, prompt injection в файле, режимы, чекпоинты, откат |
-| `git.real.test.ts` | real git + mock GitHub | 6 | статус, дифф, коммит, ветки, push в bare-remote, хранение токена, PR |
-| `frametime.real.test.ts` | real | 8 | разбор PresentMon/MangoHud/CSV, FPS, 1%/0.1% low, перцентили, фризы, сравнение |
-| `perf.mock.test.ts` | mock Ollama + поддельный nvidia-smi | 4 | разбор вывода nvidia-smi, запуск/остановка мониторинга, бенчмарк, API frametime |
-| `web/test/web.test.tsx` | real | 5 | безопасность Markdown, KaTeX, ключи локализации, форматирование |
+| `ndjson.test.ts` | real | 4 | assembly of broken objects, CRLF, UTF-8 at packet boundaries |
+| `capabilities.test.ts` | real | 11 | model capabilities, heuristics, overrides, think-levels, compatibility layer |
+| `images.test.ts` | real | 5 | image signatures, fake PNG, cutting secrets |
+| `reasoning.test.ts` | real | 9 | display of 5 levels for native settings, verification passes, KV cache and presets |
+| `client.mock.test.ts` | mock | 8 | Ollama client: streaming, canceling, errors, pull, embed, load/unload |
+| `api.mock.test.ts` | mock | 32 | Host/Origin/CSRF/CSP, models, chat, branches, downloads, documents, reasoning, export/import settings |
+| `docs.real.test.ts` | real | 8 | real PDF and DOCX, scans, text, BM25 |
+| `media.real.test.ts` | real | 16 | FFmpeg/ffprobe: metadata, frames, clips, WAV, waveform, preview, frame analysis (model - mock) |
+| `workspace.real.test.ts` | real | 7 | sandbox: path traversal, symlinks outward, forbidden files, conflicts |
+| `agent.mock.test.ts` | mock model + real fs | 9 | confirmations, refusal, prompt injection in a file, modes, checkpoints, rollback |
+| `git.real.test.ts` | real git + mock GitHub | 6 | status, diff, commit, branches, push in bare-remote, token storage, PR |
+| `frametime.real.test.ts` | real | 8 | analysis of PresentMon/MangoHud/CSV, FPS, 1%/0.1% low, percentiles, friezes, comparison |
+| `perf.mock.test.ts` | mock Ollama + fake nvidia-smi | 4 | parsing nvidia-smi output, starting/stopping monitoring, benchmark, frametime API |
+| `web/test/web.test.tsx` | real | 5 | security Markdown, KaTeX, localization keys, formatting |
 
-**Последний прогон** (Linux-контейнер, Node 22.23, без GPU и без Ollama, 2026-12-17): сервер **127 пройдено, 6 пропущено**; веб **5/5**; `tsc --noEmit` без ошибок.
+**Last run** (Linux container, Node 22.23, no GPU and no Ollama, 2026-12-17): server **127 passed, 6 missed**; web **5/5**; `tsc --noEmit` without errors.
 
-## Реальные интеграционные тесты (`npm run test:integration`) [win]
-`server/test/integration/ollama.real.test.ts`, запускать на ПК с Ollama:
+## Real integration tests (`npm run test:integration`) [win]
+`server/test/integration/ollama.real.test.ts`, run on PC with Ollama:
 ```bat
 cd D:\Kovrelon
 npm install
@@ -34,47 +34,47 @@ set NEXUS_TEST_MODEL=qwen3:8b
 set NEXUS_TEST_VISION_MODEL=gemma3:12b
 npm run test:integration
 ```
-Проверяются версия, модели и их возможности, стриминг, остановка, `/api/ps`, vision. Если Ollama недоступна **или на адресе отвечает mock Kovrelon**, тесты получают статус **skipped**, а не passed. В среде разработки они не выполнялись (6 skipped).
+The version, models and their capabilities are checked, streaming, stopping, `/api/ps`, vision. If Ollama is not available **or the address responds to a mock Kovrelon**, the tests receive the status **skipped** rather than passed. They were not executed in the development environment (6 skipped).
 
-Быстрее: `SMOKE_TEST_KOVRELON.cmd` — реальные проверки через запущенный Kovrelon, отчёт в `data\smoke-report.md`.
+Faster: `SMOKE_TEST_KOVRELON.cmd` - real checks through running Kovrelon, report in `data\smoke-report.md`.
 
-## Ручная проверка интерфейса
-Headless Chrome против mock-Ollama, ошибок в консоли не было: чат и стриминг, изображения, документы в чате, медиа (загрузка, кадры, анализ, сравнение), уровень «Сверхвысокий», проекты (Monaco, агент CODE, подтверждение с диффом, ревью), Git (дифф, stage, коммит), Performance Lab (загрузка двух логов, сравнение, мониторинг с поддельным nvidia-smi, бенчмарк). Цифры моделей и GPU на этих проверках **не настоящие**.
+## Manual interface check
+Headless Chrome vs mock-Ollama, there were no errors in the console: chat and streaming, images, documents in chat, media (download, frames, analysis, comparison), level “Ultra-high”, projects (Monaco, CODE agent, confirmation with diff, review), Git (diff, stage, commit), Performance Lab (download of two logs, comparison, monitoring with fake nvidia-smi, benchmark). The model and GPU numbers on these checks are **not real**.
 
 ### 0.8.0-beta
-- Сервер 194 пройдено и 6 пропущено (реальная Ollama не запускалась), веб 5 из 5, TypeScript без ошибок, Vite собирает.
-- `v08.mock.test.ts` [mock-модель, настоящий SQLite и файловая система]: пересказ контекста и удаление старых картинок; повтор раунда после сбоя и остановка после повторяющихся ошибок; контрольная точка, diff и откат; конвейер план/код/проверка с выгрузкой моделей; база знаний (эмбеддинги mock — детерминированный мешок слов, не настоящая модель); веб-поиск против локального тестового сервера (не настоящие DuckDuckGo и Wikipedia); арена, промпты, таймлайн; голос без whisper → 501; автонастройка; расширения; частичное сохранение настроек; обновления против mock GitHub API с проверкой SHA-256.
-- `cu-chat.mock.test.ts` [имитация помощника Windows]: Computer Use в чате, проверка подключения без снимков.
-- Headless Chrome (`/tmp/shot/v08.mts`, `cu-ui.mts`, `composer.mts`, `ws.mts`, вне репозитория): все страницы 0.8, меню «Возможности», конвейер, источники, панель «Действия в чате» с diff и откатом, Computer Use в чате, композер на 1024–3840 px. Ошибок в консоли нет. Цифры арены и VRAM на этих проверках от mock-сервера, **не настоящие**.
+- Server 194 passed and 6 missed (real Ollama did not start), web 5 out of 5, TypeScript without errors, Vite compiles.
+- `v08.mock.test.ts` [mock model, real SQLite and file system]: retelling the context and removing old pictures; repeating a round after a failure and stopping after repeated errors; checkpoint, diff and rollback; plan/code/verification pipeline with model unloading; knowledge base (mock embeddings are a deterministic bag of words, not a real model); web search against local test server (not real DuckDuckGo and Wikipedia); arena, prompts, timeline; voice without whisper → 501; auto-tuning; extensions; partial saving of settings; updates against mock GitHub API with SHA-256 validation.
+- `cu-chat.mock.test.ts` [Windows Assistant imitation]: Computer Use in chat, connection check without snapshots.
+- Headless Chrome (`/tmp/shot/v08.mts`, `cu-ui.mts`, `composer.mts`, `ws.mts`, outside the repository): all pages 0.8, “Options” menu, pipeline, sources, “Chat Actions” panel with diff and rollback, Computer Use in chat, composer on 1024–3840 px. There are no errors in the console. The arena and VRAM numbers on these checks from the mock server are **not real**.
 
 ### 0.7.0-beta
-- Сервер 174 из 174, веб 5 из 5, TypeScript без ошибок, Vite собирает.
-- `verify.real.test.ts` [настоящие g++ и node; свой минимальный d3d12.h]: ошибка C++ с номером строки, синтаксис JS и JSON, отсутствующий заголовок → «недоступно», метод DirectX у не того интерфейса → «подтверждено», неизвестный идентификатор при неполных заголовках → «гипотеза». Отдельно (не в наборе тестов) прогон против настоящего `d3d12.h` из Microsoft DirectX-Headers: 104 интерфейса, найден вызов `ExecuteCommandLists` у командного списка.
-- `intel.mock.test.ts`: символы, инкрементальный индекс, память и её область, пересказ чата в память, поиск, закладки, выбор модели по задаче с выгрузкой и откатом к модели чата.
-- `backup-network.mock.test.ts` [настоящий SQLite]: копия `VACUUM INTO` читается и содержит данные, старые копии удаляются, восстановление при следующем открытии; при выключенном GitHub не уходит ни одного запроса; задачи GitHub против mock API.
-- `probes.mock.test.ts`: PNG для проверки зрения корректен, проверки идут только для заявленных возможностей, текстовый ответ вместо вызова → «не работает».
-- `cu.mock.test.ts`: пауза не делает снимков и действий, лимит действий завершает сессию.
-- Headless Chrome (`/tmp/shot/composer.mts`, `/tmp/shot/v07.mts`, вне репозитория): композер на 5 разрешениях, настройки и набор цветов, масштаб 125%, резервная копия, Ctrl+K, индекс и открытие файла по символу, проверка возможностей модели, Computer Use. Ошибок в консоли нет.
+- Server 174 out of 174, web 5 out of 5, TypeScript without errors, Vite compiles.
+- `verify.real.test.ts` [real g++ and node; its minimal d3d12.h]: C++ error with line number, JS and JSON syntax, missing header → “not available”, DirectX method on the wrong interface → “confirmed”, unknown identifier with incomplete headers → “hypothesis”. Separately (not in the test suite) run against the real `d3d12.h` from Microsoft DirectX-Headers: 104 interfaces, a call to `ExecuteCommandLists` was found in the command list.
+- `intel.mock.test.ts`: symbols, incremental index, memory and its area, chat retelling into memory, search, bookmarks, selecting a model by task with unloading and rolling back to the chat model.
+- `backup-network.mock.test.ts` [real SQLite]: copy of `VACUUM INTO` is read and contains data, old copies are deleted, restored on next open; when GitHub is turned off, not a single request is sent; GitHub challenges vs mock API.
+- `probes.mock.test.ts`: PNG for vision testing is correct, checks are only for declared capabilities, text response instead of calling → “does not work”.
+- `cu.mock.test.ts`: pause does not take pictures or actions, the action limit ends the session.
+- Headless Chrome (`/tmp/shot/composer.mts`, `/tmp/shot/v07.mts`, outside the repository): composer at 5 resolutions, settings and color set, scale 125%, backup, Ctrl+K, index and open file by symbol, checking model capabilities, Computer Use. There are no errors in the console.
 
 ### 0.6.0-beta
-- `chat-tools.mock.test.ts` [mock-модель + настоящая файловая система]: файлы игры создаются на диске, модель получает настоящие результаты, неверные аргументы и неизвестные инструменты отклоняются, удаление ждёт подтверждения, правка в проекте показывает diff и откатывается из истории, адаптер текстовых вызовов, ручной режим, PDF/DOCX/XLSX/ZIP, лимит шагов, проверка надёжности, терминал, навыки.
-- `cu.mock.test.ts` [имитация помощника Windows + mock-модель]: политика Computer Use, блокировка пароля и системных клавиш, подтверждение и отказ, экстренная остановка без последующих снимков, защищённое окно, модель без vision, режим наблюдения.
-- Headless Chrome (1366×768, 1920×1080, 2560×1440): игра создана, запущена в предпросмотре, консоль игры видна, ZIP, терминал выполнил команду, навыки, модели, Computer Use с имитацией помощника, GitHub без Client ID. Ошибок в консоли страницы нет.
-- Electron 45 на Linux под Xvfb: окно, свой сервер, мост `nexusDesktop`, запреты, мягкая остановка, подключение к уже запущенному серверу (после закрытия он продолжает работать).
+- `chat-tools.mock.test.ts` [mock model + real file system]: game files are created on disk, the model receives real results, invalid arguments and unknown tools are rejected, deletion awaits confirmation, edits in the project show diff and are rolled back from history, text call adapter, manual mode, PDF/DOCX/XLSX/ZIP, step limit, reliability check, terminal, skills.
+- `cu.mock.test.ts` [Windows Assistant imitation + mock model]: Computer Use policy, password and system key lock, confirmation and refusal, emergency stop without subsequent snapshots, protected window, model without vision, surveillance mode.
+- Headless Chrome (1366×768, 1920×1080, 2560×1440): the game is created, launched in preview, the game console is visible, ZIP, the terminal executed the command, skills, models, Computer Use with assistant simulation, GitHub without Client ID. There are no errors in the page console.
+- Electron 45 on Linux under Xvfb: window, own server, bridge `nexusDesktop`, prohibitions, soft stop, connection to an already running server (after closing it continues to work).
 
-## Реально измерено на железе пользователя
-- Ноутбук RTX 4050 Laptop 6 ГБ (через Remote Control): скорость qwen3:4b, gemma3:4b и qwen2.5-coder:3b, по одному замеру (см. reports/DEVELOPMENT_PROGRESS.md).
-- Основной ПК RTX 3060 12 ГБ: **не измерялся** из этой среды.
+## Actually measured on the user's hardware
+- RTX 4050 Laptop 6 GB (via Remote Control): speed qwen3:4b, gemma3:4b and qwen2.5-coder:3b, one measurement each (see reports/DEVELOPMENT_PROGRESS.md).
+- Main PC RTX 3060 12GB: **not measured** from this environment.
 
-## Не проверено
-- 0.8: эмбеддинги настоящими моделями Ollama, веб-поиск по настоящим сайтам, GitHub Releases с настоящим выпуском, whisper.cpp и голоса Windows, конвейер и арена на RTX 3060 и 4050, запуск установщика обновления.
-- Вызовы инструментов настоящими моделями Ollama (кнопка 🔧 на странице «Модели» проверит у вас).
-- Помощник Computer Use на Windows (C# не компилировался в облаке).
-- Приложение и установщик на Windows (установщик собран, но не запускался).
-- Проверка кода через MSVC `cl` и dxc (на Linux их нет; путь для Windows написан, но не запускался).
-- `setx OLLAMA_MODELS`, значок в трее Windows.
-- Сборка C++-проекта компилятором через инструменты модели.
-- `.cmd`-скрипты на настоящей Windows 11.
-- DPAPI-хранилище токена (код для Windows, на Linux проверено только AES-GCM).
-- nvidia-smi на реальном драйвере, whisper.cpp, tesseract.
-- Реальный github.com (push и PR проверены против bare-репозитория и mock API).
+## Not verified
+- 0.8: embeddings with real Ollama models, web search on real sites, GitHub Releases with real release, whisper.cpp and Windows voices, pipeline and arena on RTX 3060 and 4050, launching update installer.
+- Tool calls by real Ollama models (the 🔧 button on the “Models” page will check with you).
+- Computer Use Assistant on Windows (C# was not compiled in the cloud).
+- Application and installer on Windows (the installer was built, but did not run).
+- Code checking via MSVC `cl` and dxc (they are not available on Linux; the path for Windows was written, but was not run).
+- `setx OLLAMA_MODELS`, Windows tray icon.
+- Building a C++ project with a compiler using model tools.
+- `.cmd` scripts on real Windows 11.
+- DPAPI token storage (code for Windows, only AES-GCM tested on Linux).
+- nvidia-smi on a real driver, whisper.cpp, tesseract.
+- Real github.com (push and PR tested against bare repository and mock API).

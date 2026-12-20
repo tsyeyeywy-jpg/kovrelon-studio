@@ -21,7 +21,7 @@ it('shows persisted tool evidence and the limits of a past run', () => {
       ]}
     />,
   );
-  expect(screen.getByText('Нет прогресса')).toBeTruthy();
+  expect(screen.getByText('No progress')).toBeTruthy();
   expect(screen.getByRole('progressbar').getAttribute('max')).toBe('7');
   expect(screen.getByText(/proof/)).toBeTruthy();
   expect(screen.getByText(/40 \/ 2048/)).toBeTruthy();
@@ -34,12 +34,12 @@ it('skill selection configures the mode without executing anything, then sends e
   vi.spyOn(api, 'updateProject').mockResolvedValue(project);
   useApp.setState({ models: [{ name: 'qwen', profile: { capabilities: ['completion', 'tools'] } }] as any });
   render(<AgentPanel project={project} onUpdate={() => {}} onChanged={() => {}} onOpenFile={() => {}} selected={[]} openFiles={[]} />);
-  fireEvent.change(screen.getByLabelText('Навык агента'), { target: { value: 'D3D12 Diagnostics' } });
+  fireEvent.change(screen.getByLabelText('Agent Skill'), { target: { value: 'D3D12 Diagnostics' } });
   await waitFor(() => expect(screen.getByRole('textbox').getAttribute('disabled')).toBeNull());
   await screen.findByDisplayValue(/D3D12/);
   expect(start).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByTitle('Настройки агента'));
+  fireEvent.click(screen.getByTitle('Agent settings'));
   fireEvent.click(screen.getByLabelText(/Planner → Executor/));
-  fireEvent.click(screen.getByText('Старт'));
+  fireEvent.click(screen.getByText('Start'));
   expect(start.mock.calls[0]?.[2]).toMatchObject({ mode: 'performance', roles: { auto: false } });
 });

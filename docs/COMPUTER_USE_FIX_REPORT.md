@@ -1,38 +1,38 @@
-# Computer Use: обрыв цикла рассуждений
+# Computer Use: breaking the loop of reasoning
 
-Дата: 18 декабря 2026.
+Date: December 18, 2026.
 
-## Первопричина
+## Root cause
 
-Модель с режимом рассуждений писала один и тот же план в `thinking` и в тексте и не отправляла `tool_calls`. Runtime считал этот текст ответом.
+The model with reasoning mode wrote the same plan in `thinking` and in the text and did not submit `tool_calls`. Runtime considered this text the answer.
 
-Три места это закрепляли:
+Three places confirmed this:
 
-- Пока в чате не было ни одного вызова `computer_*`, напоминание «вызови инструмент» не отправлялось.
-- Если генерация упиралась в лимит токенов, план автоматически продолжался как новый текст.
-- Полный список инструментов проекта попадал в запрос вместе с Computer Use, и модель рассуждала о выборе инструмента вместо одного действия.
+- While there was no call to `computer_*` in the chat, the “call the tool” reminder was not sent.
+- If the generation reached the token limit, the plan automatically continued as a new text.
+- The full list of project tools was included in the request along with Computer Use, and the model reasoned about choosing a tool instead of just one action.
 
-Название инструмента в предложении не выполнялось и раньше. Теперь такой текст ещё и обрывается: в модель уходит короткое требование сделать один настоящий вызов, без копии старого плана.
+The name of the instrument in the sentence has not been fulfilled before. Now such text also breaks off: a short requirement is sent to the model to make one real call, without a copy of the old plan.
 
-## Что изменено
+## What's changed
 
-- `server/src/cu/loopGuard.ts` — повтор предложения, повтор плана, хвост без нового смысла, бюджет длины рассуждения.
-- `server/src/services/chatTools.ts` — обрыв текущей генерации через отдельный `AbortSignal` (остановка пользователя этим не является), не больше двух таких перезапусков, затем честная остановка. Перед первым ответом модели runtime сам вызывает `computer_status` и открывает сессию, поэтому рамка не зависит от того, угадает ли модель первый инструмент.
-- `server/src/services/chat.ts` — в задаче Computer Use модели не отдаются файловые инструменты и автопродолжение по лимиту токенов.
-- `server/src/cu/aliases.ts` — `computer_mouse_click`, двойной и правый клик, перетаскивание, `computer_keypress`, `computer_hotkey`, `computer_focus_window` выполняются как существующие действия. Упоминание имени в тексте по-прежнему не считается вызовом.
-- `server/src/cu/chatComputer.ts`, `server/assets/cu/NexusCu.cs` — `computer_mouse_move` двигает системный курсор (`SendInput`, абсолютные координаты). `computer_find_element` ищет элемент в последнем снимке. Клавиша Win открывает меню «Пуск»; сочетания Win+… по-прежнему запрещены.
-- `web/src/components/ToolSteps.tsx` — подписи шагов берутся из реального вызова: «Клик», «Запуск», «Перемещение курсора», имя приложения или клавиши. Панель рассуждений остаётся отдельной и сворачиваемой.
+- `server/src/cu/loopGuard.ts` - sentence repetition, plan repetition, tail without new meaning, reasoning length budget.
+- `server/src/services/chatTools.ts` - interruption of the current generation through a separate `AbortSignal` (user stop is not this), no more than two such restarts, then a fair stop. Before the model's first response, runtime itself calls `computer_status` and opens a session, so the framework does not depend on the model guessing the first tool.
+- `server/src/services/chat.ts` - in the Computer Use task, the model is not given file tools and auto-continuation based on the token limit.
+- `server/src/cu/aliases.ts` - `computer_mouse_click`, double and right click, drag and drop, `computer_keypress`, `computer_hotkey`, `computer_focus_window` are performed as existing actions. Mentioning a name in text still does not count as a challenge.
+- `server/src/cu/chatComputer.ts`, `server/assets/cu/NexusCu.cs` — `computer_mouse_move` moves the system cursor (`SendInput`, absolute coordinates). `computer_find_element` looks for the element in the last snapshot. The Win key opens the Start menu; Win+ combinations... are still prohibited.
+- `web/src/components/ToolSteps.tsx` - step signatures are taken from the actual call: “Click”, “Run”, “Move cursor”, application name or key. The reasoning panel remains separate and collapsible.
 
-## Проверки
+## Checks
 
-Пройдены unit-тесты без живого рабочего стола: `loopGuard`, `cu`, `cu09`, `cu-chat`, `clickTarget`, `launchResolve`, `chat-tools`. TypeScript сервера собирается.
+Passed unit tests without live desktop: `loopGuard`, `cu`, `cu09`, `cu-chat`, `clickTarget`, `launchResolve`, `chat-tools`. The TypeScript server is being built.
 
-Не выполнялось на этом прогоне: открытие меню «Пуск», Chrome, Classroom, Steam, Блокнота, Калькулятора и Проводника руками агента. Это действия на живом рабочем столе пользователя, их нельзя подтвердить mock-тестом.
+Not performed in this run: Opening Start Menu, Chrome, Classroom, Steam, Notepad, Calculator, and Explorer using agent hands. These are actions on the user's live desktop and cannot be confirmed by a mock test.
 
-## Ограничения
+## Limitations
 
-- Два принудительных перезапуска, затем остановка. Бесконечного «попробуй ещё раз» нет.
-- Модель без нормального вызова инструментов по-прежнему слабее: ей нужен один структурированный вызов, а не абзац плана.
-- Клик и движение курсора идут в уже разрешённое окно. Координаты вне этого окна отклоняются.
-- Сдача заданий, отправка, оплата и удаление по-прежнему требуют подтверждения, если элемент так назван.
-- Установщик в этот проход не собрался: `desktop\release\win-unpacked` занят уже запущенным `Kovrelon Studio.exe` (ошибка EPERM/EBUSY). Закройте приложение и выполните `npm run dist:win` в папке `desktop`. До этого обновление запускается из исходников: `cd C:\kovrelon-studio-main\desktop` и `npm start`.
+- Two forced restarts, then stop. There is no endless “try again.”
+- The model without normal tool calls is still weaker: it needs one structured call, not a paragraph of plan.
+- Click and move the cursor to an already enabled window. Coordinates outside this window are rejected.
+- Submission, submission, payment and deletion still require confirmation if the item is named as such.
+- The installer did not get ready for this pass: `desktop\release\win-unpacked` is occupied by the already running `Kovrelon Studio.exe` (EPERM/EBUSY error). Close the application and execute `npm run dist:win` in the `desktop` folder. Before this, the update is launched from the sources: `cd C:\kovrelon-studio-main\desktop` and `npm start`.

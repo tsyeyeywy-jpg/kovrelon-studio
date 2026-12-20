@@ -1,96 +1,96 @@
-# Kovrelon Studio — единое техническое задание
+# Kovrelon Studio - a single technical specification
 
-Объединение трёх ТЗ: «Context Engine & Memory Optimization», «Где остановились / что чинить дальше» и «Advanced Agent Platform 1.0». Повторы слиты, порядок — от критичного к развитию. Статус на 18.12.2026 (версия исходников `1.0.0-rc.2`) — по коду, а не по ощущениям: **готово** = есть код и автотесты; **частично** = основа есть, пунктов ТЗ не хватает; **нет** = не начато. Проверки на RTX 3060 и Ollama описаны в TEST_REPORT.md.
+Combination of three technical specifications: “Context Engine & Memory Optimization”, “Where we left off / what to fix next” and “Advanced Agent Platform 1.0”. The repetitions are merged, the order is from critical to development. Status as of 12/18/2026 (source version `1.0.0-rc.2`) - by code, not by feeling: **ready** = there is code and autotests; **partially** = the basis is there, the terms of reference are missing; **no** = not started. Tests on RTX 3060 and Ollama are described in TEST_REPORT.md.
 
-Рабочая папка: `D:\nexus-ai-studio-main` (папка на диске не переименована). Железо: RTX 3060 12 ГБ, Ryzen 7 5700X, 32 ГБ RAM, Windows 11, Ollama 0.40.24, `gemma4:26b` (25.2B, Q4_K_M, ≈18 ГБ, контекст карточки 262144). Вторая машина: RTX 4050 6 ГБ.
+Working folder: `D:\nexus-ai-studio-main` (the folder on the disk has not been renamed). Hardware: RTX 3060 12 GB, Ryzen 7 5700X, 32 GB RAM, Windows 11, Ollama 0.40.24, `gemma4:26b` (25.2B, Q4_K_M, ≈18 GB, card context 262144). Second machine: RTX 4050 6 GB.
 
-## Общие правила (из всех трёх ТЗ)
+## General rules (from all three TORs)
 
-- Не переписывать с нуля, не удалять рабочие функции, чаты, настройки, модели и `data\`.
-- Не скрывать ошибки, не подменять исправление уведомлением, не использовать MOCK в рабочем режиме.
-- Не выдумывать результаты тестов, кликов, поиска, сборки. Не писать «прошло», если не запускалось.
-- Не уменьшать контекст незаметно, не обрезать запрос пользователя молча.
-- Не включать Flash Attention и другие нестабильные параметры CUDA принудительно; не переводить модель на CPU навсегда без согласия.
-- Не отключать проверки TypeScript и безопасности, не ставить `@ts-ignore`.
-- Не скрейпить Google, не обходить капчу, не падать молча на DuckDuckGo.
-- Не сдавать задания Classroom, не просить лишние OAuth scope.
-- Не отправлять локальные файлы и приватные данные в облако без разрешения; ключи — через TokenStore, не в чат и не в логи.
-- Не запускать electron-builder, пока окно приложения держит файлы сборки.
+- Do not rewrite from scratch, do not delete work functions, chats, settings, models and `data\`.
+- Do not hide errors, do not replace a correction with a notification, do not use MOCK in production mode.
+- Do not invent the results of tests, clicks, searches, builds. Do not write “passed” if it did not start.
+- Do not silently reduce the context, do not silently cut off the user's request.
+- Do not force Flash Attention and other unstable CUDA parameters to be enabled; Do not transfer the model to CPU permanently without consent.
+- Do not disable TypeScript and security checks, do not set `@ts-ignore`.
+- Do not scrape Google, do not bypass the captcha, do not fall silently on DuckDuckGo.
+- Do not submit Classroom assignments, do not ask for extra OAuth scope.
+- Do not send local files and private data to the cloud without permission; keys - through TokenStore, not in chat and not in logs.
+- Do not run electron-builder while the application window is holding build files.
 
-## 0. Выпуск и запуск (из ТЗ «где остановились»)
+## 0. Release and launch (from the technical specifications “where we left off”)
 
-| Пункт | Статус |
+| Item | Status |
 |---|---|
-| Версия сервера и окна | **готово для запуска из исходников**. На Windows открыто окно Kovrelon Studio. В журнале запуска и /api/health указана версия 1.0.0-rc.2. |
-| Сборка Portable EXE и установщика (`BUILD_DESKTOP_APP.cmd`) | **нет**: прежде падало EBUSY/EPERM на `default_app.asar`. Не запускалось в этом проходе. |
-| Переименование в Kovrelon Studio | **частично**: исходники, интерфейс, пакеты, appId, имена EXE, .cmd, иконка (буква K). Перенос данных из `%APPDATA%\Nexus AI Studio` — копированием при первом запуске. На Windows журнал подтвердил копирование профиля. Репозиторий GitHub не переименован. |
+| Server and window version | **ready to run from source**. On Windows, the Kovrelon Studio window is open. The startup log and /api/health show version 1.0.0-rc.2. |
+| Building Portable EXE and installer (`BUILD_DESKTOP_APP.cmd`) | **no**: previously EBUSY/EPERM crashed on `default_app.asar`. Didn't run in this passage. |
+| Renaming to Kovrelon Studio | **partially**: sources, interface, packages, appId, EXE names, .cmd, icon (letter K). Transferring data from `%APPDATA%\Nexus AI Studio` - by copying at the first start. On Windows, the log confirmed the profile was copied. The GitHub repository has not been renamed. |
 
-## 1. Context Engine (ТЗ «Context Engine», фазы 1–9; «Platform» фазы 04, 16, 20)
+## 1. Context Engine (TOR “Context Engine”, phases 1–9; “Platform” phases 04, 16, 20)
 
-| Пункт | Статус |
+| Item | Status |
 |---|---|
-| Причины `prompt is longer than the context length`, конфликт 8192/2048, `0xc0000409`, `shared object initialization failed` | **готово (анализ)**: см. `CONTEXT_ENGINE_REPORT.md`. |
-| Размеры 2048…131072 + Авто + любой введённый | **готово**: `server/src/context/planner.ts`, инспектор в `web/src/components/composer/ContextRing.tsx`. |
-| Учёт весов, свободной VRAM/RAM, KV-кэша (с SWA), архитектуры, квантизации KV, системных инструкций, истории, инструментов, файлов, веба, резерва под ответ и рассуждение | **готово (оценка)**: калибровка по реальному `prompt_eval_count` (`context/tokens.ts`). |
-| Нет жёсткого 2048 из-за «веса > VRAM» | **готово**: вместо потолка — `num_gpu` (часть слоёв в RAM, запас VRAM). Старый `contextCeiling` остался только при выключенном движке. |
-| Сжатие истории, автосжатие при заполнении (по умолчанию 80%) | **готово**: `services/context.ts` + порог в `chat.ts`. |
-| Удаление дублей, сокращение больших результатов инструментов между раундами | **готово**: `context/compact.ts`, вызывается в цикле инструментов. |
-| Выборочная загрузка файлов | **было**: BM25-фрагменты документов (`docs/retrieve.ts`). |
-| Поиск по истории и восстановление сведений по запросу модели | **частично**. Реализован recall_history с BM25 по скрытой части текущего чата. Есть mock-тест. Векторного поиска нет. |
-| Полная переписка в БД | **было**: сводка не удаляет сообщения. |
-| Не обрезать текущий запрос; если не влезает — предложить части/другую модель | **готово**: ошибка `request_too_large` с цифрами. Добавлена кнопка «Разбить на части» для отправки в отдельной ветке. Сквозная проверка кнопки в Electron ещё нужна. |
-| Автопродолжение ответа, оборванного на лимите токенов | **готово**: до 3 раз (настройка), в обычном ответе и в цикле инструментов. |
-| GPU offload / гибрид CPU+GPU / резерв VRAM / выгрузка других моделей / batch | **готово (код)**: `num_gpu`, `num_batch`, выгрузка при нехватке. |
-| KV q8/q4, Flash Attention | **частично**: только учитываются в оценке по настройке (это переменные сервера Ollama, приложение их не меняет). Замеры не делались. |
-| Параллельные запросы, потребление системной памяти в тестах | **частично**. Измерена свободная RAM в последовательных прогонах. |
-| Crash recovery: причина → сохранить → проверить Ollama → освободить → безопаснее → ограниченно повторить → продолжить; без повтора внешних действий | **готово (код + mock-тесты)**: `context/engine.ts` (`recoveryStep`, `release`), журнал `context/journal.ts`. Живого сбоя CUDA не воспроизводили. |
-| Context Inspector: запрошено/фактически/использовано/осталось, разбивка, KV, VRAM/RAM, tok/s, TTFT, CPU/GPU, индикатор и предупреждение | **готово**: кольцо у кнопки «Отправить». |
-| Профили Eco / Fast / Balanced / Deep Reasoning / Long Context / Auto, отдельно для каждой модели | **готово**. |
-| Реальные тесты с gemma4:26b (короткие/длинные, 100 сообщений, большие файлы, 2048/4096/8192/16384, сбой CUDA, нехватка VRAM, долгая сессия; замеры до/после) | **частично**. Замеры четырёх контекстов, истории, PDF и инструментов в TEST_REPORT.md. Сбой имитировался только в тестовом клиенте. |
+| Reasons `prompt is longer than the context length`, conflict 8192/2048, `0xc0000409`, `shared object initialization failed` | **done (analysis)**: see `CONTEXT_ENGINE_REPORT.md`. |
+| Dimensions 2048…131072 + Auto + any entered | **done**: `server/src/context/planner.ts`, inspector in `web/src/components/composer/ContextRing.tsx`. |
+| Accounting for weights, free VRAM/RAM, KV cache (with SWA), architecture, KV quantization, system instructions, history, tools, files, web, response reserve and reasoning | **ready (evaluation)**: calibration based on real `prompt_eval_count` (`context/tokens.ts`). |
+| No hard 2048 due to "weight > VRAM" | **ready**: instead of the ceiling - `num_gpu` (part of the layers in RAM, VRAM reserve). The old `contextCeiling` remained only with the engine turned off. |
+| History compression, auto-compression when full (default 80%) | **done**: `services/context.ts` + threshold in `chat.ts`. |
+| Remove duplicates, reduce large tool results between rounds | **done**: `context/compact.ts`, called in the tool loop. |
+| Selective file upload | **was**: BM25 document fragments (`docs/retrieve.ts`). |
+| Search history and restore information based on model request | **partially**. Implemented recall_history with BM25 on the hidden part of the current chat. There is a mock test. There is no vector search. |
+| Full correspondence in the database | **was**: summary does not delete messages. |
+| Do not truncate the current request; if it doesn’t fit, offer parts/another model | **done**: error `request_too_large` with numbers. Added a "Split into parts" button for posting in a separate thread. End-to-end button validation in Electron is still needed. |
+| Auto-continuation of response interrupted at token limit | **done**: up to 3 times (setup), in normal response and in tool loop. |
+| GPU offload / CPU+GPU hybrid / VRAM reserve / unloading other models / batch | **ready (code)**: `num_gpu`, `num_batch`, unload when there is a shortage. |
+| KV q8/q4, Flash Attention | **partial**: only taken into account in the configuration assessment (these are Ollama server variables, the application does not change them). No measurements were taken. |
+| Parallel queries, system memory consumption in tests | **partially**. Free RAM was measured in successive runs. |
+| Crash recovery: reason → save → check Ollama → release → safer → limited repeat → continue; without repeating external actions | **done (code + mock tests)**: `context/engine.ts` (`recoveryStep`, `release`), log `context/journal.ts`. The live CUDA crash was not reproduced. |
+| Context Inspector: requested/actual/used/remaining, breakdown, KV, VRAM/RAM, tok/s, TTFT, CPU/GPU, indicator and warning | **done**: the ring is next to the “Send” button. |
+| Profiles Eco / Fast / Balanced / Deep Reasoning / Long Context / Auto, separately for each model | **ready**. |
+| Real tests with gemma4:26b (short/long, 100 messages, large files, 2048/4096/8192/16384, CUDA crash, VRAM low, long session; before/after measurements) | **partially**. Measurements of four contexts, history, PDF and tools in TEST_REPORT.md. The crash was simulated only in the test client. |
 
-## 2. Инструменты и агент (ТЗ «Context Engine» фаза 5; «Platform» фазы 02, 03, 21)
+## 2. Tools and agent (TOR “Context Engine” phase 5; “Platform” phases 02, 03, 21)
 
-| Пункт | Статус |
+| Item | Status |
 |---|---|
-| Не передавать все инструменты; выбор по запросу (чат, код, веб, Computer Use, файлы, GitHub, изображения, голос, память, навыки) | **частично**: в режиме «Чат» — группы файлов по тексту запроса, `request_tools` для подключения во время задачи; Computer Use — только по просьбе (было). Веб/память/навыки по-прежнему по своим переключателям. |
-| Цикл Analyze → Plan → Execute → Observe → Verify → Correct → Complete, лимиты времени/действий/ресурсов, возобновление | **частично**: цикл инструментов с лимитами шагов и защитой от зацикливания, конвейер plan/code/review/verify, чекпоинты. Возобновления прерванной задачи нет. |
-| Слой совместимости моделей, адаптер для моделей без tool calling | **было**: `ollama/capabilities.ts`, `toolkit/textcalls.ts`. |
-| Self-verification (компиляция, источники, экран после действия, проверка файлов, вычисления) | **частично**: `verify/`, проверка цитат, снимок окна после действия. |
+| Do not transfer all tools; selection by request (chat, code, web, Computer Use, files, GitHub, images, voice, memory, skills) | **partially**: in the “Chat” mode - groups of files according to the request text, `request_tools` for connecting during a task; Computer Use - only upon request (was). Web/memory/skills are still on their switches. |
+| Cycle Analyze → Plan → Execute → Observe → Verify → Correct → Complete, time/action/resource limits, renewal | **partially**: tool loop with step limits and loop protection, plan/code/review/verify pipeline, checkpoints. There is no resuming an interrupted task. |
+| Model compatibility layer, adapter for models without tool calling | **was**: `ollama/capabilities.ts`, `toolkit/textcalls.ts`. |
+| Self-verification (compilation, sources, screen after action, file verification, calculations) | **partially**: `verify/`, checking quotes, snapshot of window after action. |
 
-## 3. Computer Use и оверлей («где остановились» п.3; «Platform» фазы 05–06)
+## 3. Computer Use and overlay (“where we left off” p. 3; “Platform” phases 05–06)
 
-**Код есть**, живьём не проверено: обычный вопрос без панели; «открой Steam» с реальным окном; клик по ссылке Classroom в Chrome со стрелкой в точке клика; Стоп и «верни управление» сразу прекращают SendInput; глобальная горячая клавиша. Нет: OCR, несколько мониторов с DPI — проверить, перетаскивание/двойной/правый клик — проверить наличие в `NexusCu.cs`.
+**The code exists**, not verified live: a regular question without a panel; “open Steam” with a real window; click on the Classroom link in Chrome with an arrow at the click point; Stop and “return control” immediately stop SendInput; global hotkey. None: OCR, multiple monitors with DPI - check, drag/double/right click - check for presence in `NexusCu.cs`.
 
-## 4. Веб-исследование («Platform» фаза 07)
+## 4. Web research (“Platform” phase 07)
 
-**Было**: Google CSE / SerpApi / Brave / SearXNG, Deep Research, цитаты, проверка цитат. Живые ключи не вызывались.
+**Was**: Google CSE / SerpApi / Brave / SearXNG, Deep Research, citations, citation checking. Live keys were not called.
 
-## 5. Навыки («Platform» фазы 08–09)
+## 5. Skills (“Platform” phases 08–09)
 
-**Частично**: встроенные навыки и пользовательские (`services/skills.ts`, страница «Навыки»). Нет: версии, автотесты навыков, импорт/экспорт Markdown, большинство из 18 новых навыков (Game Developer, DirectX 12 Expert, Windows Troubleshooter, Data Analyst, Personal Assistant, Performance Engineer, Browser Agent, Media Studio, Code Reviewer, Automation Builder, System Monitor, Project Manager — проверить, что есть).
+**Partially**: built-in skills and custom ones (`services/skills.ts`, “Skills” page). No: versions, automatic skill tests, Markdown import/export, most of the 18 new skills (Game Developer, DirectX 12 Expert, Windows Troubleshooter, Data Analyst, Personal Assistant, Performance Engineer, Browser Agent, Media Studio, Code Reviewer, Automation Builder, System Monitor, Project Manager - check what is available).
 
-## 6. Мультиагенты («Platform» фаза 10) — **нет** (есть только конвейер plan/code/review одной/несколькими моделями последовательно).
+## 6. Multi-agents (“Platform” phase 10) - **no** (there is only a plan/code/review pipeline with one/several models sequentially).
 
-## 7. Облачные провайдеры («Platform» фаза 11; «где остановились» п.5) — **было**: OpenAI Responses, Anthropic Messages, Gemini, OpenAI-compatible; 7 mock-тестов. Живые ключи не проверялись. Не подменять провалившийся локальный запрос облаком, не выдумывать цены.
+## 7. Cloud providers (“Platform” phase 11; “where we left off” p. 5) - **was**: OpenAI Responses, Anthropic Messages, Gemini, OpenAI-compatible; 7 mock tests. Live keys were not checked. Do not replace a failed local request with a cloud, do not invent prices.
 
-## 8. Голос («Platform» фаза 12) — **частично**: whisper.cpp, озвучка Windows, панель, слово пробуждения «Коврелон». Микрофон живьём не проверялся. Нет выбора устройства вывода — проверить.
+## 8. Voice (“Platform” phase 12) - **partially**: whisper.cpp, Windows voiceover, panel, wake-up word “Kovrelon”. The microphone was not tested live. No output device selection - check.
 
-## 9. Рабочее пространство проекта («Platform» фаза 13) — **было**: Monaco, дерево, терминал, Git diff, индексация, предпросмотр HTML, откат. Проверить вкладки редактора и поиск по проекту.
+## 9. Project workspace (“Platform” phase 13) - **was**: Monaco, tree, terminal, Git diff, indexing, HTML preview, rollback. Check editor tabs and project search.
 
-## 10. Долговременная память 2.0 («Platform» фаза 14) — **частично**: global/project. Нет: память пользователя/чата/технических знаний/истории задач, семантический поиск, дедупликация.
+## 10. Long-term memory 2.0 (“Platform” phase 14) - **partial**: global/project. None: user/chat memory/technical knowledge/task history, semantic search, deduplication.
 
-## 11. Менеджер моделей («Platform» фаза 15) — **частично**: загрузка, удаление, бенчмарки, рекомендации контекста. Нет: импорт GGUF, сравнение моделей.
+## 11. Model manager (“Platform” phase 15) - **partially**: loading, deleting, benchmarks, context recommendations. No: GGUF import, model comparison.
 
-## 12. UI/UX, темы, Task Center, безопасность, Plugin SDK/MCP, автотесты, оптимизация, документы релиза («Platform» фазы 17–25)
+## 12. UI/UX, themes, Task Center, security, Plugin SDK/MCP, autotests, optimization, release documents (“Platform” phases 17–25)
 
-- Темы: светлая/тёмная + пресеты есть, **OLED нет**.
-- Task Center с паузой/возобновлением: **нет** (есть очередь фоновых задач `services/jobs.ts`).
-- Безопасность: изоляция папок, path traversal, подтверждения, контекстная изоляция Electron — **было**; отчёт `SECURITY_REPORT.md` **нет**.
-- Plugin SDK / MCP: **нет**.
-- Тесты: 292 unit/mock (server) + 9 (web) проходят; e2e Electron и тесты на живой Ollama — **нет**.
-- Документы релиза: `CHANGELOG.md`, `KNOWN_LIMITATIONS.md`, `CONTEXT_ENGINE_REPORT.md` есть; `ARCHITECTURE.md`, `SKILLS_DOCUMENTATION.md`, `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `TEST_REPORT.md`, `RELEASE_NOTES_V1.0.md` — **нет**.
+- Themes: light/dark + presets available, **OLED no**.
+- Task Center with pause/resume: **no** (there is a queue of background tasks `services/jobs.ts`).
+- Security: folder isolation, path traversal, confirmations, Electron context isolation - **was**; report `SECURITY_REPORT.md` **no**.
+- Plugin SDK / MCP: **no**.
+- Tests: 292 unit/mock (server) + 9 (web) pass; e2e Electron and tests on live Ollama - **no**.
+- Release documents: `CHANGELOG.md`, `KNOWN_LIMITATIONS.md`, `CONTEXT_ENGINE_REPORT.md` available; `ARCHITECTURE.md`, `SKILLS_DOCUMENTATION.md`, `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `TEST_REPORT.md`, `RELEASE_NOTES_V1.0.md` - **no**.
 
-## Проверки перед сдачей (из всех ТЗ)
+## Checks before delivery (from all technical specifications)
 
 ```
 cd D:\nexus-ai-studio-main

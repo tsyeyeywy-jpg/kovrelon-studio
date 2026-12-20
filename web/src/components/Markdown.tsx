@@ -50,7 +50,7 @@ function CiteLink({ n }: { n: number }) {
   const map = useContext(Citations);
   const s = map?.get(n);
   if (!map) return <span>[{n}]</span>;
-  if (!s || !s.url) return <span className="cite cite-bad" title="Такого источника нет среди прочитанных — ссылка не подтверждена">{n}</span>;
+  if (!s || !s.url) return <span className="cite cite-bad" title="This source is not among those read - the link is not confirmed">{n}</span>;
   return (
     <a className="cite" href={s.url} target="_blank" rel="noopener noreferrer nofollow" title={`${s.title}${s.site ? ` — ${s.site}` : ''}${s.published ? ` · ${s.published}` : ''}\n${s.url}`}>
       {n}
@@ -84,11 +84,11 @@ function Pre({ children }: { children?: ReactNode }) {
         <Code2 size={14} className="text-faint" />
         <span className="font-medium text-text">{file ?? lang}</span>
         {file && <span className="text-faint">{lang}</span>}
-        <span className="text-[11px] text-faint">· {lines} стр.</span>
+        <span className="text-[11px] text-faint">· {lines} p.</span>
         <div className="flex-1" />
-        {actions?.save && <button className="btn btn-ghost !px-1.5 !py-0.5 text-[11.5px]" title="Сохранить этот код как файл в рабочей папке чата" onClick={() => actions.save!(code, lang)}><FileDown size={13} /> Сохранить</button>}
-        <button className="icon-btn" title="Скачать" onClick={download}><Download size={14} /></button>
-        <button className="icon-btn" title={full ? 'Свернуть' : 'Во весь экран'} onClick={() => setFull(!full)}>{full ? <X size={14} /> : <Maximize2 size={14} />}</button>
+        {actions?.save && <button className="btn btn-ghost !px-1.5 !py-0.5 text-[11.5px]" title="Save this code as a file in the chat working folder" onClick={() => actions.save!(code, lang)}><FileDown size={13} /> Save</button>}
+        <button className="icon-btn" title="Download" onClick={download}><Download size={14} /></button>
+        <button className="icon-btn" title={full ? 'Collapse' : 'Full screen'} onClick={() => setFull(!full)}>{full ? <X size={14} /> : <Maximize2 size={14} />}</button>
         <CopyButton text={code} />
       </div>
       <div className={`relative flex ${full ? 'min-h-0 flex-1 overflow-auto' : expanded ? '' : 'max-h-[420px] overflow-hidden'}`}>
@@ -100,7 +100,7 @@ function Pre({ children }: { children?: ReactNode }) {
       </div>
       {lines > COLLAPSE_LINES && !full && (
         <button className="flex w-full items-center justify-center gap-1 border-t border-line-soft py-1.5 text-[12px] text-muted hover:text-text" onClick={() => setExpanded(!expanded)}>
-          {expanded ? <><ChevronUp size={13} /> Свернуть</> : <><ChevronDown size={13} /> Показать весь код ({lines} строк)</>}
+          {expanded ? <><ChevronUp size={13} /> Collapse</> : <><ChevronDown size={13} /> Show all code ({lines} lines)</>}
         </button>
       )}
     </div>
@@ -170,7 +170,7 @@ const MarkdownBlock = memo(function MarkdownBlock({ text }: { text: string }) {
               </a>
             );
           },
-          img: ({ alt }) => <span className="chip">🖼 {alt || 'image'} (внешние изображения не загружаются)</span>,
+          img: ({ alt }) => <span className="chip">🖼 {alt || 'image'} (external images are not loaded)</span>,
         }}
       >
         {body}

@@ -1,55 +1,55 @@
-Актуальные результаты веб-поиска и Agent Runtime находятся в конце файла. Сводка предыдущей сборки оставлена для сравнения.
+The latest web search results and Agent Runtime are at the end of the file. A summary of the previous build is left for comparison.
 
-# Computer User 6.0 · Проверки от 19 декабря 2026
+# Computer User 6.0 · Reviewed on December 19, 2026
 
-Окружение — Windows x64, PowerShell, Node 26.15, Vitest 5.1.2, локальный Ollama. Все итоговые числа относятся к выполненным командам. Исходная копия и результаты до исправлений зафиксированы отдельно.
+Environment - Windows x64, PowerShell, Node 26.15, Vitest 5.1.2, local Ollama. All total numbers refer to executed commands. The original copy and the results before corrections are recorded separately.
 
-| Проверка | Пройдено | Ошибок | Комментарий |
+| Check | Passed | Errors | Comment |
 | --- | ---: | ---: | --- |
-| Исходный `npm.cmd test` | 336 | 40 | Сервер завершился с ошибкой, веб-тесты не стартовали |
-| Итоговый `npm.cmd test`, сервер | 400 | 0 | 46 файлов |
-| Итоговый `npm.cmd test`, интерфейс | 13 | 0 | 6 файлов |
-| `npm.cmd run test:integration` | 7 | 0 | 2 файла, реальный Ollama, пропусков нет |
-| **Итог после изменений** | **420** | **0** | Исходный и промежуточные прогоны в сумму не включены |
+| Original `npm.cmd test` | 336 | 40 | The server failed with an error, web tests did not start |
+| Final `npm.cmd test`, server | 400 | 0 | 46 files |
+| Final `npm.cmd test`, interface | 13 | 0 | 6 files |
+| `npm.cmd run test:integration` | 7 | 0 | 2 files, real Ollama, no gaps |
+| **Result after changes** | **420** | **0** | Initial and intermediate runs are not included in the amount |
 
-`npm.cmd run typecheck` и `node --check desktop/src/main.mjs` завершились успешно. Повторная сборка `.\BUILD_STUDIO.ps1 -ComputerUser6` прошла с кодом 0. Выполнены Cargo release с lock-файлом, сборка Vite и TypeScript, подготовка пакета, Electron Builder и NSIS. Проверка установкой поверх рабочего профиля не проводилась.
+`npm.cmd run typecheck` and `node --check desktop/src/main.mjs` completed successfully. Reassembly of `.\BUILD_STUDIO.ps1 -ComputerUser6` passed with code 0. Cargo release with lock file, Vite and TypeScript assembly, package preparation, Electron Builder and NSIS completed. Installation over the working profile was not tested.
 
-## Обязательные сценарии
+## Required scripts
 
-Номера соответствуют тестам в `server/test/unit/cu6.test.ts`. Все перечисленные проверки прошли.
+The numbers correspond to the tests in `server/test/unit/cu6.test.ts`. All of the above checks passed.
 
-| № | Проверялось | Среда и критерий |
+| No. | Checked | Environment and criterion |
 | ---: | --- | --- |
-| 1 | Google в браузере по умолчанию | FakeDesktop с Chrome по умолчанию, проверен адрес |
-| 2 | Google → YouTube | Та же рабочая вкладка, новый подтверждённый адрес |
-| 3 | Блокнот и Unicode | Существующее тестовое окно, адресат и текст ввода, новое значение в UIA |
-| 4 | Переключение окон | Два окна FakeDesktop, активный HWND проверен после переключения |
-| 5 | Прокрутка страницы | Направление, количество и флаг smooth, отсутствие видимого изменения даёт NO_CHANGE |
-| 6 | Drag and drop | Координаты переданы помощнику, попытка за пределами окна отклонена |
-| 7 | Устаревший элемент | Старый id заблокирован до ввода, повторный поиск и клик по новому id |
-| 8 | Бесконечное планирование | Поток повторяющихся рассуждений остановлен после трёх запросов, вывод скрыт |
-| 9 | Повтор ошибок | Эквивалентные аргументы, переходы, диагностическое восстановление и остановка |
-| 10 | Тайм-аут запуска | Дважды истекло ожидание отсутствующего тестового окна, агент обновил состояние и открыл другую цель |
-| 11 | Локальный MCP | Реальный дочерний процесс SDK stdio, echo, схемы и отзыв доступа |
-| 12 | Доверенный плагин | Установка, включение, вызов line-editor и удаление во временной папке |
-| 13 | Код | Реальный файл во временной папке, поиск, diff, запрет без подтверждения, применение патча |
-| 14 | Отмена | Остановка во время ожидания, состояние CANCELLED и отсутствие последующего ввода |
-| 15 | DPI и два дисплея | Геометрия второго экрана с отрицательным X, 200% и уменьшенным снимком смоделирована |
+| 1 | Google in the default browser | FakeDesktop with default Chrome, verified address |
+| 2 | Google → YouTube | Same work tab, new confirmed address |
+| 3 | Notepad and Unicode | Existing test window, destination and input text, new value in UIA |
+| 4 | Switching windows | Two FakeDesktop windows, active HWND checked after switching |
+| 5 | Page Scroll | Direction, quantity and smooth flag, no visible change gives NO_CHANGE |
+| 6 | Drag and drop | Coordinates sent to assistant, attempt outside the window rejected |
+| 7 | Deprecated element | The old id is blocked until entered, search again and click on the new id |
+| 8 | Endless planning | Repeated reasoning stopped after three queries, output hidden |
+| 9 | Repeat errors | Equivalent Arguments, Transitions, Diagnostic Restore and Stop |
+| 10 | Startup timeout | Missing test window timed out twice, agent updated state and opened another target |
+| 11 | Local MCP | Real child process SDK stdio, echo, schemas and access revocation |
+| 12 | Trusted plugin | Installing, enabling, calling line-editor and deleting in a temporary folder |
+| 13 | Code | Real file in temporary folder, search, diff, ban without confirmation, apply patch |
+| 14 | Cancel | Stopping while waiting, CANCELLED state and no further input |
+| 15 | DPI and two displays | Second screen geometry with negative X, 200% and zoomed out modeled |
 
-Дополнительно прошли проверка HTTP-транспорта SDK на loopback с Bearer и сокрытием токена, перезапуск, отклонение небезопасного адреса, подмена контрольной суммы, откат плагина, выявление циклов из трёх состояний, недопустимые аргументы и перенаправление браузера. В `agent.mock.test.ts` подтверждённая правка без проверок закончилась ошибкой, как предусмотрено режимом Coding Agent.
+Additionally, the HTTP transport SDK was checked for loopback with Bearer and token hiding, restart, rejection of an unsafe address, checksum substitution, plugin rollback, detection of three-state loops, invalid arguments and browser redirection. In `agent.mock.test.ts`, a confirmed edit without checks ended in an error, as provided by the Coding Agent mode.
 
-## Сквозные проверки и реальные компоненты
+## End-to-end checks and real components
 
-- `cu5-loop.mock.test.ts` поднимает настоящий сервер приложения. Отправка `/desktop Открой YouTube` через сообщения и генерацию HTTP/SSE дала один `computer_launch`, проверенный адрес и `COMPLETED` без дополнительного запроса к модели. В этом сценарии Ollama и Windows заменены тестовыми компонентами.
-- `cu6.real.test.ts` использует настоящую локальную модель `qwen3:4b`, нативный tool call и настоящий цикл выполнения. Задача открыть URL YouTube в Chrome закончилась после одного `browser_navigate`. Окно и вкладки предоставляет FakeDesktop. Первоначальный лимит в 256 токенов приводил к исчерпанию повторов. Для Qwen 3 увеличен допустимый вывод в пределах бюджета, повторные прогоны успешны.
-- `ollama.real.test.ts` проверяет версию, модели, возможности, потоковый вывод, отмену, список загруженных моделей и передачу изображения. Vision проверен с `gemma3:4b`.
-- Нативный помощник Windows компилировался и запускался. В проверке только чтения возвращены четыре окна и один монитор. Ввод не отправлялся в приложения пользователя.
-- Собранный `win-unpacked/Kovrelon Studio.exe` запускался с изолированным portable-профилем в `data/cu6-ui`. Вручную через интерфейс автоматизации проверены загрузка чата, экран Computer User, MCP, каталог и история. При выходе встроенный сервер завершился с кодом 0.
-- Не проводился единый физический прогон от поля ввода Electron через Ollama и SendInput до реальных Chrome и Блокнота. Подтверждение фокуса, физическая прокрутка и перетаскивание на разных конфигурациях Windows требуют отдельного стенда. Внешний сервер OAuth и цифровая подпись установщика не проверялись.
+- `cu5-loop.mock.test.ts` brings up the real application server. Sending `/desktop Открой YouTube` via messages and HTTP/SSE generation yielded one `computer_launch`, verified address, and `COMPLETED` without any additional request to the model. In this scenario, Ollama and Windows are replaced with test components.
+- `cu6.real.test.ts` uses a real local model `qwen3:4b`, a native tool call and a real execution loop. The task of opening YouTube URL in Chrome ended after one `browser_navigate`. The window and tabs are provided by FakeDesktop. The initial limit of 256 tokens resulted in running out of replays. For Qwen 3, the acceptable output within the budget has been increased, repeated runs are successful.
+- `ollama.real.test.ts` checks version, models, capabilities, streaming output, cancel, list of loaded models and image transfer. Vision tested with `gemma3:4b`.
+- Native Windows Assistant compiled and ran. The read-only check returned four windows and one monitor. Input was not sent to user applications.
+- The assembled `win-unpacked/Kovrelon Studio.exe` was launched with an isolated portable profile in `data/cu6-ui`. Chat loading, Computer User screen, MCP, catalog and history were checked manually through the automation interface. On exit, the embedded server exited with code 0.
+- There was no single physical run from the Electron input field through Ollama and SendInput to actual Chrome and Notepad. Focus confirmation, physical scrolling and dragging on different Windows configurations require a separate stand. The external OAuth server and the installer's digital signature were not verified.
 
-## Повторение
+## Repetition
 
-Из корня проекта после установки зависимостей и подготовки Rust, Electron и NSIS выполните следующие команды PowerShell. Для интеграционных тестов нужен запущенный локальный Ollama с указанными моделями.
+From the project root, after installing the dependencies and preparing Rust, Electron, and NSIS, run the following PowerShell commands. Integration tests require running local Ollama with the specified models.
 
 ```powershell
 npm.cmd run typecheck
@@ -61,46 +61,46 @@ npm.cmd run test:integration
 .\BUILD_STUDIO.ps1 -ComputerUser6
 ```
 
-В локальном рабочем каталоге оставлены `data/cu6-baseline.log`, `data/cu6-final.log`, `data/cu6-final-int.log`, `data/cu6-check.log` и `data/cu6-release.log`. Папка данных не входит в Git.
+`data/cu6-baseline.log`, `data/cu6-final.log`, `data/cu6-final-int.log`, `data/cu6-check.log` and `data/cu6-release.log` are left in the local working directory. The data folder is not included in Git.
 
-## Agent Runtime · ветка agent-runtime
+## Agent Runtime · agent-runtime branch
 
-Результаты следующей итерации приведены отдельно от исходного релиза Computer User 6. Повторные прогоны не суммируются.
+The results of the next iteration are shown separately from the original release of Computer User 6. Repeated runs are not cumulative.
 
-| Проверка | Пройдено | Ошибки |
+| Check | Passed | Errors |
 | --- | ---: | ---: |
-| npm.cmd test · сервер | 427 | 0 |
+| npm.cmd test · server | 427 | 0 |
 | npm.cmd test · React | 15 | 0 |
-| npm.cmd run test:integration · реальный Ollama | 8 | 0 |
-| Всего | 450 | 0 |
+| npm.cmd run test:integration · real Ollama | 8 | 0 |
+| Total | 450 | 0 |
 
-- Проверены теги qwen3:4b и gemma3:4b. Для интеграций задавались NEXUS_TEST_MODEL и NEXUS_TEST_VISION_MODEL. В новом тесте проектный агент вызывает read_file ровно один раз и возвращает контрольное слово из временного файла. В тесте Computer Use модель реальная, а рабочий стол изолирован в FakeDesktop.
-- В тестах используются временные проекты, реальная SQLite, локальный сервер MCP через stdio и сценарные ответы модели. Проверены отказ, повтор запроса, конфликт после просмотра, отзыв доступа к MCP, обрыв ответа, отмена, возврат после остановки и однократное восстановление после имитации OOM. Проверены запрет чтения .env.test, поиск текста и Git diff во временном репозитории.
-- Первоначальный запуск обнаружил задержку Esc. После исключения Esc из ограничения частоты тест прошёл. При проверке Electron обнаружено обращение к закрытой SQLite после отмены. Сервер теперь ждёт окончания всех активных запусков до закрытия БД. Тест повторного открытия проверяет статус CANCELLED и создание нового связанного запуска.
-- Интерфейс проверен в jsdom, включая выбор сценария без автоматического старта, отправку настроек ролей и отображение истории. Нативный NexusCu.cs успешно скомпилирован через Windows PowerShell Add-Type. Автоматические клики и ввод на реальных пользовательских окнах в этой итерации не выполнялись.
-- npm.cmd run typecheck и .\BUILD_STUDIO.ps1 -AgentRuntime прошли. В составе сборки выполнены Cargo release, Vite, TypeScript, Electron Builder и NSIS. У восьми файлов упакованного приложения проверено совпадение SHA-256 с результатом сборки. Включены модули агента, сервер, Windows-помощник, WindowsRuntime и HTML точки входа.
-- Установщик desktop/release-agent/KovrelonStudio-Setup.exe, Windows x64, 173,5 МиБ. SHA-256 2386746F04F70A021855380266693117E3A38D2AABE0747A5BDB065B9368E619. Цифровой подписи нет. Установка поверх рабочего профиля не выполнялась.
-- Отдельная проверка упакованного Electron 45.8.1 в режиме Node с тестовыми моделью и профилем памяти прошла. Последовательность включала ожидание согласования, закрытие сервера, повторное открытие SQLite, новый запрос разрешения, чтение файла и проверку результата. Графический интерфейс при этой проверке не запускался.
-- Дополнительный запуск с реальной Qwen3 в Electron превысил 180 секунд, Qwen2.5 Coder ответила без вызова. После этих наблюдений ограничены длительность ответа и поток рассуждений, исправлена отмена NDJSON, первый запрос явно названного инструмента сокращён. Промежуточные интеграционные прогоны давали 7/8. Итоговый последовательный прогон с отдельным профилем Qwen3 прошёл 8/8 за 124,5 с. Повторное открытие БД на реальной модели в Electron остаётся непроверенным.
+- Checked tags qwen3:4b and gemma3:4b. For integrations, NEXUS_TEST_MODEL and NEXUS_TEST_VISION_MODEL were specified. In the new test, the design agent calls read_file exactly once and returns the control word from the temporary file. In the Computer Use test, the model is real, and the desktop is isolated in FakeDesktop.
+- The tests use temporary projects, real SQLite, a local MCP server via stdio and scripted model responses. Tested failure, request retry, conflict after lookup, MCP access revoked, response abort, abort, return from stop, and one-time recovery from simulated OOM. Checked read ban .env.test, text search and Git diff in temporary repository.
+- Initial startup detected Esc delay. After excluding Esc from the frequency limit, the test passed. Electron scan detected access to private SQLite after cancellation. The server now waits for all active runs to finish before closing the database. The re-opening test checks for CANCELLED status and the creation of a new associated run.
+- The interface is tested in jsdom, including selecting a script without automatic start, sending role settings and displaying history. Native NexusCu.cs compiled successfully via Windows PowerShell Add-Type. Automatic clicking and typing on real user windows was not performed in this iteration.
+- npm.cmd run typecheck and .\BUILD_STUDIO.ps1 -AgentRuntime passed. The assembly includes Cargo release, Vite, TypeScript, Electron Builder and NSIS. Eight files of the packaged application were checked to match the SHA-256 with the build result. Included are Agent, Server, Windows Assistant, WindowsRuntime and HTML entry point modules.
+- Installer desktop/release-agent/KovrelonStudio-Setup.exe, Windows x64, 173.5 MiB. SHA-256 2386746F04F70A021855380266693117E3A38D2AABE0747A5BDB065B9368E619. There is no digital signature. Installation over the work profile was not performed.
+- A separate check of the packaged Electron 45.8.1 in Node mode with a test model and memory profile passed. The sequence included waiting for approval, closing the server, reopening SQLite, asking for permission again, reading the file, and checking the result. The graphical interface did not start during this check.
+- Additional run with real Qwen3 in Electron exceeded 180 seconds, Qwen2.5 Coder responded without calling. Following these observations, response duration and reasoning flow were limited, NDJSON deprecation was fixed, and the first request of an explicitly named tool was shortened. Intermediate integration runs gave 7/8. The final sequential run with a separate Qwen3 profile passed 8/8 in 124.5 seconds. Reopening a database on a real model in Electron remains untested.
 
-## Локальный веб-поиск · 19 декабря 2026
+## Local Web Search · December 19, 2026
 
-| Проверка | Итог |
+| Check | Summary |
 | --- | --- |
-| `npm.cmd run typecheck` | Сервер и интерфейс прошли проверку |
-| `npm.cmd run build` | Успешно. Vite предупредил о размере бандла Monaco |
-| `npm.cmd test` | 439 серверных и 17 интерфейсных тестов, все 456 прошли |
-| `node scripts/check-local-search.mjs` | Живой SearXNG, 4 фрагмента за 5,319 с. Резервный MCP вернул 5 результатов |
-| Распакованный Electron в режиме Node 24.24.0 | Код поиска из поставки прочитал 3 страницы, отобрал 4 фрагмента, резервный MCP вернул 5 результатов |
+| `npm.cmd run typecheck` | Server and interface have been tested |
+| `npm.cmd run build` | Successfully. Vite warned about Monaco bundle size |
+| `npm.cmd test` | 439 server and 17 interface tests, all 456 passed |
+| `node scripts/check-local-search.mjs` | Live SearXNG, 4 fragments in 5,319 s. Backup MCP returned 5 results |
+| Unpacked Electron in Node 24.24.0 mode | The supplied search code read 3 pages, selected 4 fragments, the backup MCP returned 5 results |
 
-Автоматические тесты из `server/test/unit/localWeb.test.ts` используют фиктивные ответы HTTP, MCP и Ollama, реальную временную SQLite и маршруты чата. Тесты проверяют JSON, дубли, нерелевантную выдачу, разметку, блокировки, редиректы, лимиты, повторное чтение, недоступность источников и отбрасывание ложных ссылок до отправки ответа в интерфейс. В `web/test/localWeb.test.tsx` проверены переключатель и карточка источников через jsdom.
+Automated tests from `server/test/unit/localWeb.test.ts` use dummy HTTP, MCP and Ollama responses, real SQLite timing and chat routes. The tests check for JSON, duplicates, irrelevant output, markup, blocking, redirects, limits, re-reading, unavailable sources and discarding false links before sending the response to the interface. In `web/test/localWeb.test.tsx` the switch and source card are checked via jsdom.
 
-Первый полный прогон выявил конфликт названия поля токенного бюджета с проверкой экспорта настроек. Имя заменено на `evidenceBudget`. Тест экспорта оставлен без изменений.
+The first full run revealed a conflict between the token budget field name and the settings export check. The name has been changed to `evidenceBudget`. The export test is left unchanged.
 
-Отдельно через HTTP и поток событий чата проверена установленная `qwen2.5-coder:3b` с реальной выдачей, загрузкой страниц и временной БД. На английском вопросе первый вариант свободной генерации дал NO_DATA, после введения JSON-схемы модель сослалась на два прочитанных URL. На вопросе «Что такое Ollama и как она работает с локальными моделями?» выдача Bing первоначально содержала словари. Включён переход на резервный поиск при отсутствии совпадений по теме. В первой версии фильтра один из результатов вёл на Google Maps и не был прочитан. В итоговой версии загрузчик исключает также поддомены Google и Bing.
+Separately, via HTTP and the chat event stream, the installed `qwen2.5-coder:3b` was checked with real output, page loading and temporary database. In the English question, the first free generation option gave NO_DATA, after introducing the JSON schema, the model referred to two URLs read. The question “What is Ollama and how does it work with local models?” Bing's results originally contained dictionaries. Enabled switching to backup search if there are no matches on the topic. In the first version of the filter, one of the results led to Google Maps and was not read. In the final version, the loader also excludes Google and Bing subdomains.
 
-В последнем русском прогоне SearXNG и free-search-mcp вместе дали пять кандидатов. Две страницы прочитаны, остальные отклонены из-за тайм-аута, несовпадения сертификата и ошибки DNS. Извлечено 3 фрагмента за 43,697 с, получен русский ответ со ссылками [3] и [5]. Несуществующих ссылок не обнаружено. Проверка не оценивает истинность каждой фразы. Успешная выдача непосредственно движка Google не подтверждена. Были результаты Bing, GitHub, DuckDuckGo и Google News. Состав выдачи и скорость меняются.
+In the latest Russian run, SearXNG and free-search-mcp together yielded five candidates. Two pages were read, the rest were rejected due to a timeout, certificate mismatch, and DNS error. Extracted 3 fragments in 43.697 s, received a Russian response with links [3] and [5]. No non-existent links found. The test does not evaluate the truth of each phrase. Successful delivery directly from the Google engine has not been confirmed. There were results from Bing, GitHub, DuckDuckGo and Google News. The composition of the delivery and the speed are changing.
 
-Вручную на чистую Windows приложение не устанавливалось. Требования к uvx и собственному SearXNG приведены в [инструкции](LOCAL-WEB-SEARCH.md).
+The application was not installed manually on a clean Windows. Requirements for uvx and its own SearXNG are given in [instructions](LOCAL-WEB-SEARCH.md).
 
-Установщик desktop/release-search/KovrelonStudio-Setup.exe собран без цифровой подписи. SHA-256 0352DF3FAA9361C2597E95AC0DDB7A4829AE492A5D5CE108AECBDC38EB11E4C3
+The installer desktop/release-search/KovrelonStudio-Setup.exe was built without a digital signature. SHA-256 0352DF3FAA9361C2597E95AC0DDB7A4829AE492A5D5CE108AECBDC38EB11E4C3

@@ -47,8 +47,8 @@ export default function ModelsPage() {
         if (ev === 'start') upd({ streamId: d.streamId });
         if (ev === 'progress') upd({ status: d.status, completed: d.completed, total: d.total });
         if (ev === 'error') upd({ error: d.hint ? `${d.message} — ${d.hint}` : d.message });
-        if (ev === 'done') toast('ok', `${n}: скачано`);
-        if (ev === 'cancelled') toast('info', `${n}: загрузка отменена (Ollama продолжит с места остановки при повторе)`);
+        if (ev === 'done') toast('ok', `${n}: downloaded`);
+        if (ev === 'cancelled') toast('info', `${n}: Loading canceled (Ollama will continue where it left off when retrying)`);
       }, abort.signal);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') upd({ error: (e as Error).message });
@@ -87,20 +87,20 @@ export default function ModelsPage() {
   return (
     <div className="flex-1 overflow-y-auto bg-bg p-6">
       <div className="mx-auto max-w-6xl">
-          <Cover icon={CoverIcon} title="Модели" description="Установка, загрузка в память, параметры генерации и возможности моделей."/>
+          <Cover icon={CoverIcon} title="Models" description="Installation, loading into memory, generation parameters and model capabilities."/>
         <div className="mb-4 flex items-center gap-3">
-          <h2 className="font-semibold">На устройстве</h2>
-          <span className="text-sm text-faint">{models.length} установлено · {bytes(models.reduce((a, m) => a + m.size, 0))}</span>
+          <h2 className="font-semibold">On device</h2>
+          <span className="text-sm text-faint">{models.length} installed · {bytes(models.reduce((a, m) => a + m.size, 0))}</span>
           <div className="flex-1" />
           <div className="relative">
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
-            <input className="input w-56 pl-8" placeholder="Поиск модели…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск модели" />
+            <input className="input w-56 pl-8" placeholder="Search for a model..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Model search" />
           </div>
-          <select className="input w-36" value={capFilter} onChange={(e) => setCapFilter(e.target.value as Capability | '')} aria-label="Фильтр по возможностям">
-            <option value="">Все</option>
+          <select className="input w-36" value={capFilter} onChange={(e) => setCapFilter(e.target.value as Capability | '')} aria-label="Filter by capabilities">
+            <option value="">All</option>
             {ALL_CAPS.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-          <button className="btn" onClick={() => void refreshModels()} disabled={modelsLoading}><RefreshCw size={14} className={modelsLoading ? 'animate-spin' : ''} /> Обновить</button>
+          <button className="btn" onClick={() => void refreshModels()} disabled={modelsLoading}><RefreshCw size={14} className={modelsLoading ? 'animate-spin' : ''} /> Update</button>
         </div>
 
         <div className="card mb-4 p-4">
@@ -109,7 +109,7 @@ export default function ModelsPage() {
             <button className="btn btn-primary" disabled={!name.trim()}><Download size={14} /> {t('models.pull')}</button>
           </form>
           <div className="mt-2 text-xs text-faint">
-            Имена моделей — из библиотеки ollama.com/library (например <code>gemma3:12b</code>, <code>qwen3:8b</code>, <code>deepseek-r1:14b</code>, <code>gpt-oss:20b</code>). Для RTX 3060 12 ГБ модели до ~14B в Q4 обычно помещаются в VRAM целиком. Модели сохраняются туда, где их хранит Ollama (OLLAMA_MODELS).
+            Model names are from the ollama.com/library library (for example<code>gemma3:12b</code>, <code>qwen3:8b</code>, <code>deepseek-r1:14b</code>, <code>gpt-oss:20b</code>). For the RTX 3060, 12GB models up to ~14B in Q4 are usually placed entirely in VRAM. Models are saved where Ollama stores them (OLLAMA_MODELS).
           </div>
           {Object.values(pulls).map((p) => {
             const pct = p.total ? Math.round(((p.completed ?? 0) / p.total) * 100) : null;
@@ -138,21 +138,21 @@ export default function ModelsPage() {
           <table className="w-full text-left text-[13px]">
             <thead className="border-b border-line bg-raised text-xs text-faint">
               <tr>
-                <th className="px-4 py-2 font-medium">Модель</th>
-                <th className="px-2 py-2 font-medium">Параметры</th>
-                <th className="px-2 py-2 font-medium">Квант.</th>
+                <th className="px-4 py-2 font-medium">Model</th>
+                <th className="px-2 py-2 font-medium">Options</th>
+                <th className="px-2 py-2 font-medium">Quantum.</th>
                 <th className="px-2 py-2 font-medium">{t('models.size')}</th>
                 <th className="px-2 py-2 font-medium">{t('models.caps')}</th>
                 <th className="px-2 py-2 font-medium">{t('models.ctx')}</th>
-                <th className="px-2 py-2 font-medium">Инструменты</th>
-                <th className="px-2 py-2 font-medium">Состояние</th>
+                <th className="px-2 py-2 font-medium">Tools</th>
+                <th className="px-2 py-2 font-medium">Condition</th>
                 <th className="px-4 py-2" />
               </tr>
             </thead>
             <tbody>
               {modelsLoading && models.length === 0 && [0, 1, 2].map((i) => <tr key={i}><td colSpan={9} className="px-4 py-3"><div className="h-6 animate-pulse rounded bg-raised" /></td></tr>)}
               {!modelsLoading && models.length === 0 && !modelsError && <tr><td colSpan={9} className="px-4 py-8 text-center text-faint">{t('models.none')}</td></tr>}
-              {models.length > 0 && shown.length === 0 && <tr><td colSpan={9} className="px-4 py-6 text-center text-faint">Ничего не найдено</td></tr>}
+              {models.length > 0 && shown.length === 0 && <tr><td colSpan={9} className="px-4 py-6 text-center text-faint">Nothing found</td></tr>}
               {shown.map((m) => (
                 <tr key={m.name} className="border-b border-line-soft last:border-0 hover:bg-hover/40">
                   <td className="px-4 py-2.5">
@@ -162,7 +162,7 @@ export default function ModelsPage() {
                   <td className="px-2">{m.parameterSize ?? '—'}</td>
                   <td className="px-2">{m.quantization ?? '—'}</td>
                   <td className="px-2 tabular-nums">{bytes(m.size)}</td>
-                  <td className="px-2">{m.profile ? <CapBadges caps={m.profile.capabilities} labels /> : <span className="text-xs text-danger" title={m.profileError}>?</span>}{m.profile?.source === 'override' && <span className="ml-1 text-[10px] text-warn">вручную</span>}</td>
+                  <td className="px-2">{m.profile ? <CapBadges caps={m.profile.capabilities} labels /> : <span className="text-xs text-danger" title={m.profileError}>?</span>}{m.profile?.source === 'override' && <span className="ml-1 text-[10px] text-warn">manually</span>}</td>
                   <td className="px-2 tabular-nums">{compact(m.profile?.contextLength)}</td>
                   <td className="px-2 text-xs">
                     {(() => {
@@ -171,9 +171,9 @@ export default function ModelsPage() {
                       const v = tt ? VERDICT[tt.verdict] : null;
                       return (
                         <div className="flex items-center gap-1">
-                          {v ? <span className={v.cls} title={`${v.hint}${tt.error ? `\n${tt.error}` : ''}\n${tt.rounds} шаг(ов), ${(tt.ms / 1000).toFixed(1)} с`}>{v.label}{stale ? ' (модель обновлена)' : ''}</span> : <span className="text-faint">{m.profile?.capabilities.includes('tools') ? 'не проверено' : 'нет'}</span>}
+                          {v ? <span className={v.cls} title={`${v.hint}${tt.error ? `\n${tt.error}` : ''}\n${tt.rounds} step(s), ${(tt.ms / 1000).toFixed(1)} with`}>{v.label}{stale ? ' (model updated)' : ''}</span> : <span className="text-faint">{m.profile?.capabilities.includes('tools') ? 'not verified' : 'no'}</span>}
                           {m.profile?.capabilities.includes('tools') && (
-                            <button className="icon-btn" disabled={busy !== null} title="Проверить инструменты: модель должна реально создать и прочитать файл во временной папке" onClick={() => act(`tt:${m.name}`, () => api.toolTest(m.name).then((r) => toast(r.verdict === 'reliable' || r.verdict === 'adapter' ? 'ok' : 'error', `${m.name}: ${VERDICT[r.verdict]?.label ?? r.verdict}`)))}>
+                            <button className="icon-btn" disabled={busy !== null} title="Check tools: the model should actually create and read the file in the temporary folder" onClick={() => act(`tt:${m.name}`, () => api.toolTest(m.name).then((r) => toast(r.verdict === 'reliable' || r.verdict === 'adapter' ? 'ok' : 'error', `${m.name}: ${VERDICT[r.verdict]?.label ?? r.verdict}`)))}>
                               <Wrench size={13} className={busy === `tt:${m.name}` ? 'animate-pulse text-accent' : ''} />
                             </button>
                           )}
@@ -185,15 +185,15 @@ export default function ModelsPage() {
                     {m.loaded ? (
                       <span className="text-xs"><span className="text-ok">● {t('models.loaded')}</span><br /><span className="text-faint">GPU {m.loaded.gpuPercent}% · {bytes(m.loaded.sizeInMemory)}</span></span>
                     ) : (
-                      <span className="text-xs text-faint">на диске</span>
+                      <span className="text-xs text-faint">on disk</span>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 text-right">
-                    <button className="icon-btn" title="Подробнее / возможности" onClick={() => setDetails(m.name)}><Info size={14} /></button>
+                    <button className="icon-btn" title="More details/opportunities" onClick={() => setDetails(m.name)}><Info size={14} /></button>
                     {m.loaded ? (
                       <button className="icon-btn" disabled={busy !== null} title={t('models.unload')} onClick={() => act(`un:${m.name}`, () => api.unload(m.name))}><Power size={14} /></button>
                     ) : (
-                      <button className="icon-btn" disabled={busy !== null || !m.profile?.capabilities.includes('completion')} title={t('models.load')} onClick={() => act(`ld:${m.name}`, () => api.load(m.name).then((r) => toast('ok', `${m.name}: загружена за ${(r.loadMs / 1000).toFixed(1)} с`)))}><Play size={14} /></button>
+                      <button className="icon-btn" disabled={busy !== null || !m.profile?.capabilities.includes('completion')} title={t('models.load')} onClick={() => act(`ld:${m.name}`, () => api.load(m.name).then((r) => toast('ok', `${m.name}: loaded for ${(r.loadMs / 1000).toFixed(1)} with`)))}><Play size={14} /></button>
                     )}
                     <button className="icon-btn hover:text-danger" disabled={busy !== null} title={t('models.delete')} onClick={() => del(m)}><Trash2 size={14} /></button>
                   </td>
@@ -202,7 +202,7 @@ export default function ModelsPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-faint">«GPU %» — доля памяти модели, размещённая в VRAM (из /api/ps). Это не загрузка видеокарты.</p>
+        <p className="mt-3 text-xs text-faint">“GPU %” is the share of model memory located in VRAM (from /api/ps). This is not a video card download.</p>
         <StorageCard />
       </div>
       {details && <ModelDetails name={details} onClose={() => setDetails(null)} />}
@@ -236,7 +236,7 @@ function ModelDetails({ name, onClose }: { name: string; onClose(): void }) {
         <div className="mb-3 flex items-center gap-2"><Settings2 size={16} className="text-accent" /><h2 className="font-semibold">{name}</h2><div className="flex-1" /><button className="icon-btn" onClick={onClose}><X size={16} /></button></div>
         {!data ? <div className="text-faint">…</div> : (
           <>
-            <div className="label mb-1">{t('models.caps')} <span className="normal-case text-faint">— источник: {data.profile.source === 'ollama' ? 'Ollama (/api/show)' : data.profile.source === 'override' ? 'переопределено вами' : 'эвристика'}</span></div>
+            <div className="label mb-1">{t('models.caps')} <span className="normal-case text-faint">- source: {data.profile.source === 'ollama' ? 'Ollama (/api/show)' : data.profile.source === 'override' ? 'overridden by you' : 'heuristics'}</span></div>
             <div className="mb-2 flex flex-wrap gap-3">
               {ALL_CAPS.map((c) => (
                 <label key={c} className="flex items-center gap-1.5 text-sm">
@@ -248,20 +248,20 @@ function ModelDetails({ name, onClose }: { name: string; onClose(): void }) {
               <button className="btn btn-primary" onClick={() => save(caps)}>{t('models.override')}</button>
               <button className="btn" disabled={!data.override} onClick={() => save(null)}>{t('models.reset')}</button>
             </div>
-            <p className="mb-4 text-xs text-faint">Переопределение нужно, если Ollama ошибается. Если включить vision для модели без vision-энкодера, Ollama вернёт ошибку — Kovrelon её покажет, а не выдумает ответ.</p>
+            <p className="mb-4 text-xs text-faint">An override is needed if Ollama is wrong. If you enable vision for a model without a vision encoder, Ollama will return an error - Kovrelon will show it, and not invent an answer.</p>
             <Probes name={name} />
             <ModelDefaults name={name} />
-            <div className="label mb-1">Сведения</div>
+            <div className="label mb-1">Information</div>
             <div className="mb-3 grid grid-cols-2 gap-x-4 text-xs">
-              <span className="text-muted">Архитектура</span><span>{data.profile.architecture ?? '—'}</span>
-              <span className="text-muted">Параметров</span><span>{data.profile.parameterCount ? `${(data.profile.parameterCount / 1e9).toFixed(2)} B` : '—'}</span>
-              <span className="text-muted">Макс. контекст</span><span>{data.profile.contextLength ?? '—'}</span>
+              <span className="text-muted">Architecture</span><span>{data.profile.architecture ?? '—'}</span>
+              <span className="text-muted">Parameters</span><span>{data.profile.parameterCount ? `${(data.profile.parameterCount / 1e9).toFixed(2)} B` : '—'}</span>
+              <span className="text-muted">Max. context</span><span>{data.profile.contextLength ?? '—'}</span>
               <span className="text-muted">Reasoning</span><span>{data.profile.thinkStyle}</span>
-              <span className="text-muted">Семейство</span><span>{String((data.show.details as { family?: string } | undefined)?.family ?? '—')}</span>
-              <span className="text-muted">Квантование</span><span>{String((data.show.details as { quantization_level?: string } | undefined)?.quantization_level ?? '—')}</span>
+              <span className="text-muted">Family</span><span>{String((data.show.details as { family?: string } | undefined)?.family ?? '—')}</span>
+              <span className="text-muted">Quantization</span><span>{String((data.show.details as { quantization_level?: string } | undefined)?.quantization_level ?? '—')}</span>
             </div>
-            {params && (<><div className="label mb-1">Параметры Modelfile</div><pre className="mb-3 overflow-x-auto rounded-md bg-code p-2 font-mono text-xs">{params}</pre></>)}
-            {typeof data.show.template === 'string' && (<><div className="label mb-1">Шаблон</div><pre className="max-h-48 overflow-auto rounded-md bg-code p-2 font-mono text-[11px] text-muted">{data.show.template as string}</pre></>)}
+            {params && (<><div className="label mb-1">Modelfile parameters</div><pre className="mb-3 overflow-x-auto rounded-md bg-code p-2 font-mono text-xs">{params}</pre></>)}
+            {typeof data.show.template === 'string' && (<><div className="label mb-1">Template</div><pre className="max-h-48 overflow-auto rounded-md bg-code p-2 font-mono text-[11px] text-muted">{data.show.template as string}</pre></>)}
           </>
         )}
       </div>
@@ -279,7 +279,7 @@ function StorageCard() {
   useEffect(() => void load(), []);
   if (!st) return null;
   const change = async () => {
-    const ok = await confirmDialog({ title: 'Сменить папку моделей Ollama?', body: `Kovrelon выполнит «setx OLLAMA_MODELS ${path}» для вашего пользователя Windows. Скачанные модели не переносятся. После этого Ollama нужно перезапустить вручную.`, okLabel: 'Выполнить setx' });
+    const ok = await confirmDialog({ title: 'Change Ollama models folder?', body: `Kovrelon will execute “setx OLLAMA_MODELS ${path}» for your Windows user. Downloaded models are not transferred. After this, Ollama needs to be restarted manually.`, okLabel: 'Execute setx' });
     if (!ok) return;
     try {
       const r = await api.setModelStorage(path.trim());
@@ -291,27 +291,27 @@ function StorageCard() {
   };
   return (
     <div className="card mt-4 space-y-2 p-4 text-sm">
-      <div className="font-medium">Где хранятся модели</div>
-      <div className="font-mono text-xs">{st.dir} <span className="font-sans text-faint">({st.source === 'env' ? 'из OLLAMA_MODELS' : 'папка по умолчанию'})</span></div>
+      <div className="font-medium">Where are the models stored?</div>
+      <div className="font-mono text-xs">{st.dir} <span className="font-sans text-faint">({st.source === 'env' ? 'from OLLAMA_MODELS' : 'default folder'})</span></div>
       <div className="text-xs text-muted">
-        {st.usage ? `Занято: ${bytes(st.usage.bytes)} в ${st.usage.files}${st.usage.truncated ? '+' : ''} файлах` : 'Папка не найдена'}
-        {st.freeBytes != null && ` · свободно на диске: ${bytes(st.freeBytes)}`}
+        {st.usage ? `Busy: ${bytes(st.usage.bytes)} in ${st.usage.files}${st.usage.truncated ? '+' : ''} files` : 'Folder not found'}
+        {st.freeBytes != null && ` free on disk: ${bytes(st.freeBytes)}`}
       </div>
-      {st.userValue && st.userValue !== st.dir && <div className="text-xs text-warn">Для пользователя Windows задано {st.userValue}; это применится после перезапуска Ollama и Kovrelon.</div>}
+      {st.userValue && st.userValue !== st.dir && <div className="text-xs text-warn">Set for Windows user {st.userValue}; this will apply after restarting Ollama and Kovrelon.</div>}
       <p className="text-xs text-faint">{st.note}</p>
       {st.canChange ? (
         <div className="flex gap-2">
-          <input className="input flex-1 font-mono text-xs" value={path} onChange={(e) => setPath(e.target.value)} placeholder="D:\\Ollama\\Models" aria-label="Новая папка моделей" />
-          <button className="btn" disabled={!path.trim() || path.trim() === st.dir} onClick={change}>Сменить…</button>
+          <input className="input flex-1 font-mono text-xs" value={path} onChange={(e) => setPath(e.target.value)} placeholder="D:\\Ollama\\Models" aria-label="New models folder" />
+          <button className="btn" disabled={!path.trim() || path.trim() === st.dir} onClick={change}>Change...</button>
         </div>
-      ) : <p className="text-xs text-faint">Сменить папку отсюда можно только в Windows.</p>}
+      ) : <p className="text-xs text-faint">You can change the folder from here only in Windows.</p>}
       {next && <div className="rounded-md border border-warn/40 bg-warn/10 p-2 text-xs">{next}</div>}
     </div>
   );
 }
 
-const PROBE_LABEL = { vision: 'Зрение', thinking: 'Рассуждение', tools: 'Инструменты' } as const;
-const PROBE_STATUS = { pass: { t: 'работает', c: 'text-ok' }, fail: { t: 'не работает', c: 'text-danger' }, error: { t: 'ошибка', c: 'text-danger' }, skipped: { t: 'не заявлено', c: 'text-faint' } } as const;
+const PROBE_LABEL = { vision: 'Vision', thinking: 'Reasoning', tools: 'Tools' } as const;
+const PROBE_STATUS = { pass: { t: 'works', c: 'text-ok' }, fail: { t: 'doesn\'t work', c: 'text-danger' }, error: { t: 'error', c: 'text-danger' }, skipped: { t: 'not stated', c: 'text-faint' } } as const;
 
 /** Phase 69: real requests that check the declared capabilities (a red test image, think:true, one tool). */
 function Probes({ name }: { name: string }) {
@@ -333,19 +333,19 @@ function Probes({ name }: { name: string }) {
   return (
     <div className="mb-4">
       <div className="mb-1 flex items-center gap-2">
-        <div className="label">Проверка возможностей</div>
+        <div className="label">Checking capabilities</div>
         <div className="flex-1" />
-        <button className="btn text-xs" disabled={busy} onClick={run}>{busy ? 'Проверяю… (модель загрузится)' : rep ? 'Проверить снова' : 'Проверить'}</button>
+        <button className="btn text-xs" disabled={busy} onClick={run}>{busy ? 'I\'m checking... (the model will load)' : rep ? 'Check again' : 'Check'}</button>
       </div>
-      {!rep && <p className="text-xs text-faint">Не проверялось. Проверка отправляет модели три коротких запроса: красную картинку, задачу с think:true и вызов одного инструмента.</p>}
+      {!rep && <p className="text-xs text-faint">Not checked. The check sends three short requests to the model: a red picture, a task with think:true, and a call to one tool.</p>}
       {rep && (
         <div className="space-y-1 text-xs">
-          {rep.digest !== digest && <div className="text-warn">Модель изменилась после проверки — результат может быть устаревшим.</div>}
+          {rep.digest !== digest && <div className="text-warn">The model has changed since the test - the result may be out of date.</div>}
           {rep.results.map((r) => (
             <div key={r.id} className="flex gap-2">
               <span className="w-24 shrink-0 text-muted">{PROBE_LABEL[r.id]}</span>
               <span className={`w-24 shrink-0 ${PROBE_STATUS[r.status].c}`}>{PROBE_STATUS[r.status].t}</span>
-              <span className="min-w-0 flex-1 text-faint">{r.detail}{r.ms ? ` · ${(r.ms / 1000).toFixed(1)} с` : ''}</span>
+              <span className="min-w-0 flex-1 text-faint">{r.detail}{r.ms ? ` · ${(r.ms / 1000).toFixed(1)} with` : ''}</span>
             </div>
           ))}
         </div>
@@ -373,14 +373,14 @@ function ModelDefaults({ name }: { name: string }) {
       const clean = opts ? Object.fromEntries(Object.entries(opts).filter(([, x]) => (typeof x === 'number' && Number.isFinite(x)) || (typeof x === 'string' && x))) : null;
       await api.setModelDefaults(name, clean && Object.keys(clean).length ? clean : null);
       await refreshModels();
-      toast('ok', 'Умолчания модели сохранены');
+      toast('ok', 'Model defaults preserved');
     } catch (e) {
       toast('error', (e as Error).message);
     }
   };
   return (
     <div className="mb-4">
-      <div className="label mb-1">Параметры по умолчанию для этой модели</div>
+      <div className="label mb-1">Default settings for this model</div>
       <div className="grid grid-cols-3 gap-2">
         {DEF_FIELDS.map((f) => (
           <label key={f.k} className="text-xs text-muted">
@@ -389,16 +389,15 @@ function ModelDefaults({ name }: { name: string }) {
           </label>
         ))}
         <label className="text-xs text-muted">
-          Уровень рассуждения
-          <select className="input mt-0.5" value={(v.reasoning as string) ?? ''} onChange={(e) => setV({ ...v, reasoning: e.target.value || undefined })}>
-            <option value="">как у модели</option>
-            <option value="off">Выкл.</option><option value="low">Низкий</option><option value="medium">Средний ★</option><option value="high">Высокий</option><option value="ultra">Сверхвысокий</option><option value="max">Максимальный</option>
+          Level of reasoning<select className="input mt-0.5" value={(v.reasoning as string) ?? ''} onChange={(e) => setV({ ...v, reasoning: e.target.value || undefined })}>
+            <option value="">like the model</option>
+            <option value="off">Off</option><option value="low">Low</option><option value="medium">Average ★</option><option value="high">High</option><option value="ultra">Extra high</option><option value="max">Maximum</option>
           </select>
         </label>
       </div>
       <div className="mt-2 flex gap-2">
-        <button className="btn btn-primary" onClick={() => save(v)}>Сохранить умолчания</button>
-        <button className="btn" onClick={() => (setV({}), save(null))}>Сбросить к Ollama</button>
+        <button className="btn btn-primary" onClick={() => save(v)}>Save defaults</button>
+        <button className="btn" onClick={() => (setV({}), save(null))}>Reset to Ollama</button>
       </div>
     </div>
   );

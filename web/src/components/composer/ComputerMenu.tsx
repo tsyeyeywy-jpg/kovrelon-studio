@@ -16,7 +16,7 @@ export function ComputerMenu() {
       title={`Computer Use: ${CU_MODES.find((m) => m.id === mode)?.title}`}
       label="Computer Use"
       width={380}
-      trigger={<><I size={15} className={on ? 'text-cyan' : ''} />{!on && <span className="hidden xl:inline">Computer Use</span>}{on && <span className="hidden text-[11.5px] 2xl:inline">{mode === 'observe' ? 'Наблюдение' : mode === 'assist' ? 'Помощь' : 'Задача'}</span>}</>}
+      trigger={<><I size={15} className={on ? 'text-cyan' : ''} />{!on && <span className="hidden xl:inline">Computer Use</span>}{on && <span className="hidden text-[11.5px] 2xl:inline">{mode === 'observe' ? 'Observation' : mode === 'assist' ? 'Help' : 'Task'}</span>}</>}
     >
       {(close) => (
         <div>
@@ -29,12 +29,12 @@ export function ComputerMenu() {
           ))}
           {on && (
             <div className="mt-1 border-t border-line-soft px-2.5 pb-1 pt-2">
-              <div className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-faint">Разрешённые приложения</div>
+              <div className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-faint">Allowed applications</div>
               <AppPicker />
             </div>
           )}
           <div className="mt-1 border-t border-line-soft px-1.5 pt-1.5">
-            <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('computer'), close())}><Settings2 size={12} /> Лимиты, снимки, история</button>
+            <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('computer'), close())}><Settings2 size={12} /> Limits, pictures, history</button>
           </div>
         </div>
       )}

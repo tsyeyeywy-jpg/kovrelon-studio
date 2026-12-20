@@ -68,29 +68,29 @@ export function TerminalPanel({ ws, roots, height = 240 }: { ws: WsRef; roots?: 
     <div className="flex flex-col border-t border-line bg-panel" style={{ height }}>
       <div className="flex items-center gap-2 border-b border-line px-2 py-1 text-xs">
         <TerminalSquare size={13} className="text-cyan" />
-        {roots ? <select aria-label="Рабочая папка терминала" className="input min-w-0 truncate py-0.5 text-xs" value={root?.id ?? ''} onChange={(e) => setRootId(e.target.value)}>
+        {roots ? <select aria-label="Terminal working folder" className="input min-w-0 truncate py-0.5 text-xs" value={root?.id ?? ''} onChange={(e) => setRootId(e.target.value)}>
           {roots.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-        </select> : <span className="font-medium">Терминал</span>}
-        <select className="input w-auto py-0.5 text-xs" value={shell} onChange={(e) => setShell(e.target.value as TermProcess['shell'])} aria-label="Оболочка">
+        </select> : <span className="font-medium">Terminal</span>}
+        <select className="input w-auto py-0.5 text-xs" value={shell} onChange={(e) => setShell(e.target.value as TermProcess['shell'])} aria-label="Shell">
           {shells.map((s) => <option key={s} value={s}>{s === 'powershell' ? 'Windows PowerShell' : s === 'pwsh' ? 'PowerShell 7' : s === 'cmd' ? 'CMD' : 'sh'}</option>)}
         </select>
-        <span className="text-faint">одна строка = одна команда, в папке рабочей области</span>
+        <span className="text-faint">one line = one command, in the workspace folder</span>
         <div className="flex-1" />
-        <button className="icon-btn" title="Очистить" onClick={() => setRuns((rs) => rs.filter((r) => r.info.status === 'running'))}><Trash2 size={12} /></button>
+        <button className="icon-btn" title="Clear" onClick={() => setRuns((rs) => rs.filter((r) => r.info.status === 'running'))}><Trash2 size={12} /></button>
       </div>
       <div ref={outRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-2 font-mono text-[12px] leading-5">
-        {!runs.length && <div className="text-faint">Введите команду ниже, например <code>dir</code>, <code>npm test</code> или <code>cmake --build build</code>.</div>}
+        {!runs.length && <div className="text-faint">Enter the command below, for example <code>dir</code>, <code>npm test</code> or <code>cmake --build build</code>.</div>}
         {runs.map((r) => (
           <div key={r.info.id} className="mb-2">
             <div className="flex items-center gap-2 text-cyan">
               <span>{r.info.shell}&gt; {r.info.command}</span>
-              {r.info.status === 'running' && <button className="flex items-center gap-1 text-[11px] text-danger" onClick={() => api.termStop(r.info.id)}><Square size={10} className="fill-current" /> стоп</button>}
+              {r.info.status === 'running' && <button className="flex items-center gap-1 text-[11px] text-danger" onClick={() => api.termStop(r.info.id)}><Square size={10} className="fill-current" /> stop</button>}
             </div>
             <pre className="whitespace-pre-wrap break-words">{r.out.filter((o) => !(o.stream === 'system' && /^\s*\[(код выхода|остановлено)/.test(o.text))).map((o, i) => <span key={i} className={o.stream === 'stderr' ? 'text-danger' : o.stream === 'system' ? 'text-faint' : ''}>{o.text}</span>)}</pre>
             {r.info.status !== 'running' && (
               <div className={`text-[11px] ${r.info.code === 0 ? 'text-ok' : 'text-warn'}`}>
-                {r.info.status === 'killed' ? 'остановлено' : r.info.status === 'failed' ? `не запустилось: ${r.info.error ?? ''}` : `код выхода ${r.info.code}`}
-                {r.info.endedAt ? ` · ${((r.info.endedAt - r.info.startedAt) / 1000).toFixed(1)} с` : ''}
+                {r.info.status === 'killed' ? 'stopped' : r.info.status === 'failed' ? `didn't start: ${r.info.error ?? ''}` : `exit code ${r.info.code}`}
+                {r.info.endedAt ? ` · ${((r.info.endedAt - r.info.startedAt) / 1000).toFixed(1)} with` : ''}
               </div>
             )}
           </div>
@@ -106,11 +106,11 @@ export function TerminalPanel({ ws, roots, height = 240 }: { ws: WsRef; roots?: 
             if (e.key === 'ArrowUp' && hist.length) (e.preventDefault(), setHi((i) => Math.min(hist.length - 1, i + 1)), setCmd(hist[Math.min(hist.length - 1, hi + 1)]!));
             if (e.key === 'ArrowDown') (e.preventDefault(), setHi((i) => Math.max(-1, i - 1)), setCmd(hi - 1 >= 0 ? hist[hi - 1]! : ''));
           }}
-          placeholder="команда…"
-          aria-label="Команда терминала"
+          placeholder="team..."
+          aria-label="Terminal command"
           spellCheck={false}
         />
-        <button className="icon-btn" disabled={!cmd.trim() || !shell} title="Выполнить (Enter)"><Play size={13} /></button>
+        <button className="icon-btn" disabled={!cmd.trim() || !shell} title="Run (Enter)"><Play size={13} /></button>
       </form>
     </div>
   );

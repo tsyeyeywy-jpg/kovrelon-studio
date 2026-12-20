@@ -1,27 +1,27 @@
-# Веб-поиск без ключей для Ollama
+# Keyless web search for Ollama
 
-## Первое включение
+## First start
 
-1. Выберите установленную локальную модель Ollama. В новом чате поиск по умолчанию выключен.
-2. Включите переключатель «Веб-поиск» в поле ввода. При первом включении подтвердите сетевой доступ. В меню с глобусом можно выбрать автоматический поиск, поиск для каждого сообщения, документацию или глубокое исследование.
-3. Для автозапуска нужен [uv](https://docs.astral.sh/uv/getting-started/installation/) с доступной в PATH командой `uvx`. Если uv установлен при открытом приложении, перезапустите Kovrelon. Отдельный ключ Google не нужен.
-4. В настройках веб-поиска выберите «SearXNG · локально». Это стандартный выбор для нового профиля. Для старого профиля с настроенным провайдером проверьте выбор вручную. Сохранённые настройки других провайдеров остаются доступны.
-5. Нажмите «Проверить настоящим запросом» или задайте вопрос в чате. Раскройте «Поиск → Источники → Извлечение» под ответом. В карточке указаны запросы, движки, прочитанные и недоступные страницы, время и количество отобранных фрагментов.
+1. Select your installed local Ollama model. In the new chat, search is disabled by default.
+2. Turn on the "Web Search" switch in the input field. When you turn it on for the first time, confirm network access. From the globe menu, you can select automatic search, per-post search, documentation, or deep dive.
+3. For autorun you need [uv](https://docs.astral.sh/uv/getting-started/installation/) with the `uvx` command available in PATH. If uv is installed while the application is open, restart Kovrelon. A separate Google key is not needed.
+4. In the web search settings, select "SearXNG · Locally". This is the default choice for a new profile. For an old profile with a configured provider, check the selection manually. Saved settings from other providers remain available.
+5. Click “Check with this request” or ask a question in the chat. Expand “Search → Sources → Retrieval” under the answer. The card shows requests, engines, read and unavailable pages, time and number of selected fragments.
 
-Локально работают процесс поиска, чтение и отбор текста, кэш и выбранная локальная модель. Для самого поиска требуется интернет. Внешние поисковики получают публичные запросы, а сайты видят обращения к страницам. Вопрос используется целиком и в сокращённом варианте. Не вводите в этом режиме личные сведения и закрытые данные проекта. Вложения, память, история диалога и файлы проекта в запросы не добавляются. Проверка отклоняет многострочный текст, распространённые секреты и пути, но не распознаёт все конфиденциальные данные. В режиме агента включите отдельный флажок веб-поиска и проверяйте аргументы каждого вызова перед подтверждением.
+The search process, text reading and selection, the cache and the selected local model operate locally. The search itself requires the Internet. External search engines receive public requests, and sites see hits to pages. The question is used in its entirety and in an abbreviated version. Do not enter personal information or proprietary project data in this mode. Attachments, memory, conversation history, and project files are not added to requests. The check rejects multiline text, shared secrets, and paths, but does not recognize all sensitive data. In agent mode, enable a separate web search checkbox and check the arguments of each call before confirming.
 
-## Как запускается поиск
+## How the search is started
 
-Встроенный режим по адресу `http://127.0.0.1:11888` сначала проверяет `/healthz`. Если служба отсутствует, клиент MCP запускает через stdio закреплённый пакет. Первая загрузка Python и пакетов может занять больше времени. Установщик не содержит копии Python или uv.
+The built-in mode at `http://127.0.0.1:11888` first checks `/healthz`. If the service is missing, the MCP client runs the pinned package via stdio. It may take longer to download Python and packages for the first time. The installer does not contain a copy of Python or uv.
 
 ```text
 uvx --python 3.12 easy-searxng-mcp-server==2026.11.30.0 --embedded --sxng-host 127.0.0.1 --sxng-port 11888
 uvx --python 3.12 free-search-mcp==0.18.2
 ```
 
-Второй процесс используется при сбое SearXNG, отсутствии результатов или совпадений по теме. Поиск через MCP ограничен движками DuckDuckGo, Mojeek, Bing и Google News. Состав фактической выдачи зависит от сети и доступности движков. Kovrelon закрывает свои MCP-подключения после пяти минут простоя и при остановке сервера. Внешний сервер остаётся под управлением пользователя.
+The second process is used when SearXNG fails or there are no results or topic matches. Search through MCP is limited to DuckDuckGo, Mojeek, Bing and Google News engines. The composition of the actual output depends on the network and the availability of engines. Kovrelon closes its MCP connections after five minutes of inactivity and when the server is stopped. The external server remains under user control.
 
-Если уже работает SearXNG в Docker, задайте его локальный адрес, например `http://127.0.0.1:8080`. Поддерживается только локальный HTTP-сервер. В основном режиме пакет включает JSON автоматически. На своём сервере проверьте раздел `search` в `settings.yml` и перезапустите его после изменения.
+If SearXNG is already running in Docker, set it to a local address, for example `http://127.0.0.1:8080`. Only local HTTP server is supported. In main mode, the package includes JSON automatically. On your server, check the `search` section in `settings.yml` and restart it after the change.
 
 ```yaml
 use_default_settings: true
@@ -29,19 +29,19 @@ search:
   formats: [html, json]
 ```
 
-Запрос к [SearXNG Search API](https://docs.searxng.org/dev/search_api.html) использует `/search?q=…&format=json` с выбором Google, Bing, DuckDuckGo, Wikipedia и GitHub. HTTP 403 возможен при недоступном JSON. Google может ограничивать запросы. Результат с пометкой Bing или DuckDuckGo нельзя считать полученным из Google. Отдельная прежняя кнопка «Google в браузере» открывает страницу вручную и не участвует в автоматическом поиске.
+A query to [SearXNG Search API](https://docs.searxng.org/dev/search_api.html) uses `/search?q=…&format=json` with a selection of Google, Bing, DuckDuckGo, Wikipedia and GitHub. HTTP 403 is possible when JSON is not available. Google may limit queries. A result labeled Bing or DuckDuckGo cannot be considered to come from Google. The separate former “Google in the browser” button opens the page manually and does not participate in automatic searches.
 
-## Данные и лимиты
+## Data and limits
 
-- `web_search(query, max_results=5)` выдаёт массив с полями `title`, `url`, `content` и `engine`. Максимум 10 результатов, 500 символов на сниппет. Удаляются дубли с трекерами и фрагментами URL. На приложение действует лимит 10 поисковых запросов за скользящую минуту. Один запрос может обратиться и к резервному серверу.
-- `web_fetch(url)` возвращает заголовок, конечный URL и текст. Общий загрузчик проверяет публичные адреса, DNS и каждый переход, закрепляет проверенный IP для соединения, проверяет TLS и учитывает robots.txt. Сторонний MCP fetch не получает произвольные URL. Используется собственный загрузчик для обоих источников выдачи. Он не запускает JavaScript, не принимает cookies браузера и не обходит CAPTCHA. Доступны обычные порты HTTP(S). До пяти одновременных загрузок, максимум 4 МБ на ответ, четыре перенаправления, 15 секунд на чтение страницы.
-- При включённой истории локальный SQLite хранит до 128 страниц. В течение 15 минут возможна выдача из кэша. Просроченные записи удаляются при следующих записях. «Удалить историю» очищает запросы и кэш, сохраняя сообщения в чатах. Сторонние процессы могут иметь собственные журналы.
-- `research.fetchLimit` задаёт длину страницы в символах от 1 000 до 40 000, стандартно 12 000. `research.evidenceBudget` задаёт приблизительный предел контекста от 256 до 8 000 токенов, стандартно 2 000. Для расчёта используется три символа на токен с дополнительным ограничением по контексту модели.
-- Обычный режим планирует два запроса и читает три страницы. При нехватке фрагментов читает ещё до двух. Глубокий режим планирует три запроса и читает до пяти страниц. Тексты ранжируются по совпадениям слов, учитываются тип источника, язык и разнообразие сайтов.
-- В режиме локального поиска Ollama получает только вопрос, фрагменты и правила ответа без инструментов. Номера из структурированного ответа сопоставляются с URL прочитанных страниц, вошедших в контекст. Черновик не транслируется до проверки. `NO_DATA` означает отсутствие достаточной опоры либо непригодные ссылки или структуру ответа. `BLOCKED: search failed` означает отсутствие пригодных фрагментов. Проверка URL не доказывает истинность утверждений.
-- Для работы без передачи фрагментов облачным моделям выбирайте локальную Ollama. При явном выборе внешнего провайдера модели запрос и отобранный текст обрабатываются этим провайдером. Внешние модели не обязаны поддерживать JSON-схему Ollama.
+- `web_search(query, max_results=5)` produces an array with the fields `title`, `url`, `content` and `engine`. Maximum 10 results, 500 characters per snippet. Duplicates with trackers and URL fragments are deleted. The app is limited to 10 search queries per rolling minute. One request can also be sent to the backup server.
+- `web_fetch(url)` returns title, final URL and text. The general loader checks public addresses, DNS and each hop, assigns a verified IP to the connection, checks TLS and takes robots.txt into account. Third party MCP fetch does not fetch arbitrary URLs. A custom loader is used for both issuance sources. It does not run JavaScript, does not accept browser cookies, and does not bypass CAPTCHA. Regular HTTP(S) ports are available. Up to five simultaneous downloads, maximum 4 MB per response, four redirects, 15 seconds to read the page.
+- When history is enabled, local SQLite stores up to 128 pages. Distribution from the cache is possible within 15 minutes. Overdue entries are deleted at the next entry. "Delete History" clears requests and cache, saving messages in chats. Third party processes can have their own logs.
+- `research.fetchLimit` sets the page length in characters from 1,000 to 40,000, standard 12,000. `research.evidenceBudget` sets the approximate context limit from 256 to 8,000 tokens, standard 2,000. Three characters per token are used for calculation with an additional limitation on the model context.
+- Normal mode schedules two queries and reads three pages. If there are not enough fragments, he reads up to two more. Deep mode schedules three queries and reads up to five pages. Texts are ranked based on word matches, taking into account the type of source, language and variety of sites.
+- In local search mode, Ollama retrieves only the question, fragments and answer rules without tools. Numbers from the structured response are compared with the URLs of the pages read that were included in the context. The draft is not broadcast until it is reviewed. `NO_DATA` means insufficient support or unusable links or response structure. `BLOCKED: search failed` means no usable fragments. Checking the URL does not prove the truth of the statements.
+- To work without transferring fragments to cloud models, choose local Ollama. When you explicitly select an external model provider, the query and selected text are processed by that provider. External models are not required to support the Ollama JSON schema.
 
-## Проверка
+## Check
 
 ```powershell
 npm.cmd run typecheck
@@ -50,6 +50,6 @@ npm.cmd test
 .\BUILD_STUDIO.ps1 -LocalSearch
 ```
 
-Для отдельного сетевого теста после сборки запустите `node scripts/check-local-search.mjs`. Он проверяет чтение страниц и резервный MCP по публичному запросу об Ollama. Используется временная база, скрипт не вызывает модель.
+For a separate post-build network test, run `node scripts/check-local-search.mjs`. It checks page reads and backup MCP against a public request for Ollama. A time base is used, the script does not call the model.
 
-Сборка для Windows записывается в `desktop/release-search`. Подробности проверок находятся в [TEST-RESULTS.md](TEST-RESULTS.md).
+The Windows build is written to `desktop/release-search`. Details of the tests are in [TEST-RESULTS.md](TEST-RESULTS.md).

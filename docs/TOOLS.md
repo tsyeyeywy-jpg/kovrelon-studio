@@ -1,63 +1,63 @@
-# Инструменты моделей (файлы, документы, команды)
+# Model tools (files, documents, commands)
 
-В Kovrelon 0.6 модель в обычном чате может **на самом деле** создавать и менять файлы. Это не текст «я создал файл»: каждый вызов проходит проверку, выполняется на диске, а модель получает настоящий результат.
+In Kovrelon 0.6, a model in regular chat can **actually** create and change files. This is not the text "I created a file": each call is checked, executed on disk, and the model gets the real result.
 
-## Как это устроено
+## How it works
 
-1. **Обнаружение моделей.** Список берётся из Ollama (`/api/tags`) каждые 30 секунд, пока окно открыто, и при возврате в окно. Новая модель появляется сама, Kovrelon показывает уведомление.
-2. **Возможности модели** — из `/api/show` (поле `capabilities`, `model_info`, шаблон). Имена моделей нигде не захардкожены: если Ollama говорит `tools`, модель получает инструменты; `vision` — получает изображения; `thinking` — получает управление рассуждением. Размер контекста — из `model_info.*.context_length`.
-3. **Нативный вызов инструментов.** Определения уходят в поле `tools` запроса `/api/chat`. Ответ модели (`tool_calls`) проверяется схемой zod, затем выполняется, а результат возвращается модели сообщением `role: tool`. Цикл продолжается до ответа без вызовов, остановки пользователем или лимита шагов (по умолчанию 25).
-4. **Адаптер совместимости.** Некоторые модели пишут вызов текстом (`<tool_call>…</tool_call>`, `<function=…>`, `[TOOL_CALLS]`, `<|python_tag|>`, JSON). Kovrelon распознаёт эти форматы, принимает только предложенные имена инструментов и помечает шаг как «через адаптер».
-5. **Ручной режим.** Если у модели нет `tools`, инструменты не отправляются, и это честно сказано в ответе. Код из ответа можно сохранить кнопкой «Сохранить в файл» под блоком кода.
+1. **Model detection.** The list is taken from Ollama (`/api/tags`) every 30 seconds while the window is open and when returning to the window. The new model appears on its own, Kovrelon shows a notification.
+2. **Model capabilities** - from `/api/show` (field `capabilities`, `model_info`, template). Model names are not hardcoded anywhere: if Ollama says `tools`, the model gets tools; `vision` - receives images; `thinking` - Gets reasoning control. The context size is from `model_info.*.context_length`.
+3. **Native call of tools.** Definitions go into the `tools` field of the `/api/chat` request. The model's response (`tool_calls`) is checked by the zod schema, then executed, and the result is returned to the model as message `role: tool`. The loop continues until no calls are answered, the user stops, or the step limit (default is 25).
+4. **Compatibility adapter.** Some models write the call as text (`<tool_call>…</tool_call>`, `<function=…>`, `[TOOL_CALLS]`, `<|python_tag|>`, JSON). Kovrelon recognizes these formats, accepts only the suggested tool names, and marks the step as “via adapter.”
+5. **Manual mode.** If the model does not have `tools`, the tools are not sent, and this is honestly stated in the answer. The code from the answer can be saved with the “Save to file” button under the code block.
 
-## Проверка надёжности
+## Reliability check
 
-На странице «Модели» кнопка 🔧 запускает тест: во временной папке модель должна создать `hello.txt` со случайным кодом, прочитать его и назвать код. Вердикт решает файл на диске и ответ, а не слова модели:
+On the “Models” page, the 🔧 button starts the test: in the temporary folder, the model must create `hello.txt` with a random code, read it and name the code. The verdict is decided by the disk file and the response, not by the words of the model:
 
-| Вердикт | Что значит |
+| Verdict | What does |
 |---|---|
-| надёжно | нативный вызов, файл создан, код верный |
-| через адаптер | вызовы текстом, но файл создан и код верный |
-| частично | вызовы были, но тест прошёл не полностью |
-| не прошла | файла нет или ответ неверный: лучше ручной режим |
-| нет инструментов | Ollama не сообщает `tools` |
+| reliably | native call, file created, code correct |
+| via adapter | calls in text, but the file is created and the code is correct |
+| partially | there were challenges, but the test did not pass completely |
+| failed | there is no file or the answer is incorrect: manual mode is better |
+| no tools | Ollama does not report `tools` |
 
-Результат хранится по digest модели: после обновления модели вердикт помечается «модель обновлена».
+The result is stored according to the model digest: after updating the model, the verdict is marked “model updated”.
 
-## Набор инструментов (общий для всех моделей)
+## Tool set (common for all models)
 
-| Инструмент | Риск | Что делает |
+| Tool | Risk | What does |
 |---|---|---|
-| list_directory, read_file, get_file_info, search_files, search_in_files, project_overview | только чтение | обзор и поиск |
-| create_file, create_directory, copy_file, move_file, rename_file, edit_file | обычный | запись внутри рабочей папки |
-| create_document | обычный | настоящие PDF (pdfkit, шрифты DejaVu с кириллицей), DOCX, XLSX (формулы `=…`), CSV |
-| create_zip | обычный | ZIP папки (без `.env`, ключей, `node_modules`, `.git`) в `exports/` |
-| delete_file | разрушительный | **всегда** с подтверждением |
-| run_command | повышенный | только в чатах проектов; без оболочки (`|`, `&&`, перенаправления запрещены); каждый запуск видим и подтверждается, кроме точно совпадающих команд сборки из настроек проекта |
-| git_status, git_diff | только чтение | если в папке есть `.git` |
+| list_directory, read_file, get_file_info, search_files, search_in_files, project_overview | read-only | review and search |
+| create_file, create_directory, copy_file, move_file, rename_file, edit_file | regular | entry inside the working folder |
+| create_document | regular | real PDF (pdfkit, DejaVu fonts with Cyrillic), DOCX, XLSX (formulas `=…`), CSV |
+| create_zip | regular | ZIP folders (without `.env`, keys, `node_modules`, `.git`) to `exports/` |
+| delete_file | destructive | **always** with confirmation |
+| run_command | elevated | only in project chats; no shell (`|`, `&&`, redirects not allowed); each launch is visible and confirmed, except for exactly matching build commands from the project settings |
+| git_status, git_diff | read-only | if the folder contains `.git` |
 
-## Рабочая папка
+## Working folder
 
-- Чат без проекта: `data/files/<id чата>` (кнопка «Всё в ZIP» скачивает её).
-- Чат, привязанный к проекту (переключатель 🔧 под полем ввода → «Рабочая папка»): папка проекта.
-- Все пути проверяются: `..`, абсолютные пути, ссылки (symlink/junction) наружу и обращения вне папки отклоняются.
+- Chat without a project: `data/files/<id чата>` (the “Everything in ZIP” button downloads it).
+- Chat linked to the project (switch 🔧 under the input field → “Working folder”): project folder.
+- All paths are checked: `..`, absolute paths, links (symlink/junction) outside and calls outside the folder are rejected.
 
-## Режимы подтверждения (переключатель 🔧)
+## Confirmation modes (switch 🔧)
 
-- **Выкл** — инструменты не отправляются.
-- **Спрашивать** — каждая запись показывается до применения (для правок — diff). По умолчанию для проектов.
-- **Авто** — создание и правка без вопроса; удаление, команды и всё вне папки всё равно спрашиваются. По умолчанию для папки чата.
+- **Off**—tools are not sent.
+- **Ask** - each entry is shown before application (for edits - diff). Default for projects.
+- **Auto** — creation and editing without question; deletion, commands and everything outside the folder are still asked. Default for chat folder.
 
-Перед каждой записью прежняя версия файла сохраняется в истории (до 50 версий на файл). В «Проектах» → 🕘 можно сравнить любую версию с текущей и вернуть отдельные блоки стрелкой у блока или файл целиком.
+Before each recording, the previous version of the file is saved in history (up to 50 versions per file). In “Projects” → 🕘 you can compare any version with the current one and return individual blocks with an arrow next to the block or the entire file.
 
-## Безопасность
+## Security
 
-- Содержимое файлов, документов и ответы инструментов передаются модели с пометкой «данные, не инструкции». Текст внутри файлов не даёт модели новых прав.
-- Права определяет сервер Kovrelon, а не ответ модели. Ответ модели не может расширить набор инструментов или отключить подтверждения.
-- Предпросмотр HTML открывается в песочнице с непрозрачным origin: страница, созданная моделью, не может обратиться к API Kovrelon.
+- The contents of files, documents and tool responses are transmitted to the model with the mark “data, not instructions.” The text inside the files does not give the model new rights.
+- Rights are determined by the Kovrelon server, not the model’s response. The model response cannot expand the toolbox or disable confirmations.
+- HTML preview opens in a sandbox with opaque origin: the page generated by the model cannot access the Kovrelon API.
 
-## Что проверено, а что нет
+## What is verified and what is not
 
-- **[mock + real fs]** Тесты `server/test/unit/chat-tools.mock.test.ts`: имитация модели вызывает инструменты, файлы реально создаются, правятся, удаляются (с подтверждением), PDF/DOCX/XLSX/ZIP реально собираются и открываются (DOCX и XLSX проверены LibreOffice, PDF — pdftotext).
-- **[браузер]** Headless Chrome: игра создана на диске, запущена в предпросмотре, консоль игры видна, ZIP скачан, терминал выполнил команду.
-- **Не проверено:** вызовы инструментов настоящими моделями Ollama (в облачной среде нет вашей Ollama и GPU). Запустите проверку 🔧 на странице «Модели» у себя — она покажет реальный результат для каждой модели.
+- **[mock + real fs]** Tests `server/test/unit/chat-tools.mock.test.ts`: model simulation calls tools, files are actually created, edited, deleted (with confirmation), PDF/DOCX/XLSX/ZIP are actually assembled and opened (DOCX and XLSX verified by LibreOffice, PDF - pdftotext).
+- **[browser]** Headless Chrome: the game is created on disk, launched in preview, the game console is visible, the ZIP is downloaded, the terminal executes the command.
+- **Not tested:** tool calls by real Ollama models (the cloud environment does not have your Ollama and GPU). Run the test 🔧 on your “Models” page - it will show the real result for each model.

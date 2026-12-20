@@ -1,40 +1,40 @@
-# Известные ограничения — Computer Use 5.0
+# Known limitations - Computer Use 5.0
 
-## Не проверено на живом Windows
-- Новый код помощника (`NexusCu.cs`: обнаружение браузеров, вкладки, адресная строка, чтение страницы, проверка перекрытия точки, зум-кроп, миниатюра изменений) скомпилирован только как C# 5 с заглушками UI Automation на Linux. Ошибки времени выполнения (например, у конкретной версии Chrome другое дерево доступности) покажет `CU_BENCHMARK.cmd`.
-- `npm.cmd run dist:win` (electron-builder) не запускался.
+## Not tested on live Windows
+- New helper code (`NexusCu.cs`: browser detection, tabs, address bar, page read, dot overlap check, zoom crop, change thumbnail) compiled as C# 5 only with UI Automation stubs on Linux. Runtime errors (for example, a specific version of Chrome has a different accessibility tree) will show `CU_BENCHMARK.cmd`.
+- `npm.cmd run dist:win` (electron-builder) did not start.
 
-## Браузер
-- DOM страницы напрямую не читается: CDP к обычному профилю Chrome с версии 136 недоступен (это мера защиты Chrome), а расширения для Kovrelon пока нет. Всё понимание страницы идёт через UI Automation и снимок. На страницах, рисующих текст на canvas (часть Google Docs, некоторые игры и графики), текста меньше: там помогает только vision-модель.
-- Признак загрузки берётся из названия кнопки «Стоп/Обновить» (английские, русские, украинские, немецкие, французские, испанские названия) и из готовности документа. В другой локализации остаются проверки «документ готов» и «URL/заголовок устоялись».
-- Если адресная строка не получила фокус (необычная тема или режим киоска), адрес не вводится. Агент сообщает об этом, а не печатает адрес в страницу.
-- Firefox: вкладки и адрес читаются через UI Automation, но тестов на нём нет. Opera, Brave и Vivaldi устроены как Chromium и должны вести себя как Chrome, но тоже не проверялись.
-- Профили Chrome: используется уже открытое окно. Окно нужного профиля агент сам не выбирает: активируйте нужное окно или назовите его по заголовку.
+## Browser
+- The DOM of the page is not directly readable: the CDP to the regular Chrome profile is not available from version 136 (this is a Chrome security measure), and there is no extension for Kovrelon yet. All understanding of the page goes through UI Automation and snapshot. On pages that draw text on canvas (part of Google Docs, some games and graphics), there is less text: only the vision model helps there.
+- The loading sign is taken from the name of the “Stop/Update” button (English, Russian, Ukrainian, German, French, Spanish names) and from the readiness of the document. In other localizations, the “document is ready” and “URL/header are settled” checks remain.
+- If the address bar does not receive focus (unusual theme or kiosk mode), the address is not entered. The agent reports this rather than printing the address onto the page.
+- Firefox: tabs and address are read through UI Automation, but there are no tests on it. Opera, Brave and Vivaldi are designed like Chromium and should behave like Chrome, but have not been tested either.
+- Chrome Profiles: Uses an already open window. The agent does not select the required profile window: activate the desired window or name it by title.
 
-## Модель
-- Маленькие модели (4B) по-прежнему ошибаются в выборе элемента. 5.0 уменьшает вред: проверка после каждого действия, защита от циклов, автопродолжение, компактный набор инструментов. Сделать 4B-модель такой же точной, как облачные агенты, это не может.
-- Автопродолжение срабатывает до 3 раз за ответ и только когда модель объявила следующий шаг, ничего не написала или в плане остались шаги. Если модель просто отвечает текстом, задача на этом заканчивается: напишите «продолжай».
-- `thinking: auto` отключает рассуждения после первого шага только у моделей, где Ollama честно поддерживает `think: false`.
-- OCR как отдельный движок не добавлялся: текст берётся из UI Automation (точнее и без нагрузки на GPU), картинки читает vision-модель.
+## Model
+- Small models (4B) still make the wrong element selection. 5.0 reduces harm: check after each action, loop protection, auto-continue, compact set of tools. It cannot make the 4B model as accurate as cloud agents.
+- Auto-continue works up to 3 times per answer and only when the model has announced the next step, has not written anything or there are steps left in the plan. If the model simply responds with text, the task ends there: write “continue.”
+- `thinking: auto` disables reasoning after the first step only for models where Ollama honestly supports `think: false`.
+- OCR was not added as a separate engine: the text is taken from UI Automation (more precisely, without load on the GPU), the pictures are read by the vision model.
 
-## Пауза и ввод пользователя
-- Режим `takeover: wait` (по умолчанию): если вы двигаете мышь, агент ждёт 3 с тишины и продолжает со свежим снимком. Чтобы остановить агента, нажмите «Стоп», Esc или Ctrl+Shift+F12, а не просто двигайте мышь. Прежнее поведение — `takeover: pause` в настройках.
+## Pause and user input
+- `takeover: wait` mode (default): if you move the mouse, the agent waits 3 seconds of silence and continues with a fresh snapshot. To stop the agent, press Stop, Esc, or Ctrl+Shift+F12 rather than just moving the mouse. Previous behavior - `takeover: pause` in settings.
 
-# Известные ограничения — 1.0.0-rc.2
+# Known limitations - 1.0.0-rc.2
 
-Результаты проверки на Windows приведены в TEST_REPORT.md. Оценка памяти остаётся приближённой. Размер и доля GPU из ollama ps для gemma4:26b в этой конфигурации недостоверны. Реальное аварийное завершение CUDA после исправления не воспроизводилось.
+The test results on Windows are shown in TEST_REPORT.md. Memory assessment remains approximate. The size and GPU share from ollama ps for gemma4:26b is unreliable in this configuration. The actual CUDA crash after the fix was not reproducible.
 
 ## Computer Use
 
-- Настройка и навык Computer Use делают инструменты доступными. Сами по себе они не открывают панель, не включают оверлей и не запускают помощник Windows.
-- Сессия рабочего стола начинается, когда текст сообщения распознан как просьба управлять компьютером и модель вызвала инструмент окна или действия (`computer_open_window`, `computer_launch`, `computer_click`, ввод, клавиши, прокрутка, перетаскивание, ожидание, снимок окна или монитора). `computer_status` и `computer_apps` список показывают, но сессию не открывают.
-- Распознавание просьбы — по формулировке (открыть, запустить, нажать, Steam, Classroom, блокнот, окно, экран и близкие фразы). Необычная формулировка может не подключить инструменты. Вопрос «как открыть…» сессию не начинает. Короткое «продолжай» продолжает только чат, где окно уже разрешали или действие уже было.
-- Обычный чат, код, исследование и генерация документа инструменты `computer_*` не получают.
-- На этом проходе **не проверялись на живом рабочем столе**: клик в Google Classroom, появление окна Steam, установщик EXE. Клик в Chrome и поиск Steam проверялись с подставным помощником Windows. Контексты Gemma от 2048 до 16384 проверены на локальной Ollama.
+- Customization and Computer Use skill make the tools accessible. By themselves, they do not open the panel, enable the overlay, or launch Windows Assistant.
+- A desktop session begins when the message text is recognized as a request to control the computer and the model has called a window tool or action (`computer_open_window`, `computer_launch`, `computer_click`, enter, keys, scroll, drag, wait, window or monitor snapshot). `computer_status` and `computer_apps` show the list, but do not open the session.
+- Recognition of a request - by wording (open, run, click, Steam, Classroom, notepad, window, screen and similar phrases). Unusual wording may not connect the instruments. The question “how to open...” does not start the session. A short “continue” only continues the chat where the window has already been resolved or the action has already taken place.
+- Regular chat, code, research and document generation tools do not receive `computer_*`.
+- In this pass **not tested on live desktop**: click on Google Classroom, Steam window appears, EXE installer. Chrome click and Steam search were tested with a fake Windows Assistant. Gemma contexts 2048 to 16384 are tested on local Ollama.
 
-## Что в этот кандидат сознательно не входило
+## What this candidate deliberately did not include
 
-- Переписывание Graphics Capture, новые эндпоинты Google, скрейпинг, продукт со словом пробуждения, индексация Unreal, полный редизайн интерфейса, сборка установщика.
-- `electron-builder` не запускался: раньше сборка падала с EBUSY/EPERM на `default_app.asar`.
-- Для подхвата нового server/dist нужен перезапуск. На 3210 подтверждена версия 1.0.0-rc.2.
-- Каталог `desktop/bundle` не пересобирался. В desktop/package.json указана 1.0.0-rc.2; упакованная копия внутри bundle от этого не обновилась.
+- Graphics Capture rewrite, new Google endpoints, scraping, wake word product, Unreal indexing, complete interface redesign, installer build.
+- `electron-builder` did not start: previously the build crashed from EBUSY/EPERM to `default_app.asar`.
+- A restart is required to pick up the new server/dist. Version 1.0.0-rc.2 is confirmed on 3210.
+- The directory `desktop/bundle` was not rebuilt. desktop/package.json is 1.0.0-rc.2; the packaged copy inside the bundle was not updated due to this.

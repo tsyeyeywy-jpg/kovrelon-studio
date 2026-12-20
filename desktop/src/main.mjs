@@ -39,7 +39,7 @@ if (!portableDir) {
   try {
     if (migrateProfile(oldDir, app.getPath('userData'))) migratedFrom = oldDir;
   } catch (error) {
-    dialog.showErrorBox('Kovrelon Studio', 'Не удалось перенести чаты и настройки из ' + oldDir + '.\n' + error.message);
+    dialog.showErrorBox('Kovrelon Studio', 'Failed to transfer chats and settings from ' + oldDir + '.\n' + error.message);
     process.exit(1);
   }
 }
@@ -125,7 +125,7 @@ async function startServer() {
     log(`port ${port} is used by another program; using ${other}`);
     port = other;
   }
-  if (!fs.existsSync(serverEntry)) throw new Error(`Не найден сервер Kovrelon: ${serverEntry}`);
+  if (!fs.existsSync(serverEntry)) throw new Error(`Kovrelon server not found: ${serverEntry}`);
   const out = fs.openSync(path.join(logsDir, 'server.log'), 'a');
   child = spawn(process.execPath, [serverEntry], {
     cwd: path.dirname(path.dirname(serverEntry)),
@@ -146,17 +146,17 @@ async function startServer() {
     log(`server exited code=${code} signal=${signal}`);
     child = null;
     if (!quitting) {
-      dialog.showErrorBox('Kovrelon Studio', `Локальный сервер Kovrelon остановился (код ${code ?? signal}). Подробности: ${path.join(logsDir, 'server.log')}`);
+      dialog.showErrorBox('Kovrelon Studio', `Local Kovrelon server stopped (code ${code ?? signal}). Details: ${path.join(logsDir, 'server.log')}`);
       app.quit();
     }
   });
   const t0 = Date.now();
   while (Date.now() - t0 < 30_000) {
     if (await health(port, 800)) return;
-    if (!child) throw new Error('Сервер завершился при запуске');
+    if (!child) throw new Error('Server crashed on startup');
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error('Сервер не ответил за 30 секунд');
+  throw new Error('The server did not respond in 30 seconds');
 }
 
 /** Stop only the server this app started; an attached server and Ollama are left alone. */
@@ -210,7 +210,7 @@ function showSplash() {
   .s{margin-top:10px;color:#9aa0b2}.bar{margin:18px auto 0;width:180px;height:3px;border-radius:2px;background:#1c2029;overflow:hidden}
   .bar i{display:block;width:40%;height:100%;background:linear-gradient(90deg,#8b5cf6,#22d3ee);animation:m 1.2s ease-in-out infinite}
   @keyframes m{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}@media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
-  </style></head><body><div style="text-align:center"><div class="t">Kovrelon <span class="g">Studio</span></div><div class="s">Запуск локального сервера… · v${VERSION}</div><div class="bar"><i></i></div></div></body></html>`;
+  </style></head><body><div style="text-align:center"><div class="t">Kovrelon <span class="g">Studio</span></div><div class="s">Starting a local server... · v${VERSION}</div><div class="bar"><i></i></div></div></body></html>`;
   splash = new BrowserWindow({ width: 420, height: 220, frame: false, resizable: false, movable: true, show: false, center: true, backgroundColor: '#0B0D12', skipTaskbar: false, title: 'Kovrelon Studio', icon: path.join(here, '..', 'build', 'icon.png'), webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
   splash.once('ready-to-show', () => splash?.show());
   splash.on('closed', () => (splash = null));
@@ -227,9 +227,9 @@ async function stopCuQuietly(reason) {
   try {
     const r = await fetch(`${origin()}/api/cu/stop`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
     const j = await r.json().catch(() => ({}));
-    if (j.stopped && Notification.isSupported()) new Notification({ title: 'Computer Use остановлен', body: reason }).show();
+    if (j.stopped && Notification.isSupported()) new Notification({ title: 'Computer Use stopped', body: reason }).show();
   } catch (e) {
-    dialog.showErrorBox('Kovrelon Studio', 'Остановка Computer Use не подтверждена. ' + e.message);
+    dialog.showErrorBox('Kovrelon Studio', 'Stopping Computer Use is not confirmed. ' + e.message);
     log(`cu stop failed: ${e.message}`);
   }
 }
@@ -241,13 +241,13 @@ function showMain() {
 }
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
-    { label: 'Открыть Kovrelon Studio', click: showMain },
-    { label: 'Остановить Computer Use', click: () => void stopCuQuietly('Сессия остановлена из меню в трее') },
+    { label: 'Open Kovrelon Studio', click: showMain },
+    { label: 'Stop Computer Use', click: () => void stopCuQuietly('Session stopped from tray menu') },
     { type: 'separator' },
-    { label: 'Сворачивать в трей при закрытии окна', type: 'checkbox', checked: !!prefs.closeToTray, click: (i) => ((prefs.closeToTray = i.checked), savePrefs()) },
-    { label: 'Папка логов', click: () => void shell.openPath(logsDir) },
+    { label: 'Minimize to tray when closing window', type: 'checkbox', checked: !!prefs.closeToTray, click: (i) => ((prefs.closeToTray = i.checked), savePrefs()) },
+    { label: 'Log folder', click: () => void shell.openPath(logsDir) },
     { type: 'separator' },
-    { label: 'Выход', click: () => app.quit() },
+    { label: 'Exit', click: () => app.quit() },
   ]);
 }
 function createTray() {
@@ -303,7 +303,7 @@ function createWindow() {
     // the desktop, so a running Computer Use session is stopped first.
     if (prefs.closeToTray && tray && !quitting) {
       e.preventDefault();
-      void stopCuQuietly('Окно Kovrelon свёрнуто в трей, сессия остановлена');
+      void stopCuQuietly('The Kovrelon window is minimized to tray, the session is stopped');
       win?.hide();
     }
   });
@@ -353,30 +353,30 @@ const fromApp = (e) => !!win && e.sender === win.webContents && isAppUrl(e.sende
 const str = (v, max = 2000) => (typeof v === 'string' && v.length <= max ? v : null);
 const handle = (ch, fn) =>
   ipcMain.handle(ch, async (e, ...args) => {
-    if (!fromApp(e)) throw new Error('Запрос не из окна Kovrelon');
+    if (!fromApp(e)) throw new Error('The request is not from the Kovrelon window');
     return fn(...args);
   });
 
 handle('nexus:saveAs', async (url, suggested) => {
   const u = str(url);
   const name = (str(suggested, 255) ?? 'file').replace(/[\\/:*?"<>|]+/g, '_');
-  if (!u) throw new Error('Неверный адрес');
+  if (!u) throw new Error('Invalid address');
   const abs = new URL(u, origin());
   // Only files the local server serves for the workspace / exports.
-  if (abs.origin !== origin() || !/^\/api\/ws\/(chat|project)\/[^/]+\/(raw|zip)$/.test(abs.pathname)) throw new Error('Этот адрес нельзя сохранить');
+  if (abs.origin !== origin() || !/^\/api\/ws\/(chat|project)\/[^/]+\/(raw|zip)$/.test(abs.pathname)) throw new Error('This address cannot be saved');
   const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), name) });
   if (r.canceled || !r.filePath) return { saved: false };
   const res = await fetch(abs, { headers: { 'x-nexus-client': '1' } });
-  if (!res.ok) throw new Error(`Сервер вернул HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`The server returned HTTP ${res.status}`);
   fs.writeFileSync(r.filePath, Buffer.from(await res.arrayBuffer()));
   return { saved: true, path: r.filePath };
 });
 handle('nexus:pickFolder', async (title) => {
-  const r = await dialog.showOpenDialog(win, { title: str(title, 200) ?? 'Выберите папку', properties: ['openDirectory', 'createDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: str(title, 200) ?? 'Select folder', properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0] ?? null;
 });
 handle('nexus:pickFolders', async (title) => {
-  const r = await dialog.showOpenDialog(win, { title: str(title, 200) ?? 'Выберите папки', properties: ['openDirectory', 'multiSelections'] });
+  const r = await dialog.showOpenDialog(win, { title: str(title, 200) ?? 'Select folders', properties: ['openDirectory', 'multiSelections'] });
   return r.canceled ? [] : r.filePaths;
 });
 handle('nexus:pathForDrop', async (filePath) => {
@@ -390,13 +390,13 @@ handle('nexus:pathForDrop', async (filePath) => {
 });
 handle('nexus:pickFiles', async (opts) => {
   const filters = Array.isArray(opts?.filters) ? opts.filters.filter((f) => str(f?.name, 80) && Array.isArray(f.extensions)).map((f) => ({ name: f.name, extensions: f.extensions.filter((x) => typeof x === 'string' && /^[\w*]{1,10}$/.test(x)) })) : undefined;
-  const r = await dialog.showOpenDialog(win, { title: str(opts?.title, 200) ?? 'Выберите файлы', properties: ['openFile', 'multiSelections'], filters });
+  const r = await dialog.showOpenDialog(win, { title: str(opts?.title, 200) ?? 'Select files', properties: ['openFile', 'multiSelections'], filters });
   return r.canceled ? [] : r.filePaths;
 });
 const rustExe = app.isPackaged ? path.join(appRoot, 'native', 'kovrelon-studio.exe') : path.join(appRoot, 'native', 'target', 'release', 'kovrelon-studio.exe');
 let nativeBusy = false;
 handle('kovrelon:nativeTool', async (key, text) => {
-  if (!['resolve', 'quiz', 'tests', 'computer', 'available'].includes(key)) throw new Error('Неизвестная операция');
+  if (!['resolve', 'quiz', 'tests', 'computer', 'available'].includes(key)) throw new Error('Unknown operation');
   if (key === 'available') return fs.existsSync(rustExe);
   if (!fs.existsSync(rustExe)) return null;
   if (key === 'computer') {
@@ -405,7 +405,7 @@ handle('kovrelon:nativeTool', async (key, text) => {
     child.unref();
     return true;
   }
-  if (nativeBusy && key !== 'resolve') throw new Error('Дождитесь завершения операции');
+  if (nativeBusy && key !== 'resolve') throw new Error('Wait for the operation to complete');
   if (key !== 'resolve') nativeBusy = true;
   try {
     const result = await new Promise((resolve, reject) => {
@@ -418,7 +418,7 @@ handle('kovrelon:nativeTool', async (key, text) => {
       child.stdin.end(key === 'resolve' ? str(text, 4096) ?? '' : '');
       child.once('close', code => {
         try {
-          if (code !== 0) throw new Error('Модуль Rust остановлен');
+          if (code !== 0) throw new Error('Rust module stopped');
           resolve(JSON.parse(output));
         } catch (e) { reject(e); }
       });
@@ -439,27 +439,27 @@ const PREF_KEYS = ['notifications', 'dataDir', 'port'];
 const publicPrefs = () => ({ notifications: prefs.notifications !== false, dataDir, configuredDataDir: prefs.dataDir ?? null, port, configuredPort: prefs.port ?? null });
 handle('nexus:getPrefs', async () => publicPrefs());
 handle('nexus:setPrefs', async (p) => {
-  if (!p || typeof p !== 'object') throw new Error('Неверные настройки');
-  for (const k of Object.keys(p)) if (!PREF_KEYS.includes(k)) throw new Error(`Неизвестная настройка ${k}`);
+  if (!p || typeof p !== 'object') throw new Error('Incorrect settings');
+  for (const k of Object.keys(p)) if (!PREF_KEYS.includes(k)) throw new Error(`Unknown setting ${k}`);
   if ('notifications' in p) prefs.notifications = !!p.notifications;
   if ('dataDir' in p) {
     if (p.dataDir === null) delete prefs.dataDir;
     else {
       const d = str(p.dataDir, 500);
-      if (!d || !path.isAbsolute(d)) throw new Error('Нужен абсолютный путь к папке');
+      if (!d || !path.isAbsolute(d)) throw new Error('Need absolute path to folder');
       prefs.dataDir = d;
     }
   }
   if ('port' in p) {
     if (p.port === null) delete prefs.port;
     else if (Number.isInteger(p.port) && p.port >= 1024 && p.port <= 65535) prefs.port = p.port;
-    else throw new Error('Порт от 1024 до 65535');
+    else throw new Error('Port from 1024 to 65535');
   }
   savePrefs();
   return { ...publicPrefs(), restartRequired: 'dataDir' in p || 'port' in p };
 });
 handle('nexus:toggleFullscreen', async () => win?.setFullScreen(!win.isFullScreen()));
-handle('nexus:info', async () => ({ dataDir: serverMode === 'attached' ? '(папка уже запущенного сервера Kovrelon)' : dataDir, logsDir, serverMode, port, packaged: app.isPackaged, version: VERSION }));
+handle('nexus:info', async () => ({ dataDir: serverMode === 'attached' ? '(folder of the already running Kovrelon server)' : dataDir, logsDir, serverMode, port, packaged: app.isPackaged, version: VERSION }));
 // Computer Use overlay: its own always-on-top windows, not a child of the Kovrelon window.
 // Shown only while a chat answer is actually using the computer. The border is click-through;
 // the panel's buttons are not. Title stays "Kovrelon Computer Use" so the helper skips it.
@@ -682,14 +682,14 @@ function overlaySender(e) {
   return [cuOverlay.border, cuOverlay.panel].some((w) => w && !w.isDestroyed() && w.webContents === e.sender);
 }
 ipcMain.handle('nexus:cuOverlayCommand', async (e, cmd) => {
-  if (!overlaySender(e) && !fromApp(e)) throw new Error('Запрос не из окна Kovrelon');
+  if (!overlaySender(e) && !fromApp(e)) throw new Error('The request is not from the Kovrelon window');
   const id = cuOverlay.conversationId;
   const c = String(cmd);
   try {
     if (c === 'stop') {
       cuOverlay.conversationId = null;
       hideCuOverlay();
-      await cuEmergencyStop('оверлей');
+      await cuEmergencyStop('overlay');
       return { ok: true };
     }
     if (!id || (c !== 'toggle' && c !== 'user')) return { ok: false };
@@ -717,7 +717,7 @@ async function cuEmergencyStop(how) {
     const response = await fetch(`${origin()}/api/cu/stop`, { method: 'POST', headers: { 'x-nexus-client': '1', 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const result = await response.json();
-    if (result.stopped && Notification.isSupported()) new Notification({ title: 'Computer Use остановлен', body: `Управление прервано клавишей ${how}` }).show();
+    if (result.stopped && Notification.isSupported()) new Notification({ title: 'Computer Use stopped', body: `Control interrupted by key ${how}` }).show();
   } catch (e) {
     log(`cu stop failed: ${e.message}`);
   }
@@ -760,15 +760,15 @@ handle('nexus:cuArm', async (on, opts) => {
 handle('nexus:runInstaller', async (file) => {
   const dir = path.resolve(dataDir, 'updates');
   const p = path.resolve(String(file ?? ''));
-  if (!p.startsWith(dir + path.sep) || !/\.exe$/i.test(p) || !fs.existsSync(p)) return { started: false, error: 'Файл не из папки обновлений Kovrelon' };
+  if (!p.startsWith(dir + path.sep) || !/\.exe$/i.test(p) || !fs.existsSync(p)) return { started: false, error: 'The file is not from the Kovrelon update folder' };
   const r = await dialog.showMessageBox(win, {
     type: 'question',
-    buttons: ['Установить', 'Отмена'],
+    buttons: ['Install', 'Cancel'],
     defaultId: 1,
     cancelId: 1,
-    title: 'Обновление Kovrelon Studio',
-    message: `Запустить установщик ${path.basename(p)}?`,
-    detail: 'Kovrelon закроется, чтобы установщик мог заменить файлы. Ваши чаты и настройки хранятся отдельно; перед скачиванием сделана резервная копия базы. Установщик без цифровой подписи — Windows может показать предупреждение SmartScreen.',
+    title: 'Kovrelon Studio update',
+    message: `Run installer ${path.basename(p)}?`,
+    detail: 'Kovrelon will close so that the installer can replace the files. Your chats and settings are stored separately; A backup copy of the database was made before downloading. Installer without digital signature - Windows may show a SmartScreen warning.',
   });
   if (r.response !== 0) return { started: false };
   const child = spawn(p, [], { detached: true, stdio: 'ignore', windowsHide: false });
@@ -778,7 +778,7 @@ handle('nexus:runInstaller', async (file) => {
 });
 handle('nexus:openPath', async (which) => {
   const p = which === 'logs' ? logsDir : which === 'data' ? dataDir : null;
-  if (!p) throw new Error('Неизвестная папка');
+  if (!p) throw new Error('Unknown folder');
   await shell.openPath(p);
 });
 
@@ -804,7 +804,7 @@ app.whenReady().then(async () => {
   } catch (e) {
     closeSplash();
     log(`start failed: ${e.message}`);
-    dialog.showErrorBox('Kovrelon Studio', `Не удалось запустить локальный сервер: ${e.message}\nЛог: ${logsDir}`);
+    dialog.showErrorBox('Kovrelon Studio', `Failed to start local server: ${e.message}\nLog: ${logsDir}`);
     quitting = true;
     app.quit();
     return;

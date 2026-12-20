@@ -1,17 +1,17 @@
-# Настройка
+# Setting
 
-Порядок приоритета: значения по умолчанию < `data\config.json` < переменные окружения < настройки в интерфейсе (только для адреса Ollama и параметров UI).
+Order of precedence: default values < `data\config.json` < environment variables < settings in the interface (only for Ollama address and UI parameters).
 
-## Переменные окружения
-| Переменная | По умолчанию | Описание |
+## Environment variables
+| Variable | Default | Description |
 |---|---|---|
-| `NEXUS_HOME` | папка запуска | Корень установки; данные лежат в `%NEXUS_HOME%\data` |
-| `NEXUS_DATA_DIR` | `%NEXUS_HOME%\data` | Отдельная папка данных |
-| `NEXUS_PORT` | `3210` | Порт веб-интерфейса (START и STOP его учитывают) |
-| `NEXUS_HOST` | `127.0.0.1` | Адрес привязки. Не-loopback адрес отклоняется, если не задано `NEXUS_ALLOW_LAN=1` |
-| `OLLAMA_URL` | `http://127.0.0.1:11434` | Адрес Ollama |
+| `NEXUS_HOME` | launch folder | Installation root; the data is in `%NEXUS_HOME%\data` |
+| `NEXUS_DATA_DIR` | `%NEXUS_HOME%\data` | Separate data folder |
+| `NEXUS_PORT` | `3210` | Web interface port (START and STOP take this into account) |
+| `NEXUS_HOST` | `127.0.0.1` | Binding address. Non-loopback address is rejected unless `NEXUS_ALLOW_LAN=1` |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama Address |
 | `NEXUS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`, `silent` |
-| `NEXUS_DEV_ORIGINS` | — | Дополнительные разрешённые Origin через запятую (для `vite dev`) |
+| `NEXUS_DEV_ORIGINS` | — | Additional allowed Origin separated by commas (for `vite dev`) |
 
 ## data\config.json
 ```json
@@ -25,13 +25,13 @@
 }
 ```
 
-## Настройки в интерфейсе
-- **Адрес Ollama.** Сохраняется в БД и перекрывает `OLLAMA_URL`.
-- **Модель по умолчанию**, **keep-alive** (`5m`, `30s`, `0` — выгружать сразу, `-1` — держать в памяти).
-- **Язык** (ru, uk, en), **тема**, **акцентный цвет**.
-- **Режим низкого потребления.** Отключает анимации и фоновый опрос. Удобно включать на время игр или бенчмарков.
+## Settings in the interface
+- **Ollama address.** Saved in the database and overrides `OLLAMA_URL`.
+- **Default model**, **keep-alive** (`5m`, `30s`, `0` - unload immediately, `-1` - keep in memory).
+- **Language** (ru, uk, en), **theme**, **accent color**.
+- **Low consumption mode.** Disables animations and background polling. Convenient to turn on during games or benchmarks.
 
-## Параметры модели в чате
-Задаются для каждого чата на правой панели. Пустое поле означает, что используется значение по умолчанию модели или Ollama. Параметры, которых модель не поддерживает, не показываются как рабочие и не отправляются (например, reasoning для моделей без thinking). `num_ctx` ограничивается максимумом модели из `/api/show`.
+## Model parameters in chat
+Set for each chat in the right panel. An empty field means the model or Ollama default is used. Parameters that the model does not support are not shown as working and are not sent (for example, reasoning for models without thinking). `num_ctx` is limited to the maximum of the model from `/api/show`.
 
-Пресеты: FAST CHAT (4k контекста), CODING (16k), DEEP ANALYSIS (32k + think), LOW MEMORY (2k, keep-alive 1m), VISION (8k), PROJECT AGENT (16k, низкая temperature). Кнопка «Сбросить» возвращает значения модели по умолчанию.
+Presets: FAST CHAT (4k context), CODING (16k), DEEP ANALYSIS (32k + think), LOW MEMORY (2k, keep-alive 1m), VISION (8k), PROJECT AGENT (16k, low temperature). The Reset button returns the model to its default values.

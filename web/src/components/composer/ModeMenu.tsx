@@ -15,10 +15,10 @@ export const MODE_ICON: Record<Mode, typeof Code2> = {
 };
 
 const GROUP: Record<ToolGroupName, { icon: typeof Code2; label: string }> = {
-  read: { icon: BookOpen, label: 'чтение' },
-  write: { icon: PenLine, label: 'правка файлов' },
-  document: { icon: FileText, label: 'документы' },
-  command: { icon: Terminal, label: 'команды' },
+  read: { icon: BookOpen, label: 'reading' },
+  write: { icon: PenLine, label: 'editing files' },
+  document: { icon: FileText, label: 'documents' },
+  command: { icon: Terminal, label: 'teams' },
   git: { icon: GitBranch, label: 'git' },
 };
 
@@ -39,7 +39,7 @@ export function Permissions({ groups, policy, compact }: { groups: ToolGroupName
         const a = on ? approval(g, policy) : 'off';
         const G = GROUP[g];
         return (
-          <span key={g} className={`perm ${a === 'ask' ? 'perm-ask' : a === 'off' ? 'perm-off' : ''}`} title={!on ? 'недоступно в этом режиме' : a === 'ask' ? 'с вашим подтверждением' : a === 'off' ? 'инструменты выключены' : 'без подтверждения'}>
+          <span key={g} className={`perm ${a === 'ask' ? 'perm-ask' : a === 'off' ? 'perm-off' : ''}`} title={!on ? 'not available in this mode' : a === 'ask' ? 'with your confirmation' : a === 'off' ? 'tools are turned off' : 'without confirmation'}>
             <G.icon size={10} /> {G.label}{a === 'ask' ? ' ?' : ''}
           </span>
         );
@@ -63,20 +63,20 @@ export function ModeMenu({ policy }: { policy: 'off' | 'ask' | 'auto' }) {
   const Icon = MODE_ICON[mode?.id ?? 'chat'];
   return (
     <Popover
-      title={mode ? `Режим: ${mode.label} — ${mode.description}` : 'Режим'}
-      label="Режим работы"
+      title={mode ? `Mode: ${mode.label} — ${mode.description}` : 'Mode'}
+      label="Operating mode"
       width={600}
       align="left"
-      trigger={<><Icon size={14} className="text-accent" /><span>{mode?.label ?? 'Чат'}</span><ChevronDown size={12} className="text-faint" /></>}
+      trigger={<><Icon size={14} className="text-accent" /><span>{mode?.label ?? 'Chat'}</span><ChevronDown size={12} className="text-faint" /></>}
     >
       {(close) => (
         <div role="menu">
-          <div className="pop-head">Режим</div>
+          <div className="pop-head">Mode</div>
           <div className="grid gap-0.5 sm:grid-cols-2">
           {modes.map((m) => {
             const I = MODE_ICON[m.id];
             return (
-              <MenuItem key={m.id} active={m.id === (current?.mode ?? 'chat')} disabled={!m.available} onClick={() => (void choose(m.id), close())} title={m.available ? undefined : `Появится в ${m.since}`}>
+              <MenuItem key={m.id} active={m.id === (current?.mode ?? 'chat')} disabled={!m.available} onClick={() => (void choose(m.id), close())} title={m.available ? undefined : `Appears in ${m.since}`}>
                 <I size={15} className="mt-0.5 shrink-0 text-accent" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium text-text">{m.label}</span>
@@ -87,7 +87,7 @@ export function ModeMenu({ policy }: { policy: 'off' | 'ask' | 'auto' }) {
             );
           })}
           </div>
-          <div className="px-2.5 pb-1 pt-2 text-[11px] text-faint">«?» — действие выполняется только после вашего подтверждения. Команды подтверждаются всегда. Права задаёт приложение, а не модель.</div>
+          <div className="px-2.5 pb-1 pt-2 text-[11px] text-faint">"?" — the action is performed only after your confirmation. Commands are always confirmed. Rights are set by the application, not the model.</div>
         </div>
       )}
     </Popover>

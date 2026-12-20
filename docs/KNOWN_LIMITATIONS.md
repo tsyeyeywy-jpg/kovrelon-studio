@@ -1,18 +1,18 @@
-# Известные ограничения — 1.0.0-rc.2
+# Known limitations - 1.0.0-rc.2
 
-Результаты проверки на Windows приведены в [reports/TEST_REPORT.md](reports/TEST_REPORT.md). Оценка памяти остаётся приближённой. Размер и доля GPU из ollama ps для gemma4:26b в этой конфигурации недостоверны. Реальное аварийное завершение CUDA после исправления не воспроизводилось.
+Test results on Windows are given in [reports/TEST_REPORT.md](reports/TEST_REPORT.md). Memory assessment remains approximate. The size and GPU share from ollama ps for gemma4:26b is unreliable in this configuration. The actual CUDA crash after the fix was not reproducible.
 
 ## Computer Use
 
-- Настройка и навык Computer Use делают инструменты доступными. Сами по себе они не открывают панель, не включают оверлей и не запускают помощник Windows.
-- Сессия рабочего стола начинается, когда текст сообщения распознан как просьба управлять компьютером и модель вызвала инструмент окна или действия (`computer_open_window`, `computer_launch`, `computer_click`, ввод, клавиши, прокрутка, перетаскивание, ожидание, снимок окна или монитора). `computer_status` и `computer_apps` список показывают, но сессию не открывают.
-- Распознавание просьбы — по формулировке (открыть, запустить, нажать, Steam, Classroom, блокнот, окно, экран и близкие фразы). Необычная формулировка может не подключить инструменты. Вопрос «как открыть…» сессию не начинает. Короткое «продолжай» продолжает только чат, где окно уже разрешали или действие уже было.
-- Обычный чат, код, исследование и генерация документа инструменты `computer_*` не получают.
-- На этом проходе **не проверялись на живом рабочем столе**: клик в Google Classroom, появление окна Steam, установщик EXE. Клик в Chrome и поиск Steam проверялись с подставным помощником Windows. Контексты Gemma от 2048 до 16384 проверены на локальной Ollama.
+- Customization and Computer Use skill make the tools accessible. By themselves, they do not open the panel, enable the overlay, or launch Windows Assistant.
+- A desktop session begins when the message text is recognized as a request to control the computer and the model has called a window tool or action (`computer_open_window`, `computer_launch`, `computer_click`, enter, keys, scroll, drag, wait, window or monitor snapshot). `computer_status` and `computer_apps` show the list, but do not open the session.
+- Recognition of a request - by wording (open, run, click, Steam, Classroom, notepad, window, screen and similar phrases). Unusual wording may not connect the instruments. The question “how to open...” does not start the session. A short “continue” only continues the chat where the window has already been resolved or the action has already taken place.
+- Regular chat, code, research and document generation tools do not receive `computer_*`.
+- In this pass **not tested on live desktop**: click on Google Classroom, Steam window appears, EXE installer. Chrome click and Steam search were tested with a fake Windows Assistant. Gemma contexts 2048 to 16384 are tested on local Ollama.
 
-## Что в этот кандидат сознательно не входило
+## What this candidate deliberately did not include
 
-- Переписывание Graphics Capture, новые эндпоинты Google, скрейпинг, продукт со словом пробуждения, индексация Unreal, полный редизайн интерфейса, сборка установщика.
-- `electron-builder` не запускался: раньше сборка падала с EBUSY/EPERM на `default_app.asar`.
-- Для подхвата нового server/dist нужен перезапуск. На 3210 подтверждена версия 1.0.0-rc.2.
-- Каталог `desktop/bundle` не пересобирался. В desktop/package.json указана 1.0.0-rc.2; упакованная копия внутри bundle от этого не обновилась.
+- Graphics Capture rewrite, new Google endpoints, scraping, wake word product, Unreal indexing, complete interface redesign, installer build.
+- `electron-builder` did not start: previously the build crashed from EBUSY/EPERM to `default_app.asar`.
+- A restart is required to pick up the new server/dist. Version 1.0.0-rc.2 is confirmed on 3210.
+- The directory `desktop/bundle` was not rebuilt. desktop/package.json is 1.0.0-rc.2; the packaged copy inside the bundle was not updated due to this.

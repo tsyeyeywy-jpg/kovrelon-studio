@@ -1,17 +1,17 @@
-# Расширения навыков (0.8)
+# Skill extensions (0.8)
 
-Расширение — это один файл `.json` или `.md` с инструкциями для модели и списком инструментов, которые ему нужны. Расширение **не содержит кода**: Kovrelon ничего из него не запускает. Оно только добавляет инструкцию в запрос и разрешает модели пользоваться перечисленными инструментами Kovrelon, которые и так есть в приложении.
+The extension is a single file `.json` or `.md` with instructions for the model and a list of tools it needs. The extension **does not contain code**: Kovrelon does not run anything from it. It only adds instructions to the request and allows the model to use the listed Kovrelon tools, which are already in the application.
 
-## Установка
-«Навыки» → **Установить расширение** → выберите файл. Перед установкой Kovrelon показывает:
-- название, версию, автора и описание;
-- совместимость с вашей версией Kovrelon (`minAppVersion` / `maxAppVersion`); несовместимое расширение не устанавливается;
-- запрошенные разрешения с галочками. Можно снять любую. Разрешения, которых в Kovrelon нет, зачёркнуты и не выдаются;
-- предупреждения (например, запрошен `run_command`).
+## Installation
+“Skills” → **Install extension** → select the file. Before installation Kovrelon shows:
+- title, version, author and description;
+- compatibility with your version of Kovrelon (`minAppVersion` / `maxAppVersion`); incompatible extension is not installed;
+- requested permissions with check marks. You can remove any one. Permits that Kovrelon does not have are crossed out and not issued;
+- warnings (for example, `run_command` was requested).
 
-Ничего не устанавливается без нажатия «Установить». Само расширение не может выдать себе разрешения: сервер выдаёт только те, что вы оставили отмеченными, и только из списка существующих инструментов. Команды, удаление файлов и другие опасные действия всё равно спрашивают подтверждение при каждом вызове.
+Nothing gets installed without clicking "Install". The extension itself cannot grant itself permissions: the server issues only those that you left checked, and only from the list of existing tools. Commands, deleting files and other dangerous actions still ask for confirmation every time they are called.
 
-## Формат JSON
+## JSON format
 ```json
 {
   "format": "nexus-skill",
@@ -26,7 +26,7 @@
 }
 ```
 
-## Формат Markdown
+## Markdown format
 ```markdown
 ---
 format: nexus-skill
@@ -40,15 +40,15 @@ permissions: [read_file, list_files, search_files]
 Ты проверяешь HLSL-шейдеры...
 ```
 
-Файл без `format: nexus-skill` тоже читается (как старый «навык-инструкция»), но с предупреждением, что версия и совместимость не указаны.
+The file without `format: nexus-skill` is also readable (like the old “skill-instruction”), but with a warning that the version and compatibility are not specified.
 
-## Поля
-| Поле | Обязательно | Что значит |
+## Fields
+| Field | Required | What does |
 |---|---|---|
-| `instructions` / текст после `---` | да | инструкция для модели (до 8000 символов) |
-| `name`, `id` | нет | имя; `id` получается из имени, если не задан |
-| `version`, `author`, `description` | нет | показываются при установке и в списке навыков |
-| `permissions` (или `tools`, `allowed-tools`) | нет | имена инструментов Kovrelon из `docs/TOOLS.md` |
-| `minAppVersion`, `maxAppVersion` | нет | диапазон версий Kovrelon, можно `0.8.x` |
+| `instructions` / text after `---` | yes | instructions for the model (up to 8000 characters) |
+| `name`, `id` | no | Name; `id` is obtained from name if not specified |
+| `version`, `author`, `description` | no | are shown during installation and in the list of skills |
+| `permissions` (or `tools`, `allowed-tools`) | no | Kovrelon tool names from `docs/TOOLS.md` |
+| `minAppVersion`, `maxAppVersion` | no | range of Kovrelon versions, possible `0.8.x` |
 
-Текст расширения — это данные от автора файла. Устанавливайте расширения только из источников, которым доверяете.
+The extension text is data from the file author. Install extensions only from sources you trust.

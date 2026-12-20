@@ -11,14 +11,14 @@ const pref = (k: string, d: boolean) => {
 };
 const setPref = (k: string, v: boolean) => localStorage.setItem(`nexus.reasoning.${k}`, v ? '1' : '0');
 
-const fmtMs = (ms: number) => (ms < 1000 ? `${ms} мс` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} с` : `${Math.floor(ms / 60_000)} мин ${Math.round((ms % 60_000) / 1000)} с`);
+const fmtMs = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} with` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} with`);
 
 /**
  * Model reasoning trace. Time shown is real: measured by the server from the
  * first to the last reasoning chunk (or, while streaming, elapsed in this tab).
  * No synthetic progress.
  */
-export function ThinkingBlock({ thinking, active, thinkingMs, label = 'Рассуждения модели' }: { thinking: string; active: boolean; thinkingMs?: number; label?: string }) {
+export function ThinkingBlock({ thinking, active, thinkingMs, label = 'Model reasoning' }: { thinking: string; active: boolean; thinkingMs?: number; label?: string }) {
   const [hide, setHide] = useState(() => pref('hide', false));
   const [auto, setAuto] = useState(() => pref('autoscroll', true));
   const [open, setOpen] = useState<boolean | null>(null);
@@ -44,11 +44,11 @@ export function ThinkingBlock({ thinking, active, thinkingMs, label = 'Расс�
           <Brain size={13} className={`text-accent ${active ? 'animate-pulse' : ''}`} />
           {active ? `${label}…` : label}
           <span className="text-faint">
-            {elapsed != null ? ` · ${active ? 'идёт ' : ''}${fmtMs(elapsed)}` : ''} · {thinking.length.toLocaleString('ru')} симв.
+            {elapsed != null ? ` · ${active ? 'coming ' : ''}${fmtMs(elapsed)}` : ''} · {thinking.length.toLocaleString('ru')} char.
           </span>
         </button>
-        <button className={`icon-btn h-6 w-6 ${auto ? 'text-accent' : ''}`} title={`Автопрокрутка: ${auto ? 'вкл' : 'выкл'}`} onClick={() => (setAuto(!auto), setPref('autoscroll', !auto))}><ArrowDownToLine size={12} /></button>
-        <button className={`icon-btn h-6 w-6 ${hide ? 'text-accent' : ''}`} title={`Скрывать рассуждения по умолчанию: ${hide ? 'да' : 'нет'}`} onClick={() => (setHide(!hide), setPref('hide', !hide))}><EyeOff size={12} /></button>
+        <button className={`icon-btn h-6 w-6 ${auto ? 'text-accent' : ''}`} title={`Autoscroll: ${auto ? 'on' : 'off'}`} onClick={() => (setAuto(!auto), setPref('autoscroll', !auto))}><ArrowDownToLine size={12} /></button>
+        <button className={`icon-btn h-6 w-6 ${hide ? 'text-accent' : ''}`} title={`Hide reasoning by default: ${hide ? 'yes' : 'no'}`} onClick={() => (setHide(!hide), setPref('hide', !hide))}><EyeOff size={12} /></button>
       </div>
       {expanded && <div ref={box} className="max-h-80 overflow-y-auto whitespace-pre-wrap border-t border-line-soft px-3 py-2 text-[12.5px] text-muted">{thinking}</div>}
     </div>
@@ -56,8 +56,8 @@ export function ThinkingBlock({ thinking, active, thinkingMs, label = 'Расс�
 }
 
 /** Earlier app-level passes (Ultra/Max). Clearly not the model's native reasoning. */
-const STAGE: Record<string, string> = { plan: 'План', code: 'Код', review: 'Проверка другой моделью', verify: 'Проверка компилятором' };
-const STAGE_ST: Record<string, string> = { done: 'готово', skipped: 'пропущено', error: 'ошибка', running: 'идёт…' };
+const STAGE: Record<string, string> = { plan: 'Plan', code: 'Code', review: 'Checking with another model', verify: 'Compiler check' };
+const STAGE_ST: Record<string, string> = { done: 'ready', skipped: 'missed', error: 'error', running: 'coming...' };
 
 /** Phase 101: the stages that actually ran, with the model that ran each and its measured time. */
 function PipelineBlock({ m, steps }: { m: Message; steps: NonNullable<Message['workflow']> }) {
@@ -67,7 +67,7 @@ function PipelineBlock({ m, steps }: { m: Message; steps: NonNullable<Message['w
   return (
     <div className="mb-2 rounded-lg border border-line-soft bg-raised/30 text-xs" data-testid="pipeline">
       <div className="flex items-center gap-1.5 px-3 py-1.5 text-muted">
-        <Workflow size={13} className="text-cyan" /> Конвейер моделей
+        <Workflow size={13} className="text-cyan" /> Model pipeline
         {live && !done.has(live.stage) && live.status === 'running' && (
           <span className="ml-auto flex items-center gap-1 text-accent"><Loader2 size={12} className="animate-spin" /> {STAGE[live.stage]}{live.model ? ` · ${live.model}` : ''}…</span>
         )}
@@ -94,7 +94,7 @@ function SourcesBlock({ sources }: { sources: NonNullable<NonNullable<Message['w
   return (
     <div className="mb-2 rounded-lg border border-line-soft bg-raised/30 text-xs" data-testid="sources">
       <button className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-muted" onClick={() => setOpen(!open)}>
-        <ChevronRight size={12} className={open ? 'rotate-90' : ''} /> Источники ({sources.length})
+        <ChevronRight size={12} className={open ? 'rotate-90' : ''} /> Sources ({sources.length})
         <span className="truncate text-faint">{[...new Set(sources.map((s) => s.title))].slice(0, 3).join(' · ')}</span>
       </button>
       {open && (
@@ -106,7 +106,7 @@ function SourcesBlock({ sources }: { sources: NonNullable<NonNullable<Message['w
                 <div className="text-text">
                   [{i + 1}] {s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener" className="underline decoration-dotted">{s.title}</a> : s.title}
                   {s.ref && <span className="text-faint"> · {s.ref}</span>}
-                  {s.kind === 'web' && <span className="text-faint"> · {s.fetched ? 'страница прочитана' : s.error ? `не загружена: ${s.error}` : 'только сниппет'}</span>}
+                  {s.kind === 'web' && <span className="text-faint"> · {s.fetched ? 'page read' : s.error ? `not loaded: ${s.error}` : 'snippet only'}</span>}
                 </div>
                 <div className="line-clamp-3 text-faint">{s.snippet}</div>
               </div>
@@ -139,14 +139,13 @@ export function WorkflowBlock({ m, phaseLabel }: { m: Message; phaseLabel?: stri
     {extra}
     <div className="mb-2 rounded-lg border border-line-soft bg-raised/30 text-xs">
       <div className="flex items-center gap-1.5 px-3 py-1.5 text-muted">
-        <ListChecks size={13} className="text-cyan" /> Проверка приложением Kovrelon
-        <span className="text-faint">· {m.metrics?.app_passes ?? steps.length} доп. проход(а){m.metrics?.total_wall_ms ? ` · всего ${fmtMs(m.metrics.total_wall_ms)}` : ''}</span>
+        <ListChecks size={13} className="text-cyan" /> Checking with the Kovrelon application<span className="text-faint">· {m.metrics?.app_passes ?? steps.length} add. passage(s){m.metrics?.total_wall_ms ? ` · total ${fmtMs(m.metrics.total_wall_ms)}` : ''}</span>
         {phaseLabel && <span className="ml-auto animate-pulse text-accent">{phaseLabel}…</span>}
       </div>
       {steps.map((s, i) => (
         <div key={i} className="border-t border-line-soft">
           <button className="flex w-full items-center gap-1.5 px-3 py-1 text-left text-faint hover:text-text" onClick={() => setOpen(open === i ? null : i)}>
-            <ChevronRight size={12} className={open === i ? 'rotate-90' : ''} /> {s.phase === 'draft' ? 'Черновой ответ' : 'Замечания (критика)'} · {s.content.length} симв.
+            <ChevronRight size={12} className={open === i ? 'rotate-90' : ''} /> {s.phase === 'draft' ? 'Draft answer' : 'Comments (criticism)'} · {s.content.length} char.
           </button>
           {open === i && <div className="px-3 pb-2 text-[12.5px] text-muted"><Markdown text={s.content} /></div>}
         </div>

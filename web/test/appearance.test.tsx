@@ -24,8 +24,8 @@ it('applies appearance immediately, exits Paper, saves the latest choice and kee
   expect((field as HTMLInputElement).value).toBe('unsaved draft');
   expect(saved.ollamaUrl).toBe('http://localhost:11434');
   expect(JSON.parse(localStorage.getItem('nexus.ui.appearance')!)).toMatchObject({ theme: 'dark', accent: '#ec4899' });
-  fireEvent.click(screen.getByText('Внешний вид'));
-  fireEvent.click(screen.getByText('Бумага (светлая)'));
+  fireEvent.click(screen.getByText('Appearance'));
+  fireEvent.click(screen.getByText('Paper (light)'));
   expect(root.dataset.theme).toBe('light');
   await waitFor(() => expect(saved.themePreset).toBe('paper'));
   update.mockRestore();

@@ -6,14 +6,14 @@ import { Popover } from './Popover';
 
 const STEPS = [2048, 4096, 8192, 16384, 32768, 65536, 131072];
 const EVENT_LABEL: Record<string, string> = {
-  ok: 'ответ',
-  runner_crash: 'сбой раннера',
-  out_of_memory: 'нехватка памяти',
-  context_overflow: 'переполнение контекста',
-  recovery: 'повтор',
-  recovered: 'восстановлено',
-  recovery_failed: 'восстановление не удалось',
-  load: 'загрузка',
+  ok: 'answer',
+  runner_crash: 'runner crash',
+  out_of_memory: 'low memory',
+  context_overflow: 'context overflow',
+  recovery: 'repeat',
+  recovered: 'restored',
+  recovery_failed: 'recovery failed',
+  load: 'loading',
 };
 const short = (n: number) => (n >= 1024 ? `${Math.round(n / 1024)}K` : String(n));
 
@@ -76,7 +76,7 @@ export function ContextRing() {
     try {
       const { num_ctx: _drop, ...rest } = current.options;
       await updateConversation(current.id, { options: ctx ? { ...rest, num_ctx: ctx } : rest });
-      toast('info', ctx ? `Контекст этого чата: ${ctx.toLocaleString()} токенов. Применится со следующего сообщения.` : 'Контекст: автоматический выбор.');
+      toast('info', ctx ? `Context of this chat: ${ctx.toLocaleString()} tokens. Applies from the next message.` : 'Context: automatic selection.');
     } finally {
       setBusy(false);
     }
@@ -89,7 +89,7 @@ export function ContextRing() {
       const { contextProfile: _x, ...rest } = current.options;
       if (current.options.contextProfile) await updateConversation(current.id, { options: rest });
       setPlan(await api.contextPlan(model, undefined, current.options.num_ctx).catch(() => null));
-      toast('info', `Профиль «${plan?.profiles.find((x) => x.id === p)?.label ?? p}» сохранён для модели ${model}.`);
+      toast('info', `Profile «${plan?.profiles.find((x) => x.id === p)?.label ?? p}» saved for model ${model}.`);
     } finally {
       setBusy(false);
     }
@@ -97,7 +97,7 @@ export function ContextRing() {
   const customN = Number(custom.replace(/\s/g, ''));
   const customOk = Number.isInteger(customN) && customN >= 512 && customN <= (plan?.contextLength ?? 1_048_576);
   const est = report?.estimate;
-  const estRows: [string, number][] = est ? [['Системные инструкции', est.system], ['История', est.history], ['Текущий запрос', est.current], ['Изображения', est.images], ['Инструменты', est.tools], ['Резерв под ответ и рассуждение', est.reserve]] : [];
+  const estRows: [string, number][] = est ? [['System instructions', est.system], ['History', est.history], ['Current request', est.current], ['Images', est.images], ['Tools', est.tools], ['Reserve for response and reasoning', est.reserve]] : [];
 
   return (
     <Popover
@@ -105,8 +105,8 @@ export function ContextRing() {
       onOpenChange={setOpen}
       width={380}
       align="right"
-      label="Инспектор контекста"
-      title={pct != null ? `Контекст: ${compact(used!)} из ${compact(max!)} (${Math.round(pct * 100)}%)${pct > 0.8 ? ' — скоро старая часть будет сжата автоматически' : ''}` : 'Контекст: нет данных до первого ответа'}
+      label="Context inspector"
+      title={pct != null ? `Context: ${compact(used!)} from ${compact(max!)} (${Math.round(pct * 100)}%)${pct > 0.8 ? ' — soon the old part will be compressed automatically' : ''}` : 'Context: no data until first reply'}
       trigger={
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden>
           <circle cx="10" cy="10" r={R} fill="none" stroke="var(--line)" strokeWidth="2.5" />
@@ -115,25 +115,25 @@ export function ContextRing() {
       }
     >
       <div className="max-h-[70vh] space-y-0.5 overflow-y-auto p-2 text-xs">
-        <div className="pop-head -mx-0.5 px-0">Контекст</div>
-        <Row k="Запрошено" v={requested ? `${requested.toLocaleString()} (вручную)` : `авто${m?.ctx_planned ? ` → ${m.ctx_planned.toLocaleString()}` : ''}`} />
-        <Row k="Фактически у модели" v={max ? `${max.toLocaleString()}${m?.ctx_actual ? ' (Ollama /api/ps)' : ''}` : 'неизвестно'} />
-        <Row k="Использовано" v={used != null ? `${used.toLocaleString()} ток.` : '—'} />
-        <Row k="Осталось" v={used != null && max ? `${Math.max(0, max - used).toLocaleString()} ток.` : '—'} />
+        <div className="pop-head -mx-0.5 px-0">Context</div>
+        <Row k="Requested" v={requested ? `${requested.toLocaleString()} (manually)` : `auto${m?.ctx_planned ? ` → ${m.ctx_planned.toLocaleString()}` : ''}`} />
+        <Row k="In fact, the model" v={max ? `${max.toLocaleString()}${m?.ctx_actual ? ' (Ollama /api/ps)' : ''}` : 'unknown'} />
+        <Row k="Used" v={used != null ? `${used.toLocaleString()} current` : '—'} />
+        <Row k="Remaining" v={used != null && max ? `${Math.max(0, max - used).toLocaleString()} current` : '—'} />
         {pct != null && <div className="my-1 h-1.5 overflow-hidden rounded bg-line"><div className="h-full rounded" style={{ width: `${pct * 100}%`, background: color }} /></div>}
-        {pct != null && pct > 0.8 && <div className="rounded bg-[color-mix(in_oklab,var(--warn)_15%,transparent)] px-2 py-1 text-[11px]">Контекст почти заполнен. Перед следующим ответом старая часть разговора будет сжата автоматически, переписка останется в базе.</div>}
-        {(m?.auto_continues ?? 0) > 0 && <Row k="Автопродолжений" v={String(m!.auto_continues)} />}
-        {(m?.recoveries ?? 0) > 0 && <Row k="Восстановлений после сбоя" v={String(m!.recoveries)} />}
+        {pct != null && pct > 0.8 && <div className="rounded bg-[color-mix(in_oklab,var(--warn)_15%,transparent)] px-2 py-1 text-[11px]">The context is almost full. Before the next reply, the old part of the conversation will be compressed automatically, the correspondence will remain in the database.</div>}
+        {(m?.auto_continues ?? 0) > 0 && <Row k="Auto-continue" v={String(m!.auto_continues)} />}
+        {(m?.recoveries ?? 0) > 0 && <Row k="Recovery after a crash" v={String(m!.recoveries)} />}
 
         {isLocal && (
           <>
-            <div className="pop-head -mx-0.5 mt-2 px-0">Размер контекста</div>
+            <div className="pop-head -mx-0.5 mt-2 px-0">Context size</div>
             <div className="flex flex-wrap gap-1">
-              <button disabled={busy} className={`chip ${!requested ? 'chip-on' : ''}`} onClick={() => void setCtx(undefined)} title="Kovrelon выберет наименьший стабильный размер, которого хватает запросу">Авто</button>
+              <button disabled={busy} className={`chip ${!requested ? 'chip-on' : ''}`} onClick={() => void setCtx(undefined)} title="Kovrelon will select the smallest stable size that is sufficient for the request">Auto</button>
               {STEPS.map((c) => {
                 const st = plan?.steps.find((s) => s.ctx === c);
                 return (
-                  <button key={c} disabled={busy || (st ? !st.available && !st.soft : false)} className={`chip ${requested === c ? 'chip-on' : ''}`} title={st ? st.reason : 'план ещё не загружен'} onClick={() => void setCtx(c)}>
+                  <button key={c} disabled={busy || (st ? !st.available && !st.soft : false)} className={`chip ${requested === c ? 'chip-on' : ''}`} title={st ? st.reason : 'the plan has not been uploaded yet'} onClick={() => void setCtx(c)}>
                     {short(c)}
                     {st?.fit === 'hybrid' ? '·' : ''}
                   </button>
@@ -141,16 +141,16 @@ export function ContextRing() {
               })}
             </div>
             <div className="mt-1 flex gap-1">
-              <input className="input h-7 flex-1 text-xs tabular-nums" inputMode="numeric" placeholder="Любой размер, например 24000" value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && customOk && void setCtx(customN)} />
-              <button className="btn h-7 px-2 text-xs" disabled={busy || !customOk} onClick={() => void setCtx(customN)}>Применить</button>
+              <input className="input h-7 flex-1 text-xs tabular-nums" inputMode="numeric" placeholder="Any size, for example 24000" value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && customOk && void setCtx(customN)} />
+              <button className="btn h-7 px-2 text-xs" disabled={busy || !customOk} onClick={() => void setCtx(customN)}>Apply</button>
             </div>
             <div className="text-[11px] text-faint">
-              Наведите на размер — причина и размещение. Точка: часть слоёв в RAM (медленнее). Если VRAM не хватает, Kovrelon оставит на GPU меньше слоёв, а не уронит модель.
-              {plan?.contextLength ? ` Максимум модели — ${plan.contextLength.toLocaleString()}.` : ''}
+              Hover over size - reason and placement. Dot: part of the layers in RAM (slower). If there is not enough VRAM, Kovrelon will leave fewer layers on the GPU instead of crashing the model.
+              {plan?.contextLength ? ` Model maximum - ${plan.contextLength.toLocaleString()}.` : ''}
             </div>
             {plan && (
               <>
-                <div className="pop-head -mx-0.5 mt-2 px-0">Профиль модели</div>
+                <div className="pop-head -mx-0.5 mt-2 px-0">Model profile</div>
                 <select className="input h-7 w-full text-xs" disabled={busy} value={plan.modelProfile} onChange={(e) => void setProfile(e.target.value as ContextProfileId)}>
                   {plan.profiles.map((p) => (
                     <option key={p.id} value={p.id}>{p.label}</option>
@@ -164,33 +164,33 @@ export function ContextRing() {
 
         {est && (
           <>
-            <div className="pop-head -mx-0.5 mt-2 px-0">Из чего состоит запрос (оценка)</div>
+            <div className="pop-head -mx-0.5 mt-2 px-0">What does a request consist of (evaluation)</div>
             {estRows.map(([k, v]) => (
-              <Row key={k} k={k} v={`${v.toLocaleString()} ток.`} />
+              <Row key={k} k={k} v={`${v.toLocaleString()} current`} />
             ))}
-            <Row k="Инструменты в запросе" v={report!.tools.count ? `${report!.tools.count}${report!.tools.mode === 'intent' ? ` (по запросу: ${report!.tools.groups.join(', ')})` : ''}` : 'не переданы'} />
-            <Row k="Поправка оценки по факту" v={`×${report!.calibration.toFixed(2)}`} />
-            {report!.promptTokens != null && <Row k="Промпт по данным Ollama" v={`${report!.promptTokens.toLocaleString()} ток.`} />}
+            <Row k="Tools in request" v={report!.tools.count ? `${report!.tools.count}${report!.tools.mode === 'intent' ? ` (on request: ${report!.tools.groups.join(', ')})` : ''}` : 'not transferred'} />
+            <Row k="Adjustment of valuation after the fact" v={`×${report!.calibration.toFixed(2)}`} />
+            {report!.promptTokens != null && <Row k="Prompt according to Ollama" v={`${report!.promptTokens.toLocaleString()} current`} />}
           </>
         )}
 
-        <div className="pop-head -mx-0.5 mt-2 px-0">Производительность</div>
-        <Row k="Генерация" v={tokPerSec(m) ? `${tokPerSec(m)!.toFixed(1)} ток/с` : '—'} />
-        <Row k="Обработка промпта" v={promptTokPerSec(m) ? `${promptTokPerSec(m)!.toFixed(0)} ток/с` : '—'} />
-        <Row k="До первого токена" v={m?.ttft_ms != null ? `${(m.ttft_ms / 1000).toFixed(2)} с` : '—'} />
-        <Row k="Загрузка модели" v={m ? sec(m.load_duration) : '—'} />
+        <div className="pop-head -mx-0.5 mt-2 px-0">Productivity</div>
+        <Row k="Generation" v={tokPerSec(m) ? `${tokPerSec(m)!.toFixed(1)} current/s` : '—'} />
+        <Row k="Prompt processing" v={promptTokPerSec(m) ? `${promptTokPerSec(m)!.toFixed(0)} current/s` : '—'} />
+        <Row k="Until the first token" v={m?.ttft_ms != null ? `${(m.ttft_ms / 1000).toFixed(2)} with` : '—'} />
+        <Row k="Loading the model" v={m ? sec(m.load_duration) : '—'} />
 
-        <div className="pop-head -mx-0.5 mt-2 px-0">Память</div>
-        <Row k="Размещение (Ollama)" v={gpuPct != null ? `GPU ${gpuPct}% / CPU ${100 - gpuPct}%` : m?.placement_unknown ? 'Ollama вернула неполные данные' : 'модель не загружена'} />
-        {report?.numGpu != null && <Row k="Слоёв на GPU (num_gpu)" v={`${report.numGpu}${report.layers ? ` из ${report.layers}` : ''}`} />}
-        {m?.vram_model_mb != null && <Row k="Модель в VRAM / RAM" v={`${(m.vram_model_mb / 1024).toFixed(1)} / ${((m.ram_model_mb ?? 0) / 1024).toFixed(1)} ГБ`} />}
-        {report?.memory.kvBytes != null && <Row k="KV-кэш (оценка)" v={bytes(report.memory.kvBytes)} />}
-        {plan && <Row k="VRAM свободно" v={plan.hw.vramTotal != null ? `${bytes(plan.hw.vramFree ?? 0)} из ${bytes(plan.hw.vramTotal)}` : 'не измеряется (nvidia-smi)'} />}
-        {plan && <Row k="RAM свободно" v={`${bytes(plan.hw.ramFree)} из ${bytes(plan.hw.ramTotal)}`} />}
+        <div className="pop-head -mx-0.5 mt-2 px-0">Memory</div>
+        <Row k="Accommodation (Ollama)" v={gpuPct != null ? `GPU ${gpuPct}% / CPU ${100 - gpuPct}%` : m?.placement_unknown ? 'Ollama returned incomplete data' : 'model not loaded'} />
+        {report?.numGpu != null && <Row k="Layers per GPU (num_gpu)" v={`${report.numGpu}${report.layers ? ` from ${report.layers}` : ''}`} />}
+        {m?.vram_model_mb != null && <Row k="Model in VRAM/RAM" v={`${(m.vram_model_mb / 1024).toFixed(1)} / ${((m.ram_model_mb ?? 0) / 1024).toFixed(1)} GB`} />}
+        {report?.memory.kvBytes != null && <Row k="KV cache (rating)" v={bytes(report.memory.kvBytes)} />}
+        {plan && <Row k="VRAM free" v={plan.hw.vramTotal != null ? `${bytes(plan.hw.vramFree ?? 0)} from ${bytes(plan.hw.vramTotal)}` : 'not measured (nvidia-smi)'} />}
+        {plan && <Row k="RAM free" v={`${bytes(plan.hw.ramFree)} from ${bytes(plan.hw.ramTotal)}`} />}
 
         {events.length > 0 && (
           <>
-            <div className="pop-head -mx-0.5 mt-2 px-0">Журнал модели</div>
+            <div className="pop-head -mx-0.5 mt-2 px-0">Model magazine</div>
             {events.map((e) => (
               <div key={e.id} className="flex justify-between gap-2 py-0.5 text-[11px]" title={e.detail ?? ''}>
                 <span className={/crash|memory|overflow|failed/.test(e.kind) ? 'text-[var(--danger)]' : 'text-muted'}>{EVENT_LABEL[e.kind] ?? e.kind}</span>

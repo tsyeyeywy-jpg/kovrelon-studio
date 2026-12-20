@@ -38,11 +38,11 @@ export function DiagnosticsDrawer({ onClose, embedded }: { onClose: () => void; 
   const lastA = [...messages].reverse().find((m) => m.role === 'assistant' && m.metrics);
   const m = lastA?.metrics;
   return (
-    <aside className={embedded ? 'flex flex-col gap-3 text-[13px]' : 'drawer absolute bottom-0 right-0 top-0 z-30 flex w-[min(340px,92vw)] flex-col gap-3 overflow-y-auto border-l border-line bg-panel/95 p-3 text-[13px] shadow-2xl backdrop-blur'} style={embedded ? undefined : { animation: 'drawer-in .16s ease-out' }} aria-label="Диагностика чата">
+    <aside className={embedded ? 'flex flex-col gap-3 text-[13px]' : 'drawer absolute bottom-0 right-0 top-0 z-30 flex w-[min(340px,92vw)] flex-col gap-3 overflow-y-auto border-l border-line bg-panel/95 p-3 text-[13px] shadow-2xl backdrop-blur'} style={embedded ? undefined : { animation: 'drawer-in .16s ease-out' }} aria-label="Chat diagnostics">
       <div className={embedded ? 'hidden' : 'flex items-center gap-2'}>
         <Activity size={15} className="text-accent" />
-        <span className="flex-1 font-semibold">Диагностика</span>
-        <button className="icon-btn" onClick={onClose} title="Закрыть (Esc)"><X size={15} /></button>
+        <span className="flex-1 font-semibold">Diagnostics</span>
+        <button className="icon-btn" onClick={onClose} title="Close (Esc)"><X size={15} /></button>
       </div>
       <Collapsible id="model" icon={Cpu} title={t('right.model')}>
         {model ? (
@@ -50,35 +50,35 @@ export function DiagnosticsDrawer({ onClose, embedded }: { onClose: () => void; 
             <div className="truncate font-medium">{model.name}</div>
             <div className="mt-1 text-xs text-faint">{[model.family, model.parameterSize, model.quantization, bytes(model.size)].filter(Boolean).join(' · ')}</div>
             <div className="mt-2"><CapBadges caps={model.profile?.capabilities ?? []} labels /></div>
-            {model.profile?.contextLength && <div className="mt-1 text-xs text-faint">Макс. контекст модели: {compact(model.profile.contextLength)}</div>}
+            {model.profile?.contextLength && <div className="mt-1 text-xs text-faint">Max. model context: {compact(model.profile.contextLength)}</div>}
           </>
-        ) : <div className="text-faint">{current?.model ? `${current.model} — не установлена` : t('chat.noModel')}</div>}
+        ) : <div className="text-faint">{current?.model ? `${current.model} - not installed` : t('chat.noModel')}</div>}
       </Collapsible>
 
       <Collapsible id="last" icon={Gauge} title={t('right.last')}>
         {m ? (
           <>
-            <Row k="Генерация" v={tokPerSec(m) ? `${tokPerSec(m)!.toFixed(1)} ${t('tokps')}` : '—'} />
-            <Row k="Обработка промпта" v={promptTokPerSec(m) ? `${promptTokPerSec(m)!.toFixed(0)} ${t('tokps')}` : '—'} />
-            <Row k="До первого токена" v={m.ttft_ms != null ? `${(m.ttft_ms / 1000).toFixed(2)} с` : '—'} />
-            <Row k="Загрузка модели" v={sec(m.load_duration)} />
-            <Row k="Токены промпта / ответа" v={`${m.prompt_eval_count ?? '—'} / ${m.eval_count ?? '—'}`} />
-            <Row k="Всего" v={sec(m.total_duration)} />
-            <div className="mt-1 text-[11px] text-faint">Измерено Ollama; время до первого токена — Kovrelon.</div>
+            <Row k="Generation" v={tokPerSec(m) ? `${tokPerSec(m)!.toFixed(1)} ${t('tokps')}` : '—'} />
+            <Row k="Prompt processing" v={promptTokPerSec(m) ? `${promptTokPerSec(m)!.toFixed(0)} ${t('tokps')}` : '—'} />
+            <Row k="Until the first token" v={m.ttft_ms != null ? `${(m.ttft_ms / 1000).toFixed(2)} with` : '—'} />
+            <Row k="Loading the model" v={sec(m.load_duration)} />
+            <Row k="Prompt/response tokens" v={`${m.prompt_eval_count ?? '—'} / ${m.eval_count ?? '—'}`} />
+            <Row k="Total" v={sec(m.total_duration)} />
+            <div className="mt-1 text-[11px] text-faint">Measured by Ollama; time until first token - Kovrelon.</div>
           </>
-        ) : <div className="text-xs text-faint">Нет данных — отправьте сообщение.</div>}
+        ) : <div className="text-xs text-faint">No data - send a message.</div>}
       </Collapsible>
 
-      <Collapsible id="gpu" icon={Gauge} title="GPU сейчас">
+      <Collapsible id="gpu" icon={Gauge} title="GPU now">
         {gpu?.g ? (
           <>
             <div className="truncate text-xs">{gpu.g.name}</div>
-            <Row k="Загрузка GPU" v={gpu.g.utilPct != null ? `${gpu.g.utilPct}%` : '—'} />
-            <Row k="VRAM" v={gpu.g.memUsedMiB != null && gpu.g.memTotalMiB ? `${(gpu.g.memUsedMiB / 1024).toFixed(1)} / ${(gpu.g.memTotalMiB / 1024).toFixed(1)} ГБ` : '—'} />
-            <Row k="Температура" v={gpu.g.tempC != null ? `${gpu.g.tempC} °C` : '—'} />
-            <div className="mt-1 text-[11px] text-faint">nvidia-smi, обновление раз в 3 с, пока панель открыта.</div>
+            <Row k="GPU loading" v={gpu.g.utilPct != null ? `${gpu.g.utilPct}%` : '—'} />
+            <Row k="VRAM" v={gpu.g.memUsedMiB != null && gpu.g.memTotalMiB ? `${(gpu.g.memUsedMiB / 1024).toFixed(1)} / ${(gpu.g.memTotalMiB / 1024).toFixed(1)} GB` : '—'} />
+            <Row k="Temperature" v={gpu.g.tempC != null ? `${gpu.g.tempC} °C` : '—'} />
+            <div className="mt-1 text-[11px] text-faint">nvidia-smi, update every 3 s while the panel is open.</div>
           </>
-        ) : <div className="text-xs text-faint">{gpu ? `Не измеряется: ${gpu.error ?? 'GPU NVIDIA не найден'}` : 'Измерение…'}</div>}
+        ) : <div className="text-xs text-faint">{gpu ? `Not measured: ${gpu.error ?? 'NVIDIA GPU not found'}` : 'Measurement...'}</div>}
       </Collapsible>
 
       <Collapsible id="loaded" icon={HardDrive} title={t('right.loaded')}>
@@ -93,10 +93,10 @@ export function DiagnosticsDrawer({ onClose, embedded }: { onClose: () => void; 
               <div className="text-[11px] text-faint">{bytes(l.size)} · GPU {g}% / CPU {100 - g}%{l.context_length ? ` · ctx ${compact(l.context_length)}` : ''}</div>
             </div>
           );
-        }) : <div className="text-xs text-faint">Нет загруженных моделей.</div>}
+        }) : <div className="text-xs text-faint">No models loaded.</div>}
         <div className="text-[11px] text-faint">{t('right.placement')}.</div>
       </Collapsible>
-      <button className="btn btn-ghost justify-center" onClick={() => setView('perf')}>Подробнее в Performance Lab</button>
+      <button className="btn btn-ghost justify-center" onClick={() => setView('perf')}>Read more in Performance Lab</button>
     </aside>
   );
 }

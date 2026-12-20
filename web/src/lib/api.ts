@@ -1022,8 +1022,8 @@ export function uploadMedia(file: File, onProgress: (p: number) => void, signal?
       if (x.status >= 200 && x.status < 300) resolve(j);
       else reject(new ApiError(x.status, j?.error ?? `HTTP ${x.status}`));
     };
-    x.onerror = () => reject(new ApiError(0, 'Сеть недоступна'));
-    x.onabort = () => reject(new ApiError(0, 'Загрузка отменена'));
+    x.onerror = () => reject(new ApiError(0, 'Network unavailable'));
+    x.onabort = () => reject(new ApiError(0, 'Download canceled'));
     signal?.addEventListener('abort', () => x.abort());
     const fd = new FormData();
     fd.append('file', file, file.name);

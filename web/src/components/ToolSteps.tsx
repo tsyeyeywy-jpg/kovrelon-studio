@@ -13,48 +13,48 @@ import { ThinkingBlock } from './ThinkingBlock';
 import { saveAs } from '../lib/desktop';
 
 const TOOL_META: Record<string, { label: string; icon: typeof FileText; phase: string }> = {
-  list_directory: { label: 'Просмотр папки', icon: FolderTree, phase: 'Чтение проекта' },
-  read_file: { label: 'Чтение файла', icon: FileText, phase: 'Чтение проекта' },
-  get_file_info: { label: 'Сведения о файле', icon: Info, phase: 'Чтение проекта' },
-  search_files: { label: 'Поиск файлов', icon: Search, phase: 'Чтение проекта' },
-  search_in_files: { label: 'Поиск в коде', icon: Search, phase: 'Анализ кода' },
-  project_overview: { label: 'Обзор проекта', icon: FolderTree, phase: 'Анализ кода' },
-  create_file: { label: 'Создание файла', icon: FilePlus2, phase: 'Создание файлов' },
-  edit_file: { label: 'Правка файла', icon: FilePen, phase: 'Правка кода' },
-  create_directory: { label: 'Создание папки', icon: FolderPlus, phase: 'Создание файлов' },
-  copy_file: { label: 'Копирование', icon: Copy, phase: 'Создание файлов' },
-  move_file: { label: 'Перемещение', icon: MoveRight, phase: 'Правка кода' },
-  rename_file: { label: 'Переименование', icon: MoveRight, phase: 'Правка кода' },
-  delete_file: { label: 'Удаление файла', icon: Trash2, phase: 'Правка кода' },
-  create_document: { label: 'Создание документа', icon: FileType2, phase: 'Подготовка файлов' },
-  create_zip: { label: 'Создание архива', icon: Archive, phase: 'Подготовка файлов' },
-  run_command: { label: 'Команда', icon: Terminal, phase: 'Запуск команд' },
-  git_status: { label: 'git status', icon: GitBranch, phase: 'Чтение проекта' },
-  git_diff: { label: 'git diff', icon: GitBranch, phase: 'Чтение проекта' },
-  computer_status: { label: 'Проверка подключения к ПК', icon: Monitor, phase: 'Управление компьютером' },
-  computer_open_window: { label: 'Доступ к окну', icon: Monitor, phase: 'Управление компьютером' },
-  computer_screenshot: { label: 'Снимок окна', icon: Camera, phase: 'Управление компьютером' },
-  computer_click: { label: 'Клик', icon: MousePointerClick, phase: 'Управление компьютером' },
-  computer_type: { label: 'Ввод текста', icon: Keyboard, phase: 'Управление компьютером' },
-  computer_key: { label: 'Клавиши', icon: Keyboard, phase: 'Управление компьютером' },
-  computer_scroll: { label: 'Прокрутка', icon: Mouse, phase: 'Управление компьютером' },
+  list_directory: { label: 'View folder', icon: FolderTree, phase: 'Reading the project' },
+  read_file: { label: 'Reading a file', icon: FileText, phase: 'Reading the project' },
+  get_file_info: { label: 'File information', icon: Info, phase: 'Reading the project' },
+  search_files: { label: 'Search files', icon: Search, phase: 'Reading the project' },
+  search_in_files: { label: 'Search in code', icon: Search, phase: 'Code Analysis' },
+  project_overview: { label: 'Project overview', icon: FolderTree, phase: 'Code Analysis' },
+  create_file: { label: 'Creating a file', icon: FilePlus2, phase: 'Creating files' },
+  edit_file: { label: 'Editing a file', icon: FilePen, phase: 'Editing the code' },
+  create_directory: { label: 'Creating a folder', icon: FolderPlus, phase: 'Creating files' },
+  copy_file: { label: 'Copy', icon: Copy, phase: 'Creating files' },
+  move_file: { label: 'Moving', icon: MoveRight, phase: 'Editing the code' },
+  rename_file: { label: 'Renaming', icon: MoveRight, phase: 'Editing the code' },
+  delete_file: { label: 'Deleting a file', icon: Trash2, phase: 'Editing the code' },
+  create_document: { label: 'Creating a document', icon: FileType2, phase: 'Preparing files' },
+  create_zip: { label: 'Creating an archive', icon: Archive, phase: 'Preparing files' },
+  run_command: { label: 'Team', icon: Terminal, phase: 'Running commands' },
+  git_status: { label: 'git status', icon: GitBranch, phase: 'Reading the project' },
+  git_diff: { label: 'git diff', icon: GitBranch, phase: 'Reading the project' },
+  computer_status: { label: 'Checking connection to PC', icon: Monitor, phase: 'Computer management' },
+  computer_open_window: { label: 'Window access', icon: Monitor, phase: 'Computer management' },
+  computer_screenshot: { label: 'Window shot', icon: Camera, phase: 'Computer management' },
+  computer_click: { label: 'Click', icon: MousePointerClick, phase: 'Computer management' },
+  computer_type: { label: 'Entering text', icon: Keyboard, phase: 'Computer management' },
+  computer_key: { label: 'Keys', icon: Keyboard, phase: 'Computer management' },
+  computer_scroll: { label: 'Scroll', icon: Mouse, phase: 'Computer management' },
 };
 const STATUS: Record<ToolStep['status'], { label: string; cls: string }> = {
-  running: { label: 'выполняется', cls: 'text-cyan' },
-  awaiting_approval: { label: 'ждёт вашего решения', cls: 'text-warn' },
-  ok: { label: 'готово', cls: 'text-ok' },
-  error: { label: 'ошибка', cls: 'text-danger' },
-  rejected: { label: 'отклонено', cls: 'text-faint' },
-  invalid: { label: 'неверный вызов', cls: 'text-danger' },
+  running: { label: 'running', cls: 'text-cyan' },
+  awaiting_approval: { label: 'waiting for your decision', cls: 'text-warn' },
+  ok: { label: 'ready', cls: 'text-ok' },
+  error: { label: 'error', cls: 'text-danger' },
+  rejected: { label: 'rejected', cls: 'text-faint' },
+  invalid: { label: 'wrong call', cls: 'text-danger' },
 };
-const RISK: Record<string, string> = { safe: 'чтение', routine: 'изменение файлов', elevated: 'повышенный риск', destructive: 'необратимое действие', external: 'сеть / внешнее действие', sensitive: 'действие на компьютере', normal: 'действие на компьютере', blocked: 'запрещено' };
+const RISK: Record<string, string> = { safe: 'reading', routine: 'changing files', elevated: 'increased risk', destructive: 'irreversible effect', external: 'network/external action', sensitive: 'action on the computer', normal: 'action on the computer', blocked: 'prohibited' };
 
 function argSummary(s: ToolStep): string {
   const a = s.args;
   if (typeof a.command === 'string') return a.command;
   if (typeof a.source === 'string' && typeof a.destination === 'string') return `${a.source} → ${a.destination}`;
   if (typeof a.path === 'string') return a.path + (typeof a.new_name === 'string' ? ` → ${a.new_name}` : '');
-  if (typeof a.query === 'string') return `«${a.query}»${a.glob ? ` в ${a.glob}` : ''}`;
+  if (typeof a.query === 'string') return `«${a.query}»${a.glob ? ` in ${a.glob}` : ''}`;
   if (typeof a.pattern === 'string') return a.pattern;
   return '';
 }
@@ -64,7 +64,7 @@ export function TaskProgress({ steps, streaming }: { steps: ToolStep[]; streamin
   if (!steps.length) return null;
   const phases = new Map<string, { total: number; done: number; failed: number; running: boolean }>();
   for (const s of steps) {
-    const ph = TOOL_META[s.name]?.phase ?? 'Другое';
+    const ph = TOOL_META[s.name]?.phase ?? 'Other';
     const p = phases.get(ph) ?? { total: 0, done: 0, failed: 0, running: false };
     p.total++;
     if (s.status === 'ok') p.done++;
@@ -73,12 +73,12 @@ export function TaskProgress({ steps, streaming }: { steps: ToolStep[]; streamin
     phases.set(ph, p);
   }
   return (
-    <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Ход выполнения">
+    <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Progress">
       {[...phases.entries()].map(([ph, p]) => (
         <span key={ph} className={`chip ${p.running && streaming ? 'border-cyan/50 text-cyan' : p.failed ? 'border-warn/40' : 'border-ok/30'}`}>
           {p.running && streaming ? <Loader2 size={11} className="animate-spin" /> : p.failed ? <ShieldAlert size={11} className="text-warn" /> : <Check size={11} className="text-ok" />}
           {ph}: {p.done}/{p.total}
-          {p.failed ? ` · ${p.failed} не выполнено` : ''}
+          {p.failed ? ` · ${p.failed} not completed` : ''}
         </span>
       ))}
     </div>
@@ -94,7 +94,7 @@ export const ToolCard = memo(function ToolCard({ s, streamId }: { s: ToolStep; s
   const Icon = meta.icon;
   const st = STATUS[s.status];
   const decide = async (approve: boolean) => {
-    if (!streamId) return toast('error', 'Ответ уже не выполняется: решение не может быть применено');
+    if (!streamId) return toast('error', 'Response no longer runs: Solution cannot be applied');
     setBusy(true);
     try {
       await api.decide(streamId, s.callId, approve, note || undefined);
@@ -112,9 +112,9 @@ export const ToolCard = memo(function ToolCard({ s, streamId }: { s: ToolStep; s
         {s.status === 'running' ? <Loader2 size={13} className="shrink-0 animate-spin text-cyan" /> : <Icon size={13} className="shrink-0 text-accent" />}
         <span className="shrink-0 font-medium text-text">{meta.label}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-muted" title={argSummary(s)}>{argSummary(s)}</span>
-        {s.source === 'text' && <span className="chip shrink-0" title="Модель записала вызов текстом; Kovrelon распознал его и выполнил после проверки">из текста</span>}
+        {s.source === 'text' && <span className="chip shrink-0" title="The model recorded the call in text; Kovrelon recognized it and executed it after checking">from the text</span>}
         <span className={`shrink-0 ${st.cls}`}>{st.label}</span>
-        {s.ms !== undefined && <span className="shrink-0 text-faint">{s.ms < 1000 ? `${s.ms} мс` : `${(s.ms / 1000).toFixed(1)} с`}</span>}
+        {s.ms !== undefined && <span className="shrink-0 text-faint">{s.ms < 1000 ? `${s.ms} ms` : `${(s.ms / 1000).toFixed(1)} with`}</span>}
       </button>
       {(open || waiting) && (
         <div className="space-y-2 border-t border-line-soft px-2.5 py-2">
@@ -125,19 +125,19 @@ export const ToolCard = memo(function ToolCard({ s, streamId }: { s: ToolStep; s
           {s.approval?.diff && <DiffText diff={s.approval.diff} max={waiting ? 420 : 240} />}
           {waiting && (
             <div className="space-y-1.5">
-              <input className="input text-xs" placeholder="Комментарий для модели (необязательно)" value={note} onChange={(e) => setNote(e.target.value)} />
+              <input className="input text-xs" placeholder="Comment for the model (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
               <div className="flex gap-1.5">
-                <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}><Check size={13} /> {s.name === 'run_command' ? 'Выполнить' : s.name === 'delete_file' ? 'Удалить' : s.name.startsWith('computer_') ? 'Разрешить' : 'Применить'}</button>
-                <button className="btn" disabled={busy} onClick={() => decide(false)}><X size={13} /> Отклонить</button>
+                <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}><Check size={13} /> {s.name === 'run_command' ? 'Execute' : s.name === 'delete_file' ? 'Delete' : s.name.startsWith('computer_') ? 'Allow' : 'Apply'}</button>
+                <button className="btn" disabled={busy} onClick={() => decide(false)}><X size={13} /> Reject</button>
               </div>
             </div>
           )}
           {s.output && (
             <pre className={`max-h-64 overflow-auto whitespace-pre-wrap rounded border border-line-soft bg-black/25 p-1.5 font-mono text-[11px] ${s.status === 'error' || s.status === 'invalid' ? 'text-danger' : 'text-muted'}`}>{s.output}</pre>
           )}
-          {!s.output && !waiting && s.status === 'running' && <div className="text-faint">Выполняется…</div>}
+          {!s.output && !waiting && s.status === 'running' && <div className="text-faint">In progress...</div>}
           <details className="text-faint">
-            <summary className="cursor-pointer">Аргументы</summary>
+            <summary className="cursor-pointer">Arguments</summary>
             <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[10.5px]">{JSON.stringify(s.args, null, 2)}</pre>
           </details>
         </div>
@@ -164,14 +164,14 @@ export function StepsView({ m, streaming, ws }: { m: Message; streaming: boolean
           <ToolCard key={s.callId} s={s} streamId={streamId} />
         ),
       )}
-      {streaming && (!steps.length || steps.at(-1)!.kind === 'tool') && <div className="caret py-1 text-xs text-faint">{steps.length ? 'Модель продолжает…' : 'Модель загружается / думает…'}</div>}
+      {streaming && (!steps.length || steps.at(-1)!.kind === 'tool') && <div className="caret py-1 text-xs text-faint">{steps.length ? 'The model continues...' : 'The model is loading/thinking...'}</div>}
       {ws && !!m.artifacts?.length && <ArtifactCards artifacts={m.artifacts} ws={ws} />}
     </div>
   );
 }
 
 const KIND_ICON: Record<string, typeof FileText> = { web: Globe, code: FileCode2, document: FileType2, spreadsheet: FileSpreadsheet, image: ImageIcon, archive: FileArchive, data: Braces, text: Type, other: FileText };
-const KIND_LABEL: Record<string, string> = { web: 'веб', code: 'код', document: 'документ', spreadsheet: 'таблица', image: 'изображение', archive: 'архив', data: 'данные', text: 'текст', other: 'файл' };
+const KIND_LABEL: Record<string, string> = { web: 'web', code: 'code', document: 'document', spreadsheet: 'table', image: 'image', archive: 'archive', data: 'data', text: 'text', other: 'file' };
 
 export function ArtifactCards({ artifacts, ws }: { artifacts: Artifact[]; ws: WsRef }) {
   const openPreview = useApp((s) => s.openPreview);
@@ -182,9 +182,9 @@ export function ArtifactCards({ artifacts, ws }: { artifacts: Artifact[]; ws: Ws
   return (
     <div className="mt-3">
       <div className="mb-1.5 flex items-center gap-2">
-        <span className="label">Файлы ({live.length})</span>
-        {html && <button className="btn btn-primary !py-0.5 text-xs" onClick={() => openPreview({ ws, path: html.path })}><Eye size={12} /> Предпросмотр {html.name}</button>}
-        <a className="btn !py-0.5 text-xs" href={wsZip(ws)} download title="Скачать всю рабочую папку архивом"><Download size={12} /> Всё в ZIP</a>
+        <span className="label">Files ({live.length})</span>
+        {html && <button className="btn btn-primary !py-0.5 text-xs" onClick={() => openPreview({ ws, path: html.path })}><Eye size={12} /> Preview {html.name}</button>}
+        <a className="btn !py-0.5 text-xs" href={wsZip(ws)} download title="Download the entire working folder as an archive"><Download size={12} /> Everything in ZIP</a>
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-2">
         {live.map((a) => {
@@ -195,15 +195,15 @@ export function ArtifactCards({ artifacts, ws }: { artifacts: Artifact[]; ws: Ws
                 <div className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-accent/15 text-accent"><Icon size={16} /></div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-medium" title={a.path}>{a.rootName && `[${a.rootName}] `}{a.name}</div>
-                  <div className="truncate text-[11px] text-faint" title={a.path}>{a.ext.toUpperCase() || KIND_LABEL[a.kind]} · {bytes(a.size)} · {a.op === 'modify' ? 'изменён' : a.op === 'move' ? 'перемещён' : 'создан'}{a.relativePath ? ` · ${a.relativePath}` : a.path.includes('/') ? ` · ${a.path.slice(0, a.path.lastIndexOf('/'))}` : ''}</div>
+                  <div className="truncate text-[11px] text-faint" title={a.path}>{a.ext.toUpperCase() || KIND_LABEL[a.kind]} · {bytes(a.size)} · {a.op === 'modify' ? 'changed' : a.op === 'move' ? 'moved' : 'created'}{a.relativePath ? ` · ${a.relativePath}` : a.path.includes('/') ? ` · ${a.path.slice(0, a.path.lastIndexOf('/'))}` : ''}</div>
                 </div>
               </div>
               <div className="flex flex-wrap gap-0.5">
-                <button className="icon-btn" title="Открыть" onClick={() => openPreview({ ws, path: a.path, mode: 'view' })}><ExternalLink size={14} /></button>
-                <button className="icon-btn" title={a.kind === 'web' ? 'Предпросмотр (запуск в песочнице)' : 'Предпросмотр'} disabled={!a.previewable} onClick={() => openPreview({ ws, path: a.path })}><Eye size={14} /></button>
-                <a className="icon-btn" title="Скачать" href={wsRaw(ws, a.path, true)} download={a.name}><Download size={14} /></a>
-                <button className="icon-btn" title="Сохранить как…" onClick={() => saveAs(wsRaw(ws, a.path, true), a.name, a.mime).then((r) => r === 'saved' && toast('ok', `Сохранено: ${a.name}`)).catch((e) => toast('error', (e as Error).message))}><Save size={14} /></button>
-                <button className="icon-btn" title="Показать в проводнике" onClick={() => api.wsReveal(ws, a.path).catch((e) => toast('error', (e as Error).message))}><FolderOpen size={14} /></button>
+                <button className="icon-btn" title="Open" onClick={() => openPreview({ ws, path: a.path, mode: 'view' })}><ExternalLink size={14} /></button>
+                <button className="icon-btn" title={a.kind === 'web' ? 'Preview (run in sandbox)' : 'Preview'} disabled={!a.previewable} onClick={() => openPreview({ ws, path: a.path })}><Eye size={14} /></button>
+                <a className="icon-btn" title="Download" href={wsRaw(ws, a.path, true)} download={a.name}><Download size={14} /></a>
+                <button className="icon-btn" title="Save as..." onClick={() => saveAs(wsRaw(ws, a.path, true), a.name, a.mime).then((r) => r === 'saved' && toast('ok', `Saved: ${a.name}`)).catch((e) => toast('error', (e as Error).message))}><Save size={14} /></button>
+                <button className="icon-btn" title="Show in Explorer" onClick={() => api.wsReveal(ws, a.path).catch((e) => toast('error', (e as Error).message))}><FolderOpen size={14} /></button>
               </div>
             </div>
           );

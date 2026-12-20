@@ -3,31 +3,31 @@
 export type CuOverlayPhase = 'connecting' | 'observing' | 'searching' | 'interacting' | 'approval' | 'paused' | 'completed' | 'failed';
 
 export const CU_OVERLAY_COLORS = {
-  amber: { hex: '#f5b942', label: 'Янтарный' },
-  blue: { hex: '#3b82f6', label: 'Синий' },
-  cyan: { hex: '#22d3ee', label: 'Бирюзовый' },
-  violet: { hex: '#8b5cf6', label: 'Фиолетовый' },
-  green: { hex: '#34d399', label: 'Зелёный' },
+  amber: { hex: '#f5b942', label: 'Amber' },
+  blue: { hex: '#3b82f6', label: 'Blue' },
+  cyan: { hex: '#22d3ee', label: 'Turquoise' },
+  violet: { hex: '#8b5cf6', label: 'Purple' },
+  green: { hex: '#34d399', label: 'Green' },
 } as const;
 
 export type CuOverlayColor = keyof typeof CU_OVERLAY_COLORS;
 export type CuOverlayMotion = 'off' | 'soft' | 'strong';
 
 export const CU_OVERLAY_MOTIONS: Record<CuOverlayMotion, string> = {
-  off: 'Без анимации',
-  soft: 'Мягкая',
-  strong: 'Заметная',
+  off: 'No animation',
+  soft: 'Soft',
+  strong: 'Noticeable',
 };
 
 const LABELS: Record<CuOverlayPhase, string> = {
-  connecting: 'Подключение',
-  observing: 'Наблюдение',
-  searching: 'Поиск',
-  interacting: 'Действие',
-  approval: 'Ждёт подтверждения',
-  paused: 'Пауза',
-  completed: 'Готово',
-  failed: 'Ошибка',
+  connecting: 'Connection',
+  observing: 'Observation',
+  searching: 'Search',
+  interacting: 'Action',
+  approval: 'Awaiting confirmation',
+  paused: 'Pause',
+  completed: 'Done',
+  failed: 'Error',
 };
 
 export function computerOverlayPhase(s: {
@@ -39,7 +39,7 @@ export function computerOverlayPhase(s: {
   lastVerdict?: string | null;
   hasWindow: boolean;
 }): { phase: CuOverlayPhase; label: string } {
-  if (s.paused === 'user') return { phase: 'paused', label: 'Управление у вас' };
+  if (s.paused === 'user') return { phase: 'paused', label: 'You have control' };
   if (s.paused) return { phase: 'paused', label: LABELS.paused };
   if (s.pending) return { phase: 'approval', label: LABELS.approval };
   const op = (s.op ?? '').toLowerCase();

@@ -15,10 +15,10 @@ const MAIN: { view: View; icon: Icon; key?: TKey; label?: string }[] = [
   { view: 'chat', icon: MessageSquare, key: 'nav.chats' },
   { view: 'projects', icon: FolderGit2, key: 'nav.projects' },
   { view: 'models', icon: Boxes, key: 'nav.models' },
-  { view:'mcp',icon:Cable,label:'MCP-серверы' },
-  { view:'plugins',icon:Blocks,label:'Плагины' },
-  { view:'cu-history',icon:History,label:'История действий' },
-  { view: 'education', icon: GraduationCap, label: 'Учёба и тесты' },
+  { view:'mcp',icon:Cable,label:'MCP servers' },
+  { view:'plugins',icon:Blocks,label:'Plugins' },
+  { view:'cu-history',icon:History,label:'Action history' },
+  { view: 'education', icon: GraduationCap, label: 'Study and tests' },
   { view: 'skills', icon: Puzzle, key: 'nav.skills' },
   { view:'settings',icon:Settings,key:'nav.settings' },
 ];
@@ -30,7 +30,7 @@ const MORE: { view: View; icon: Icon; key?: TKey; label?: string }[] = [
   { view: 'arena', icon: Swords, key: 'nav.arena' },
   { view: 'prompts', icon: Library, key: 'nav.prompts' },
   { view: 'diagnostics', icon: Stethoscope, key: 'nav.diagnostics' },
-  { view: 'images', icon: Image, label: 'Изображения' },
+  { view: 'images', icon: Image, label: 'Images' },
   { view: 'media', icon: Clapperboard, key: 'nav.media' },
 ];
 
@@ -50,7 +50,7 @@ export function Sidebar() {
   if (!expanded)
     return (
       <nav className="flex w-[64px] shrink-0 flex-col items-center gap-1 border-r border-line-soft bg-panel/60 py-3" aria-label="Main">
-        <button className="mb-2" onClick={() => togglePanel('left')} title="Развернуть панель (Ctrl+[)"><Logo size={30} /></button>
+        <button className="mb-2" onClick={() => togglePanel('left')} title="Expand panel (Ctrl+[)"><Logo size={30} /></button>
         <div className="side-scroll flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2">
           {[...MAIN.filter(n=>n.view!=='settings'),...MORE].map((n) => (
             <button key={n.view} className="top-icon h-10 w-10" aria-current={view === n.view ? 'page' : undefined} aria-pressed={view === n.view} title={label(n)} onClick={() => setView(n.view)}>
@@ -59,7 +59,7 @@ export function Sidebar() {
           ))}
         </div>
         <button className="top-icon h-10 w-10" aria-pressed={view === 'settings'} title={t('nav.settings')} onClick={() => setView('settings')}><Settings size={19} strokeWidth={1.75} /></button>
-        <button className="top-icon h-10 w-10" title="Развернуть панель (Ctrl+[)" onClick={() => togglePanel('left')}><PanelLeftOpen size={18} /></button>
+        <button className="top-icon h-10 w-10" title="Expand panel (Ctrl+[)" onClick={() => togglePanel('left')}><PanelLeftOpen size={18} /></button>
       </nav>
     );
 
@@ -68,21 +68,21 @@ export function Sidebar() {
       <div className="flex h-[60px] shrink-0 items-center gap-2.5 px-4">
         <Logo size={30} />
         <div className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight">Kovrelon Studio</div>
-        <button className="icon-btn" title="Свернуть в иконки (Ctrl+[)" onClick={() => togglePanel('left')}><PanelLeftClose size={16} /></button>
+        <button className="icon-btn" title="Collapse to icons (Ctrl+[)" onClick={() => togglePanel('left')}><PanelLeftClose size={16} /></button>
       </div>
       <div className="side-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2">
         <div className="studio-side-tools">
           <button className="studio-new" onClick={()=>void useApp.getState().newConversation()}><Plus size={17}/>{t('chat.new')}</button>
-          <button aria-label="Команды и поиск" title="Команды и поиск · Ctrl K" onClick={()=>useApp.getState().setPalette(true)}><Search size={16}/></button>
+          <button aria-label="Commands and search" title="Commands and Search Ctrl K" onClick={()=>useApp.getState().setPalette(true)}><Search size={16}/></button>
         </div>
-        <nav className="flex flex-col gap-0.5" aria-label="Разделы">
+        <nav className="flex flex-col gap-0.5" aria-label="Sections">
           {MAIN.map((n) => (
             <button key={n.view} className="nav-item" aria-current={view === n.view ? 'page' : undefined} onClick={() => setView(n.view)}>
               <n.icon size={18} strokeWidth={1.75} /> {label(n)}
             </button>
           ))}
           <button className="nav-item text-[13px]" onClick={() => setMore(!more)} aria-expanded={more}>
-            <MoreVertical size={16} strokeWidth={1.75} /> Ещё инструменты {more ? <ChevronDown size={14} className="ml-auto" /> : <ChevronRight size={14} className="ml-auto" />}
+            <MoreVertical size={16} strokeWidth={1.75} /> More tools {more ? <ChevronDown size={14} className="ml-auto" /> : <ChevronRight size={14} className="ml-auto" />}
           </button>
           {more && MORE.map((n) => (
             <button key={n.view} className="nav-item h-9 pl-6 text-[13px]" aria-current={view === n.view ? 'page' : undefined} onClick={() => setView(n.view)}>
@@ -119,8 +119,8 @@ function RecentChats() {
   return (
     <section aria-label={t('nav.chats')} className="mb-3">
       <div className="mb-1.5 flex items-center gap-1 pr-1">
-        <span className="side-label flex-1">{showArchived ? t('chat.archived') : 'Недавние чаты'}</span>
-        <button className="icon-btn h-6 w-6" title={showArchived ? 'Показать текущие' : t('chat.archived')} onClick={() => setShowArchived(!showArchived)} aria-pressed={showArchived}><Archive size={13} /></button>
+        <span className="side-label flex-1">{showArchived ? t('chat.archived') : 'Recent chats'}</span>
+        <button className="icon-btn h-6 w-6" title={showArchived ? 'Show current' : t('chat.archived')} onClick={() => setShowArchived(!showArchived)} aria-pressed={showArchived}><Archive size={13} /></button>
         <button className="icon-btn h-6 w-6" title={`${t('chat.new')} (Ctrl+Shift+O)`} onClick={() => newConversation()} aria-label={t('chat.new')}><Plus size={14} /></button>
       </div>
       <div className="relative mb-1 px-0.5">
@@ -131,11 +131,11 @@ function RecentChats() {
       {groups.map(([folder, list]) => (
         <div key={folder}>
           {folder && <div className="side-label flex items-center gap-1 pb-0.5 pt-1.5">{folder === '📌' ? <Pin size={10} /> : <Folder size={10} />}{folder === '📌' ? t('chat.pin') : folder}</div>}
-          {list.map((c) => <ConvRow key={c.id} c={c} active={c.id === currentId} onOpen={() => openConversation(c.id)} lang={settings?.language ?? 'ru'} />)}
+          {list.map((c) => <ConvRow key={c.id} c={c} active={c.id === currentId} onOpen={() => openConversation(c.id)} lang={settings?.language ?? 'en'} />)}
         </div>
       ))}
       {!q && conversations.length > (current?.projectId ? 4 : 8) && (
-        <button className="w-full px-3 py-1 text-left text-[12px] text-faint hover:text-text" onClick={() => setAll(!all)}>{all ? 'Свернуть' : `Все чаты (${conversations.length})`}</button>
+        <button className="w-full px-3 py-1 text-left text-[12px] text-faint hover:text-text" onClick={() => setAll(!all)}>{all ? 'Collapse' : `All chats (${conversations.length})`}</button>
       )}
     </section>
   );
@@ -172,18 +172,18 @@ function WorkspaceCard() {
     return true;
   });
   return (
-    <section aria-label="Текущая рабочая область">
-      <div className="side-label mb-1.5">Текущая рабочая область</div>
+    <section aria-label="Current workspace">
+      <div className="side-label mb-1.5">Current workspace</div>
       <div className="surface-flat mb-2 flex items-center gap-2.5 px-3 py-2.5">
         <FolderOpen size={20} className="text-accent-soft" style={{ color: 'var(--accent-soft)' }} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium">{ws.kind === 'project' ? name || 'Проект' : 'Папка чата'}</div>
-          <div className="text-[11px] text-faint">{ws.kind === 'project' ? 'проект' : 'файлы этого чата'}</div>
+          <div className="truncate text-[13px] font-medium">{ws.kind === 'project' ? name || 'Project' : 'Chat folder'}</div>
+          <div className="text-[11px] text-faint">{ws.kind === 'project' ? 'project' : 'files of this chat'}</div>
         </div>
-        {ws.kind === 'project' && <button className="icon-btn h-7 w-7" title="Открыть в проектах" onClick={() => openInProject({ projectId: ws.id })}><ExternalLink size={13} /></button>}
+        {ws.kind === 'project' && <button className="icon-btn h-7 w-7" title="Open in projects" onClick={() => openInProject({ projectId: ws.id })}><ExternalLink size={13} /></button>}
       </div>
       {rows.length === 0 ? (
-        <div className="px-3 pb-2 text-[12px] text-faint">Файлов пока нет — ИИ создаст их здесь.</div>
+        <div className="px-3 pb-2 text-[12px] text-faint">There are no files yet - the AI will create them here.</div>
       ) : (
         <div className="pb-2">
           {rows.slice(0, 120).map((e) => {
@@ -228,15 +228,15 @@ function GitFooter() {
   return (
     <div className="mx-3 mb-3 border-t border-line-soft pt-2.5">
       <div className="mb-1.5 flex items-center gap-2 px-1 text-[12.5px] text-muted"><GitBranch size={14} /> Git</div>
-      <button className="input mb-2 flex h-8 items-center gap-2 text-left text-[12.5px]" onClick={() => setView('github')} title="Ветки и коммиты">
+      <button className="input mb-2 flex h-8 items-center gap-2 text-left text-[12.5px]" onClick={() => setView('github')} title="Branches and commits">
         <GitBranch size={13} className="text-faint" /> <span className="flex-1 truncate">{g.branch ?? (g.detached ? 'detached HEAD' : '—')}</span> <ChevronDown size={13} className="text-faint" />
       </button>
       <div className="flex items-center gap-2 px-1 text-[12px]">
-        {changes ? <span className="text-warn">● {changes} изм.</span> : <><CheckCircle2 size={13} className="text-ok" /><span className="text-muted">{g.upstream ? 'Актуально' : 'Нет upstream'}</span></>}
+        {changes ? <span className="text-warn">● {changes} change</span> : <><CheckCircle2 size={13} className="text-ok" /><span className="text-muted">{g.upstream ? 'Current' : 'No upstream'}</span></>}
         <span className="text-faint">↑{g.ahead} ↓{g.behind}</span>
         <div className="flex-1" />
-        <button className="icon-btn h-6 w-6" title="Обновить" onClick={() => void load()}><RefreshCw size={12} /></button>
-        <button className="icon-btn h-6 w-6" title="Открыть Git" onClick={() => setView('github')}><GhIcon size={12} /></button>
+        <button className="icon-btn h-6 w-6" title="Update" onClick={() => void load()}><RefreshCw size={12} /></button>
+        <button className="icon-btn h-6 w-6" title="Open Git" onClick={() => setView('github')}><GhIcon size={12} /></button>
       </div>
     </div>
   );
@@ -265,7 +265,7 @@ function ConvRow({ c, active, onOpen, lang }: { c: Conversation; active: boolean
       ) : (
         <button className="min-w-0 flex-1 px-2.5 py-2 text-left" onClick={onOpen} onDoubleClick={() => setEditing(true)}>
           <div className={`truncate text-[13px] ${active ? 'text-text' : 'text-muted'}`}>{c.title}</div>
-          {c.parentId && <span className="mr-1 text-[10px] text-cyan" title="Ветка другого диалога">⑂</span>}{c.snippet ? <div className="truncate text-[11px] text-faint">…{c.snippet}…</div> : <div className="truncate text-[11px] text-faint">{c.model ?? '—'} · {relTime(c.updatedAt, lang)}</div>}
+          {c.parentId && <span className="mr-1 text-[10px] text-cyan" title="Another dialogue thread">⑂</span>}{c.snippet ? <div className="truncate text-[11px] text-faint">…{c.snippet}…</div> : <div className="truncate text-[11px] text-faint">{c.model ?? '—'} · {relTime(c.updatedAt, lang)}</div>}
         </button>
       )}
       <button className="icon-btn mr-1 opacity-0 group-hover:opacity-100 focus:opacity-100" onClick={() => setMenu(!menu)} aria-label="menu"><MoreHorizontal size={14} /></button>
@@ -278,14 +278,14 @@ function ConvRow({ c, active, onOpen, lang }: { c: Conversation; active: boolean
             label={t('chat.folder')}
             onClick={async () => {
               setMenu(false);
-              const f = await promptDialog({ title: t('chat.folder'), body: `Существующие папки: ${folders.join(', ') || '—'}. Оставьте пустым, чтобы убрать из папки.`, defaultValue: c.folder ?? '', okLabel: t('settings.save') });
+              const f = await promptDialog({ title: t('chat.folder'), body: `Existing folders: ${folders.join(', ') || '—'}. Leave blank to remove from folder.`, defaultValue: c.folder ?? '', okLabel: t('settings.save') });
               if (f !== null) updateConversation(c.id, { folder: f.trim() || null });
             }}
           />
           <MenuItem icon={Download} label={`${t('chat.export')} .md`} onClick={() => (setMenu(false), window.open(`/api/conversations/${c.id}/export?format=md`))} />
           <MenuItem icon={Download} label={`${t('chat.export')} .json`} onClick={() => (setMenu(false), window.open(`/api/conversations/${c.id}/export?format=json`))} />
           <MenuItem icon={c.archived ? ArchiveRestore : Archive} label={c.archived ? t('chat.unarchive') : t('chat.archive')} onClick={() => (setMenu(false), updateConversation(c.id, { archived: !c.archived }))} />
-          <MenuItem icon={Trash2} label={t('chat.delete')} danger onClick={async () => { setMenu(false); if (await confirmDialog({ title: `${t('chat.delete')}: «${c.title}»?`, body: 'Чат, его сообщения и вложения будут удалены без возможности восстановления.', danger: true, okLabel: t('chat.delete') })) deleteConversation(c.id); }} />
+          <MenuItem icon={Trash2} label={t('chat.delete')} danger onClick={async () => { setMenu(false); if (await confirmDialog({ title: `${t('chat.delete')}: «${c.title}»?`, body: 'The chat, its messages and attachments will be deleted permanently.', danger: true, okLabel: t('chat.delete') })) deleteConversation(c.id); }} />
         </div>
       )}
     </div>

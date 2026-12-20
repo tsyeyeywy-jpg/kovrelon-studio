@@ -6,7 +6,7 @@ import { bytes, relTime } from '../lib/format';
 import { Markdown } from '../components/Markdown';
 
 type Live = { text: string; status: 'idle' | 'running' | 'done'; side?: ArenaSide };
-const ms = (v?: number | null) => (v == null ? '—' : v < 1000 ? `${Math.round(v)} мс` : `${(v / 1000).toFixed(1)} с`);
+const ms = (v?: number | null) => (v == null ? '—' : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} with`);
 
 /** Phase 102: same prompt to two local models, one after the other. Only measured numbers are shown. */
 export default function ArenaPage() {
@@ -79,18 +79,18 @@ export default function ArenaPage() {
     const m = s.side?.metrics;
     return (
       <div className="card flex min-h-64 min-w-0 flex-1 flex-col p-3">
-        <div className="mb-2 flex items-center gap-2 text-sm"><b>{k.toUpperCase()}</b><span className="font-mono text-muted">{model}</span><span className="ml-auto text-xs text-faint">{s.status === 'running' ? 'генерирует…' : s.status === 'done' ? 'готово' : running ? 'ждёт очереди' : ''}</span></div>
+        <div className="mb-2 flex items-center gap-2 text-sm"><b>{k.toUpperCase()}</b><span className="font-mono text-muted">{model}</span><span className="ml-auto text-xs text-faint">{s.status === 'running' ? 'generates...' : s.status === 'done' ? 'ready' : running ? 'waiting in line' : ''}</span></div>
         <div className="min-h-32 flex-1 overflow-auto text-sm"><Markdown text={s.text || (s.status === 'idle' ? '' : '…')} /></div>
         {m && (
           <table className="mt-2 w-full text-xs text-muted">
             <tbody>
-              <tr><td>До первого токена</td><td className="text-right text-text">{ms(m.ttft_ms)}</td></tr>
-              <tr><td>Скорость генерации</td><td className="text-right text-text">{m.tps ? `${m.tps.toFixed(1)} ток/с` : '—'}</td></tr>
-              <tr><td>Всего</td><td className="text-right text-text">{ms(m.wall_ms)}{m.load_duration ? ` (загрузка ${ms(m.load_duration / 1e6)})` : ''}</td></tr>
-              <tr><td>Токены промпт / ответ</td><td className="text-right text-text">{m.prompt_eval_count ?? '—'} / {m.eval_count ?? '—'}</td></tr>
-              <tr><td>Контекст занят</td><td className="text-right text-text">{m.ctx_used_pct ? `${m.ctx_used_pct.toFixed(1)}% из ${numCtx}` : '—'}</td></tr>
-              <tr><td>Память модели (Ollama)</td><td className="text-right text-text">{s.side?.memory ? `${bytes(s.side.memory.size)}${s.side.memory.sizeVram != null ? `, в VRAM ${bytes(s.side.memory.sizeVram)}` : ''}` : 'нет данных'}</td></tr>
-              {s.side?.verify && <tr><td>Проверка кода</td><td className="text-right text-text">{s.side.verify.verdicts.length ? `${s.side.verify.verdicts.join(', ')}${s.side.verify.compiled ? ' (компилятор)' : ''}` : s.side.verify.note}</td></tr>}
+              <tr><td>Until the first token</td><td className="text-right text-text">{ms(m.ttft_ms)}</td></tr>
+              <tr><td>Generation speed</td><td className="text-right text-text">{m.tps ? `${m.tps.toFixed(1)} current/s` : '—'}</td></tr>
+              <tr><td>Total</td><td className="text-right text-text">{ms(m.wall_ms)}{m.load_duration ? ` (loading ${ms(m.load_duration / 1e6)})` : ''}</td></tr>
+              <tr><td>Prompt/response tokens</td><td className="text-right text-text">{m.prompt_eval_count ?? '—'} / {m.eval_count ?? '—'}</td></tr>
+              <tr><td>Context busy</td><td className="text-right text-text">{m.ctx_used_pct ? `${m.ctx_used_pct.toFixed(1)}% of ${numCtx}` : '—'}</td></tr>
+              <tr><td>Model memory (Ollama)</td><td className="text-right text-text">{s.side?.memory ? `${bytes(s.side.memory.size)}${s.side.memory.sizeVram != null ? `, in VRAM ${bytes(s.side.memory.sizeVram)}` : ''}` : 'no data'}</td></tr>
+              {s.side?.verify && <tr><td>Code review</td><td className="text-right text-text">{s.side.verify.verdicts.length ? `${s.side.verify.verdicts.join(', ')}${s.side.verify.compiled ? ' (compiler)' : ''}` : s.side.verify.note}</td></tr>}
             </tbody>
           </table>
         )}
@@ -100,34 +100,34 @@ export default function ArenaPage() {
   return (
     <div className="flex-1 overflow-y-auto bg-bg p-6">
       <div className="mx-auto max-w-6xl space-y-4">
-        <div className="flex items-center gap-3"><Swords className="text-accent" /><h1 className="text-xl font-semibold">Арена моделей</h1></div>
+        <div className="flex items-center gap-3"><Swords className="text-accent" /><h1 className="text-xl font-semibold">Model Arena</h1></div>
         <div className="card space-y-2 p-4">
-          <p className="text-xs text-faint">Один и тот же запрос уходит двум локальным моделям по очереди (первая выгружается перед второй, чтобы не делить VRAM). Цифры — замеры этого запуска на этом ПК; оценку ставите вы.</p>
+          <p className="text-xs text-faint">The same request goes to two local models in turn (the first is unloaded before the second, so as not to share VRAM). The numbers are measurements of this launch on this PC; You give the rating.</p>
           <div className="flex flex-wrap gap-2">
-            <select className="input w-56" value={a} onChange={(e) => setA(e.target.value)} aria-label="Модель A">{chatModels.map((m) => <option key={m}>{m}</option>)}</select>
-            <span className="self-center text-faint">против</span>
-            <select className="input w-56" value={b} onChange={(e) => setB(e.target.value)} aria-label="Модель B">{chatModels.map((m) => <option key={m}>{m}</option>)}</select>
+            <select className="input w-56" value={a} onChange={(e) => setA(e.target.value)} aria-label="Model A">{chatModels.map((m) => <option key={m}>{m}</option>)}</select>
+            <span className="self-center text-faint">against</span>
+            <select className="input w-56" value={b} onChange={(e) => setB(e.target.value)} aria-label="Model B">{chatModels.map((m) => <option key={m}>{m}</option>)}</select>
             <label className="flex items-center gap-1 text-xs text-muted">num_ctx <input type="number" className="input w-24" min={512} max={131072} step={512} value={numCtx} onChange={(e) => setNumCtx(Number(e.target.value) || 4096)} /></label>
-            <label className="flex items-center gap-1 text-xs text-muted"><input type="checkbox" checked={verify} onChange={(e) => setVerify(e.target.checked)} /> проверять код компилятором</label>
+            <label className="flex items-center gap-1 text-xs text-muted"><input type="checkbox" checked={verify} onChange={(e) => setVerify(e.target.checked)} /> check code with compiler</label>
           </div>
-          <textarea className="input min-h-24" placeholder="Запрос для обеих моделей" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+          <textarea className="input min-h-24" placeholder="Request for both models" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
           <div className="flex gap-2">
-            {running ? <button className="btn" onClick={() => ac.current?.abort()}><Square size={13} /> Стоп</button> : <button className="btn btn-primary" disabled={!prompt.trim() || !a || !b || a === b} onClick={() => void run()}><Play size={14} /> Сравнить</button>}
-            {a === b && a && <span className="self-center text-xs text-warn">Выберите две разные модели</span>}
+            {running ? <button className="btn" onClick={() => ac.current?.abort()}><Square size={13} /> Stop</button> : <button className="btn btn-primary" disabled={!prompt.trim() || !a || !b || a === b} onClick={() => void run()}><Play size={14} /> Compare</button>}
+            {a === b && a && <span className="self-center text-xs text-warn">Choose two different models</span>}
           </div>
         </div>
         <div className="flex flex-col gap-3 md:flex-row"><Col k="a" model={a} /><Col k="b" model={b} /></div>
         {runId && (
           <div className="card flex flex-wrap items-center gap-2 p-3 text-sm">
-            <span>Какой ответ лучше?</span>
-            {([['a', 'A'], ['b', 'B'], ['tie', 'Одинаково'], ['both_bad', 'Оба плохие']] as const).map(([v, l]) => <button key={v} className={`btn ${voted === v ? 'btn-primary' : ''}`} onClick={() => void vote(v)}>{l}</button>)}
+            <span>Which answer is better?</span>
+            {([['a', 'A'], ['b', 'B'], ['tie', 'Equally'], ['both_bad', 'Both are bad']] as const).map(([v, l]) => <button key={v} className={`btn ${voted === v ? 'btn-primary' : ''}`} onClick={() => void vote(v)}>{l}</button>)}
           </div>
         )}
         {hist && hist.stats.length > 0 && (
           <div className="card p-4">
-            <div className="mb-2 text-sm font-medium">Итоги по вашим оценкам</div>
+            <div className="mb-2 text-sm font-medium">Results according to your estimates</div>
             <table className="w-full text-xs">
-              <thead className="text-faint"><tr><th className="text-left">Модель</th><th>Запусков</th><th>Побед</th><th>Ничьих</th><th>Поражений</th><th>Сред. ток/с</th><th>Сред. до 1-го токена</th></tr></thead>
+              <thead className="text-faint"><tr><th className="text-left">Model</th><th>Launches</th><th>Victory</th><th>Nobody's</th><th>Defeats</th><th>Avg. current/s</th><th>Avg. up to 1 token</th></tr></thead>
               <tbody>{hist.stats.map((s) => <tr key={s.model} className="text-center text-muted"><td className="text-left font-mono text-text">{s.model}</td><td>{s.runs}</td><td className="text-ok">{s.wins}</td><td>{s.ties}</td><td className="text-danger">{s.losses}</td><td>{s.avgTps ? s.avgTps.toFixed(1) : '—'}</td><td>{ms(s.avgTtftMs)}</td></tr>)}</tbody>
             </table>
           </div>
@@ -138,9 +138,9 @@ export default function ArenaPage() {
               <div key={r.id} className="flex items-center gap-2 rounded-md border border-line-soft px-3 py-1.5 text-xs text-muted">
                 <span className="min-w-0 flex-1 truncate text-text">{r.prompt}</span>
                 <span className="font-mono">{r.result.a?.model} / {r.result.b?.model}</span>
-                <span>{r.vote ? { a: 'победа A', b: 'победа B', tie: 'ничья', both_bad: 'оба плохие' }[r.vote] : 'без оценки'}</span>
-                <span className="text-faint">{relTime(r.createdAt, settings?.language ?? 'ru')}</span>
-                <button className="icon-btn" onClick={() => void api.arenaDelete(r.id).then(load)} aria-label="Удалить"><Trash2 size={12} /></button>
+                <span>{r.vote ? { a: 'victory A', b: 'victory B', tie: 'draw', both_bad: 'both are bad' }[r.vote] : 'no rating'}</span>
+                <span className="text-faint">{relTime(r.createdAt, settings?.language ?? 'en')}</span>
+                <button className="icon-btn" onClick={() => void api.arenaDelete(r.id).then(load)} aria-label="Delete"><Trash2 size={12} /></button>
               </div>
             ))}
           </div>

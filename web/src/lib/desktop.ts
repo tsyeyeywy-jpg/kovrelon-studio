@@ -66,7 +66,7 @@ export async function saveAs(url: string, name: string, mime = 'application/octe
       throw e;
     }
     const r = await fetch(url);
-    if (!r.ok) throw new Error(`Не удалось получить файл (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(`Failed to receive file (HTTP ${r.status})`);
     const out = await handle.createWritable();
     await out.write(await r.blob());
     await out.close();

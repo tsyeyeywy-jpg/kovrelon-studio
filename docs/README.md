@@ -1,21 +1,21 @@
-# Документация Kovrelon Studio
+# Documentation Kovrelon Studio
 
-## Для пользователя
-- [Установка](INSTALL.md)
-- [Настройка](CONFIGURATION.md)
+## For user
+- [Installation](INSTALL.md)
+- [Setting](CONFIGURATION.md)
 - [Computer Use](COMPUTER_USE.md)
-- [Инструменты чата](TOOLS.md)
-- [Навыки](SKILLS.md)
-- [Медиа](MEDIA.md)
-- [Голос](VOICE.md)
+- [Chat tools](TOOLS.md)
+- [Skills](SKILLS.md)
+- [Media](MEDIA.md)
+- [Voice](VOICE.md)
 - [GitHub](GITHUB_AUTH.md)
-- [Обновления](UPDATES.md)
-- [Если что-то не работает](TROUBLESHOOTING.md)
-- [Известные ограничения](KNOWN_LIMITATIONS.md)
+- [Updates](UPDATES.md)
+- [If something doesn't work](TROUBLESHOOTING.md)
+- [Known restrictions](KNOWN_LIMITATIONS.md)
 
-## Для разработки
-- [Разработка](DEVELOPMENT.md)
-- [Тесты](TESTING.md)
-- [Безопасность](SECURITY.md)
-- [Приложение Windows](DESKTOP.md)
-- [Отчёты и ТЗ](reports/)
+## For development
+- [Development](DEVELOPMENT.md)
+- [Tests](TESTING.md)
+- [Security](SECURITY.md)
+- [Windows Application](DESKTOP.md)
+- [Reports and TZ](reports/)

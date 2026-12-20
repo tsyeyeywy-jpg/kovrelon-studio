@@ -35,7 +35,7 @@ export function Resizer({ width, setWidth, side, label }: { width: number; setWi
         if (e.key === 'ArrowLeft') setWidth(width + (side === 'left' ? -16 : 16));
         if (e.key === 'ArrowRight') setWidth(width + (side === 'left' ? 16 : -16));
       }}
-      title={`${label}: перетащите, двойной клик — по умолчанию`}
+      title={`${label}: drag, double click - default`}
       className="group relative z-10 w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-accent/40 focus:bg-accent/60"
     />
   );

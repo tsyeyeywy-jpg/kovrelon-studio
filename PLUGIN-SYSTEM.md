@@ -1,15 +1,15 @@
-# Плагины для локальных моделей
+# Plugins for local models
 
-Раздел **Плагины** открывает встроенный каталог. Поиск работает по имени и описанию. В комплект входят `line-editor` для очистки и сортировки списков, `json-format` и `word-count`.
+The **Plugins** section opens the built-in directory. The search works by name and description. The kit includes `line-editor` for cleaning and sorting lists, `json-format` and `word-count`.
 
-## Как запустить
+## How to run
 
-1. Выберите плагин, сверьте версию, права и список операций, нажмите **Установить** и подтвердите.
-2. Включите плагин отдельно. В чате выберите локальную модель с tools и разрешите инструменты. Напишите `/plugin line-editor Удали повторяющиеся строки и отсортируй список` и добавьте исходные строки.
-3. Проверьте запрос в карточке. Плагин получает только явно переданный текст. Каждый вызов требует подтверждения.
-4. После обновления проверьте новую версию и повторно включите плагин. **Откатить** восстанавливает одну предыдущую версию и отключает плагин. **Удалить** удаляет обе локальные версии после подтверждения.
+1. Select the plugin, check the version, rights and list of operations, click **Install** and confirm.
+2. Enable the plugin separately. In chat, select the local model with tools and enable tools. Write `/plugin line-editor Удали повторяющиеся строки и отсортируй список` and add the original lines.
+3. Check the request in the card. The plugin only receives explicitly passed text. Each call requires confirmation.
+4. After updating, check the new version and re-enable the plugin. **Rollback** restores one previous version and disables the plugin. **Delete** deletes both local versions after confirmation.
 
-## Пакет API 1
+## API package 1
 
 ```json
 {
@@ -23,18 +23,18 @@
 }
 ```
 
-В меню **Свой источник** выберите JSON или вставьте его как текст. Впишите устойчивое имя одобренного источника и SHA-256 от точного UTF-8 текста. Переводы строк и завершающий перенос имеют значение. Для проверки локального файла без BOM используйте `Get-FileHash -Algorithm SHA256 -LiteralPath .\line-numbers.json`. Контрольную сумму сверьте с отдельно полученной от издателя. Самостоятельно рассчитанный хеш подтверждает целостность, но не происхождение.
+From the **Custom Source** menu, select JSON or paste it as text. Enter the strong name of the approved source and the SHA-256 of the exact UTF-8 text. Line breaks and trailing hyphens matter. To test a local file without a BOM, use `Get-FileHash -Algorithm SHA256 -LiteralPath .\line-numbers.json`. Check the checksum with the one received separately from the publisher. A self-calculated hash confirms integrity, but not origin.
 
-Каталог зашит в сборку. Для собственного источника используется ручной импорт. Имена встроенных пакетов зарезервированы. Чтобы обновить внешний пакет, повторите импорт с тем же источником, тем же id и большей версией. Удалённые репозитории и автоматическое обновление отсутствуют.
+The catalog is included in the assembly. For your own source, manual import is used. Built-in package names are reserved. To update an external package, re-import with the same source, same id and higher version. There are no remote repositories or automatic updates.
 
-| Поле | Ограничение |
+| Field | Limit |
 | --- | --- |
-| id | 2–32 символа, начинается со строчной латинской буквы, далее допустимы также цифры и дефис |
-| version | Три числовых компонента |
-| permissions | Только `text:input` |
-| dependencies | До 8 объектов вида `{"id":"line-editor","version":"1.1.0"}`. Нужны точные версии и отсутствие циклов |
-| operations | 1–6 операций из `trim`, `deduplicate`, `sort`, `number`, `json`, `uppercase`, `lowercase`, `count` |
+| id | 2–32 characters, starts with a lowercase Latin letter, then numbers and hyphens are also acceptable |
+| version | Three numeric components |
+| permissions | Only `text:input` |
+| dependencies | Up to 8 objects of the form `{"id":"line-editor","version":"1.1.0"}`. Need accurate versions and no loops |
+| operations | 1–6 operations from `trim`, `deduplicate`, `sort`, `number`, `json`, `uppercase`, `lowercase`, `count` |
 
-Вход — объект `{"text":"строка"}`, предел 16000 символов. В API нет загрузчика JavaScript, сетевых запросов, исполняемых сценариев установки, доступа к диску и системных вызовов. Интерпретатор ограничен списком преобразований и работает внутри сервера. Ошибки вызова обрабатываются в цикле инструментов. Отдельного процесса для плагинов нет.
+Input - object `{"text":"строка"}`, limit 16000 characters. The API does not have a JavaScript loader, network requests, executable installation scripts, disk access, or system calls. The interpreter is limited to a list of transformations and runs inside the server. Call errors are handled in the tool loop. There is no separate process for plugins.
 
-Хранилище `plugins-v1.json` содержит активный и предыдущий пакеты, хеши, статусы и 128 событий аудита. Оно обновляется через временный файл и переименование после проверки пакетов. При несовместимой версии API, неверном хеше или нарушении зависимостей замена отклоняется. Сбой чтения хранилища блокирует менеджер плагинов до исправления файла. Весь остальной интерфейс может работать.
+The `plugins-v1.json` store contains active and previous packages, hashes, statuses and 128 audit events. It is updated through a temporary file and rename after checking the packages. If the API version is incompatible, the hash is incorrect, or the dependencies are broken, the replacement is rejected. The repository read failure is blocked by the plugin manager until the file is fixed. The rest of the interface can work.

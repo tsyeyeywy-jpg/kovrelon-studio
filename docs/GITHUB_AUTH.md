@@ -1,36 +1,36 @@
-# Вход через GitHub
+# Login via GitHub
 
-Kovrelon использует **OAuth device flow**: вы вводите короткий код на github.com, пароль и токены не вводятся в Kovrelon.
+Kovrelon uses **OAuth device flow**: you enter the shortcode on github.com, the password and tokens are not entered into Kovrelon.
 
-## Почему нужен свой Client ID
+## Why you need your own Client ID
 
-У приложения с открытым кодом нельзя безопасно хранить секрет OAuth (client secret), поэтому Kovrelon его не содержит. Device flow работает без секрета, но GitHub требует Client ID зарегистрированного OAuth App. Kovrelon не выдумывает и не встраивает чужой Client ID.
+An open source application cannot securely store an OAuth secret (client secret), so Kovrelon does not contain one. Device flow works without a secret, but GitHub requires the Client ID of the registered OAuth App. Kovrelon does not invent or embed someone else's Client ID.
 
-## Настройка (один раз, 2 минуты)
+## Setup (one time, 2 minutes)
 
 1. github.com → Settings → Developer settings → OAuth Apps → **New OAuth App**.
-2. Название — любое (например «Kovrelon Studio»), Homepage URL — `http://127.0.0.1:3210`, Callback URL — `http://127.0.0.1:3210` (для device flow не используется).
-3. Создайте приложение, на его странице отметьте **Enable Device Flow** и сохраните.
-4. Скопируйте **Client ID** (не секрет!) в Kovrelon: страница GitHub → «Войти через GitHub» → поле Client ID → «Сохранить». Или задайте переменную `NEXUS_GITHUB_CLIENT_ID`.
-5. Там же «Получить код входа» → «Открыть github.com/login/device» → введите код и подтвердите. Kovrelon сам увидит, что вход завершён.
+2. Name - any (for example, “Kovrelon Studio”), Homepage URL - `http://127.0.0.1:3210`, Callback URL - `http://127.0.0.1:3210` (not used for device flow).
+3. Create an application, check **Enable Device Flow** on its page and save.
+4. Copy **Client ID** (not a secret!) to Kovrelon: GitHub page → “Login via GitHub” → Client ID field → “Save”. Or set the variable `NEXUS_GITHUB_CLIENT_ID`.
+5. In the same place “Get login code” → “Open github.com/login/device” → enter the code and confirm. Kovrelon itself will see that the login is completed.
 
-## Какие права запрашиваются
+## What rights are being requested
 
-- `read:user` — имя, логин и аватар.
-- `public_repo` — публичные репозитории: список, клонирование, push и pull request.
-- `repo` — только если вы включили работу с приватными репозиториями.
+- `read:user` - name, login and avatar.
+- `public_repo` - public repositories: list, cloning, push and pull request.
+- `repo` - only if you have enabled working with private repositories.
 
-Push и создание pull request выполняются **только после вашего подтверждения** в Kovrelon.
+Push and creation of pull requests are carried out **only after your confirmation** in Kovrelon.
 
-## Где хранится токен
+## Where is the token stored?
 
-- Windows: зашифрован DPAPI вашей учётной записи; иначе AES-GCM с ключом в папке данных.
-- Токен не попадает: в интерфейс, к модели, в историю чатов, в логи и в экспортируемые архивы. git получает его через переменные окружения процесса (заголовок `http.extraheader`) только на время одной команды; в `.git/config` и в адрес remote он не записывается.
-- «Выйти» удаляет токен из хранилища; отозвать доступ полностью можно на github.com → Settings → Applications.
+- Windows: your account's DPAPI is encrypted; otherwise AES-GCM with the key in the data folder.
+- The token does not go into: the interface, the model, chat history, logs or exported archives. git receives it through process environment variables (header `http.extraheader`) only for the duration of one command; it is not written to `.git/config` and to the remote address.
+- “Exit” removes the token from the storage; You can completely revoke access at github.com → Settings → Applications.
 
-## Если не получилось
+## If it doesn't work
 
-- «Device flow отключён» — включите Enable Device Flow в настройках OAuth App.
-- «Код истёк» — начните вход заново, код живёт около 15 минут.
-- Токен вручную (fine-grained PAT) остаётся запасным вариантом по ссылке «Другие способы (токен доступа)», но не является основным способом входа.
-- Несколько аккаунтов: после входа нажмите на свой логин → «Добавить аккаунт», переключение — «Сделать активным».
+- “Device flow disabled” - enable Enable Device Flow in the OAuth App settings.
+- “Code has expired” - start logging in again, the code lasts about 15 minutes.
+- The manual token (fine-grained PAT) remains a fallback option for the “Other methods (access token)” link, but is not the main login method.
+- Multiple accounts: after logging in, click on your login → “Add account”, switch to “Make active”.

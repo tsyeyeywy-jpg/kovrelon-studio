@@ -64,7 +64,7 @@ export function DialogHost() {
           <input autoFocus className="input mb-3" value={val} placeholder={req.placeholder ?? req.mustMatch} onChange={(e) => setVal(e.target.value)} aria-label={req.title} />
         )}
         <div className="flex justify-end gap-2">
-          <button className="btn" onClick={() => close(req.kind === 'confirm' ? false : null)}>Отмена</button>
+          <button className="btn" onClick={() => close(req.kind === 'confirm' ? false : null)}>Cancel</button>
           <button ref={okRef} className={`btn ${req.danger ? 'border-danger/40 bg-danger text-white' : 'btn-primary'}`} disabled={okDisabled} onClick={() => close(req.kind === 'confirm' ? true : val)}>
             {req.okLabel ?? 'OK'}
           </button>

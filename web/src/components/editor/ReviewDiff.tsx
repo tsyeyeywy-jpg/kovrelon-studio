@@ -46,10 +46,10 @@ export function ReviewDiff({ before, after, path, onChange, height = '100%' }: {
   return (
     <div className="flex h-full flex-col">
       <div className="flex gap-3 px-2 py-1 text-[11px] text-faint">
-        <span>Изменённых блоков: <b className="text-text">{stats.blocks}</b></span>
+        <span>Modified blocks: <b className="text-text">{stats.blocks}</b></span>
         <span className="text-ok">+{stats.added}</span>
         <span className="text-danger">−{stats.removed}</span>
-        <span>Стрелка у блока возвращает его к версии слева.</span>
+        <span>The arrow next to the block returns it to the version on the left.</span>
       </div>
       <div ref={el} style={{ height }} className="min-h-0 w-full flex-1 overflow-hidden border-t border-line" />
     </div>

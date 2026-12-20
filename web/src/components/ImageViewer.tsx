@@ -64,11 +64,11 @@ export function ImageViewer({ src, name, meta, onClose, onCrop }: Props) {
         <button className="icon-btn" onClick={() => (setScale(1), setPos({ x: 0, y: 0 }))} aria-label="fit"><Maximize size={16} /></button>
         {onCrop && (
           <button className={`btn ${cropMode ? 'btn-primary' : ''}`} onClick={() => (setCropMode(!cropMode), setSel(null), setScale(1), setPos({ x: 0, y: 0 }))}>
-            <Crop size={14} /> Выделить область
+            <Crop size={14} /> Select area
           </button>
         )}
         {cropMode && sel && (
-          <button className="btn btn-primary" onClick={applyCrop}><Check size={14} /> Прикрепить фрагмент</button>
+          <button className="btn btn-primary" onClick={applyCrop}><Check size={14} /> Attach a fragment</button>
         )}
         <button className="icon-btn" onClick={onClose} aria-label="close"><X size={18} /></button>
       </div>

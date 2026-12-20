@@ -35,14 +35,14 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
       <button className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left" onClick={() => setOpenP(!openP)} aria-expanded={openP}>
         <ChevronRight size={13} className={`text-faint transition-transform ${openP ? 'rotate-90' : ''}`} />
         <Globe size={14} style={{ color: 'var(--accent-soft)' }} />
-        <span className="font-medium">{r ? r.engine+' · прочитано '+read.length+' из '+web.length : 'База знаний · '+kb.length}</span>
-        {r && <span className="text-faint">{(r.ms/1000).toFixed(1)} с</span>}
+        <span className="font-medium">{r ? r.engine+' · read '+read.length+' from '+web.length : 'Knowledge base · '+kb.length}</span>
+        {r && <span className="text-faint">{(r.ms/1000).toFixed(1)} with</span>}
         <div className="flex-1" />
-        {r && <span className={weak || stale?'badge badge-warn':'badge'}>{(weak || stale) && <AlertTriangle size={12}/>}{weak?'Нет подтверждения':stale?'Проверьте дату':'Ссылки найдены'}</span>}
+        {r && <span className={weak || stale?'badge badge-warn':'badge'}>{(weak || stale) && <AlertTriangle size={12}/>}{weak?'No confirmation':stale?'Check the date':'Links found'}</span>}
       </button>
       {r && <div className="flex items-center gap-2 px-3 pb-2 text-xs text-muted">
-        <Search size={13}/><span className="min-w-0 flex-1 truncate" title={r.queries.join(' · ')}>{r.queries[0] || 'Запрос не отправлен'}</span>
-        {canRetry && <button className="btn btn-ghost text-xs" onClick={()=>void retry()} title="Заново выполнить поиск и заменить последний ответ">Повторить поиск</button>}
+        <Search size={13}/><span className="min-w-0 flex-1 truncate" title={r.queries.join(' · ')}>{r.queries[0] || 'Request not sent'}</span>
+        {canRetry && <button className="btn btn-ghost text-xs" onClick={()=>void retry()} title="Re-search and replace last answer">Repeat search</button>}
       </div>}
       {!openP && read.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
@@ -55,17 +55,17 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
       )}
       {openP && (
         <div className="space-y-2 border-t border-line-soft p-3">
-          {r && <p className="text-muted">Совпадение ссылок и слов не доказывает точность ответа. Проверьте фрагменты и даты публикаций.</p>}
+          {r && <p className="text-muted">Matching links and words does not prove the accuracy of the answer. Check excerpts and publication dates.</p>}
           {r?.keyless && <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span className={r.searxng?'badge badge-ok':'badge badge-warn'}>SearXNG · {r.searxng?'запущен':'недоступен'}</span>
-            <span>{r.queries.length} запр. · {r.evidence??0} фрагм.</span>
+            <span className={r.searxng?'badge badge-ok':'badge badge-warn'}>SearXNG · {r.searxng?'launched':'unavailable'}</span>
+            <span>{r.queries.length} queries · {r.evidence??0} fragments</span>
             <span>{Array.from(new Set(web.map(s=>s.engine).filter(Boolean))).join(' · ')}</span>
           </div>}
           {check && (check.invalid.length > 0 || check.unverifiedApis.length > 0 || check.weak.length > 0) && (
             <div className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-warn">
-              {check.invalid.length > 0 && <div>Ссылки на источники, которых нет: {check.invalid.map((n) => `[${n}]`).join(', ')} — эти утверждения не подтверждены.</div>}
-              {check.unverifiedApis.length > 0 && <div>Не найдены в прочитанных источниках (не проверены): <span className="font-mono">{check.unverifiedApis.join(', ')}</span></div>}
-              {check.weak.length > 0 && <div>Требуют проверки слова или числа в {check.weak.length} утверждениях.</div>}
+              {check.invalid.length > 0 && <div>Links to sources that are not available: {check.invalid.map((n) => `[${n}]`).join(', ')} - these statements have not been confirmed.</div>}
+              {check.unverifiedApis.length > 0 && <div>Not found in sources read (not verified): <span className="font-mono">{check.unverifiedApis.join(', ')}</span></div>}
+              {check.weak.length > 0 && <div>Requires verification of a word or number in {check.weak.length} statements.</div>}
             </div>
           )}
           {read.map((s) => <SourceCard key={s.url} s={s} />)}
@@ -74,7 +74,7 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
           ))}
           {failed.length > 0 && (
             <details className="text-muted">
-              <summary className="cursor-pointer text-faint">Не открылись ({failed.length}) — не использованы как источники</summary>
+              <summary className="cursor-pointer text-faint">Didn't open ({failed.length}) - not used as sources</summary>
               <ul className="mt-1 space-y-0.5 pl-4">
                 {failed.map((s) => <li key={s.url} className="break-words"><a className="underline" href={s.url} target="_blank" rel="noreferrer">{s.title}</a> · {s.engine} · {s.error==='timeout'?'timeout':'blocked · '+s.error}<div className="text-faint">{s.url} · {s.snippet}</div></li>)}
               </ul>
@@ -82,7 +82,7 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
           )}
           {r && (
             <details className="text-muted" open={r.keyless}>
-              <summary className="cursor-pointer text-faint">Как искали: {r.queries.length} запрос(ов), {r.requests} обращений к сети</summary>
+              <summary className="cursor-pointer text-faint">How you searched: {r.queries.length} request(s), {r.requests} network calls</summary>
               <ul className="mt-1 list-disc pl-5">{r.queries.map((q) => <li key={q}>{q}</li>)}</ul>
               {r.notes.length > 0 && <ul className="mt-1 list-disc pl-5 text-warn">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
             </details>
@@ -94,7 +94,7 @@ export function SourcesPanel({ m, step }: { m: Message; step: WF }) {
   );
 }
 
-const LEVEL: Record<string, string> = { quick: 'быстро', standard: 'стандартно', deep: 'глубоко', maximum: 'максимум' };
+const LEVEL: Record<string, string> = { quick: 'quickly', standard: 'standard', deep: 'deep', maximum: 'maximum' };
 
 function SourceCard({ s }: { s: Src }) {
   return (
@@ -105,22 +105,22 @@ function SourceCard({ s }: { s: Src }) {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-medium text-text">{s.title}</span>
             <span className="text-faint">{s.site}</span>
-            {s.engine&&<span className="badge">{s.engine}{!s.passages?.length?' · без фрагментов':''}{s.cached?' · кэш':''}</span>}
-            {s.fetchedAt&&<span className="text-faint">Прочитано {new Date(s.fetchedAt).toLocaleString('ru-RU')}</span>}
-            {(s.modified || s.published) && <span className="text-faint">{s.modified?'Обновлено':'Опубликовано'} {s.modified ?? s.published}</span>}
-            {!s.published && !s.modified && <span className="text-faint">Дата неизвестна</span>}
-            {s.outdated && <span className="badge badge-warn">может быть устаревшим</span>}
+            {s.engine&&<span className="badge">{s.engine}{!s.passages?.length?' · no fragments':''}{s.cached?' · cache':''}</span>}
+            {s.fetchedAt&&<span className="text-faint">Read {new Date(s.fetchedAt).toLocaleString('en-US')}</span>}
+            {(s.modified || s.published) && <span className="text-faint">{s.modified?'Updated':'Published'} {s.modified ?? s.published}</span>}
+            {!s.published && !s.modified && <span className="text-faint">Date unknown</span>}
+            {s.outdated && <span className="badge badge-warn">may be outdated</span>}
           </div>
           <a className="block truncate text-[11.5px] text-cyan hover:underline" href={s.url} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => desktop() && (e.preventDefault(), open(s.url!))}>{s.url}</a>
           {!s.passages?.length&&s.snippet&&<p className="text-muted">{s.snippet}</p>}
           {s.passages?.[0] && <blockquote className="mt-1.5 border-l-2 border-line pl-2.5 text-muted">«{s.passages[0].slice(0, 360)}{s.passages[0].length > 360 ? '…' : ''}»</blockquote>}
           {s.passages && (s.passages.length>1 || s.passages[0]?.length>360) && <details className="mt-2 text-muted">
-            <summary className="cursor-pointer">Все фрагменты ({s.passages.length})</summary>
+            <summary className="cursor-pointer">All fragments ({s.passages.length})</summary>
             {s.passages.map((p,i)=><p className="my-2" key={i}>{p}</p>)}
           </details>}
           {s.quality && <div className="mt-1.5"><span className={TIER_CLS(s.quality.tier)}>{s.quality.label}</span></div>}
         </div>
-        <button className="icon-btn" title="Открыть страницу" onClick={() => open(s.url!)}><ExternalLink size={13} /></button>
+        <button className="icon-btn" title="Open page" onClick={() => open(s.url!)}><ExternalLink size={13} /></button>
       </div>
     </div>
   );
@@ -137,7 +137,7 @@ function ExportMenu({ messageId }: { messageId: string }) {
       a.href = r.url;
       a.download = r.name;
       a.click();
-      toast('ok', `Отчёт сохранён: ${r.file}`);
+      toast('ok', `Report saved: ${r.file}`);
     } catch (e) {
       toast('error', (e as Error).message);
     } finally {
@@ -146,7 +146,7 @@ function ExportMenu({ messageId }: { messageId: string }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-1.5 pt-1">
-      <span className="text-faint"><Download size={12} className="mr-1 inline" />Экспорт отчёта с цитатами:</span>
+      <span className="text-faint"><Download size={12} className="mr-1 inline" />Exporting a report with quotes:</span>
       {(['pdf', 'docx', 'md', 'html', 'txt'] as const).map((f) => (
         <button key={f} className="btn h-7 px-2 text-[11.5px] uppercase" disabled={!!busy} onClick={() => void go(f)}>{busy === f ? <Loader2 size={12} className="animate-spin" /> : null}{f}</button>
       ))}
@@ -163,7 +163,7 @@ export function ResearchProgressCard({ steps }: { steps: ResearchProgress[] }) {
     <div className="msg-card mx-auto mb-3 w-full max-w-[920px] overflow-hidden" role="status" aria-live="polite">
       <div className="progress-line" />
       <div className="px-4 py-3 text-[13px]">
-        <div className="mb-2 flex items-center gap-2 font-medium"><Globe size={15} style={{ color: 'var(--accent-soft)' }} /> Исследование в интернете</div>
+        <div className="mb-2 flex items-center gap-2 font-medium"><Globe size={15} style={{ color: 'var(--accent-soft)' }} /> Internet research</div>
         <ol className="space-y-1">
           {steps.map((s, i) => {
             const I = STAGE_ICON[s.stage];

@@ -1,38 +1,38 @@
-# Отчёт о проверках 2026-12-18
+# Inspection report 2026-12-18
 
-Живое и подставное разделены.
+The living and the dummy are separated.
 
-## Живое железо
+## Living iron
 
-Сделано на этой Windows-машине, Ollama 0.40.24, RTX 3060 12 ГБ, `gemma4:26b`:
+Made on this Windows machine, Ollama 0.40.24, RTX 3060 12 GB, `gemma4:26b`:
 
-- `POST /api/chat`, `num_ctx` 2048, `think: false` — HTTP 200, раннер остался жив, размещение 20% CPU / 80% GPU.
-- `POST /api/chat`, `num_ctx` 4096, `think: false` — HTTP 200, тело ответа `pong`, `eval_count` 2.
-- Падение на 8192 не повторялось. Оно взято из сегодняшнего `server.log` (08:52, тот же процесс Ollama, `n_ctx = 8192`, Flash Attention, `0xc0000409`).
+- `POST /api/chat`, `num_ctx` 2048, `think: false` - HTTP 200, runner remained alive, placement 20% CPU / 80% GPU.
+- `POST /api/chat`, `num_ctx` 4096, `think: false` - HTTP 200, response body `pong`, `eval_count` 2.
+- The fall to 8192 was not repeated. It is taken from today's `server.log` (08:52, same Ollama process, `n_ctx = 8192`, Flash Attention, `0xc0000409`).
 
-Не делалось, поэтому не считается пройденным:
+Not done, therefore not considered passed:
 
-- отдельный `ollama run` в консоли;
-- чат через окно Electron после этой правки;
-- веб-поиск и Computer Use со снимком;
-- микрофон, диктовка, украинская и английская фразы, Steam голосом;
-- длительный прогон на утечки RAM/VRAM.
+- separate `ollama run` in the console;
+- chat through the Electron window after this edit;
+- web search and Computer Use with snapshot;
+- microphone, dictation, Ukrainian and English phrases, Steam voice;
+- long run for RAM/VRAM leaks.
 
-## Сборка
+## Assembly
 
-`npm run build` прошёл: интерфейс собран Vite, сервер скомпилирован, в `server/dist/services/contextBudget.js` есть `contextCeiling`. TypeScript сервера и интерфейса без ошибок. Подставные тесты inference и reasoning: 13 пройдено, 0 провалено.
+`npm run build` passed: the interface is assembled by Vite, the server is compiled, `server/dist/services/contextBudget.js` contains `contextCeiling`. TypeScript server and interface without errors. Inference and reasoning mock tests: 13 passed, 0 failed.
 
-`npm run dist:win` и повтор в чистую папку `desktop/release-fresh` не собрали установщик. electron-builder 26.18.0 остановился на распаковке Electron 45.8.1: `EBUSY` / `EPERM` при переименовании `win-unpacked.tmp`, файл `resources\default_app.asar` занят. Код приложения при этом собрался. Инсталлятор и portable в этом заходе не созданы. Повторить можно после закрытия уже запущенного Kovrelon и проверки, что антивирус не держит новые asar: `BUILD_DESKTOP_APP.cmd`. До упаковки обновлённое приложение запускается так: остановить старый сервер, затем `npm start --prefix desktop`.
+`npm run dist:win` and repeating to a clean folder `desktop/release-fresh` did not build the installer. electron-builder 26.18.0 stopped at unpacking Electron 45.8.1: `EBUSY` / `EPERM` when renaming `win-unpacked.tmp`, file `resources\default_app.asar` is busy. The application code was assembled. The installer and portable were not created in this run. You can repeat this after closing the already running Kovrelon and checking that the antivirus does not support new asar: `BUILD_DESKTOP_APP.cmd`. Before packaging, the updated application is launched like this: stop the old server, then `npm start --prefix desktop`.
 
-## Подставные тесты (mock)
+## Mock tests
 
 `server/test/unit/inference.mock.test.ts`:
 
-- текст падения `llama-server` / `0xc0000409` / CUDA получает вид `runner_crash`, а не общий `http`;
-- 18 ГБ на 12 ГБ дают потолок 2048, 14 ГБ на 12 ГБ — 4096, модель 5 ГБ запрос 8192 не режется;
-- длинный повтор фразы останавливается, повтор короткого имени API — нет;
-- модель без vision не принимает картинку.
+- the text of the `llama-server` / `0xc0000409` / CUDA fall becomes `runner_crash`, and not the general `http`;
+- 18 GB by 12 GB gives a ceiling of 2048, 14 GB by 12 GB - 4096, the 5 GB model does not cut request 8192;
+- long repetition of a phrase is stopped, repetition of a short API name is not;
+- the model without vision does not accept the picture.
 
-Плюс обновлённый `reasoning.test.ts`: у boolean-модели Medium ставит `num_predict` 8192, Off — не ставит.
+Plus the updated `reasoning.test.ts`: for the boolean model, Medium sets `num_predict` 8192, Off does not set it.
 
-Эти тесты не запускают модель и не доказывают, что Gemma отвечает.
+These tests do not run the model or prove that Gemma is responsive.

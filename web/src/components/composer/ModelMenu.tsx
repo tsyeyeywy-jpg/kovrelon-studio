@@ -17,10 +17,10 @@ export function estimateNeed(m: ModelEntry) {
   return m.size * 1.1 + 0.5 * GiB;
 }
 export function fitLabel(need: number, vram: number | null): { text: string; cls: string } {
-  if (!vram) return { text: 'VRAM неизвестна', cls: 'text-faint' };
-  if (need <= vram * 0.9) return { text: 'в VRAM', cls: 'text-ok' };
-  if (need <= vram) return { text: 'впритык', cls: 'text-warn' };
-  return { text: 'частично CPU', cls: 'text-danger' };
+  if (!vram) return { text: 'VRAM unknown', cls: 'text-faint' };
+  if (need <= vram * 0.9) return { text: 'in VRAM', cls: 'text-ok' };
+  if (need <= vram) return { text: 'end to end', cls: 'text-warn' };
+  return { text: 'partially CPU', cls: 'text-danger' };
 }
 
 /** VRAM of the first GPU: measured (nvidia-smi) when possible, else the hardware preset from settings. */
@@ -38,12 +38,12 @@ export function useVram(active: boolean) {
   }, [active]);
   const PRESET_GB: Record<string, number> = { 'rtx4050-6gb': 6, 'rtx3060-12gb': 12, 'gpu-16gb': 16, 'gpu-24gb': 24, 'cpu-only': 0 };
   const preset = PRESET_GB[settings?.hardwarePreset ?? ''];
-  if (measured) return { vram: measured.total, used: measured.used, source: `измерено: ${measured.name}` };
-  if (preset) return { vram: preset * GiB, used: null, source: 'по пресету оборудования в настройках' };
-  return { vram: null, used: null, source: 'видеопамять не определена' };
+  if (measured) return { vram: measured.total, used: measured.used, source: `measured: ${measured.name}` };
+  if (preset) return { vram: preset * GiB, used: null, source: 'by equipment preset in settings' };
+  return { vram: null, used: null, source: 'video memory not defined' };
 }
 
-const PRIVACY_LABEL = { local_only: 'только локально', hybrid: 'гибрид', cloud: 'облако' } as const;
+const PRIVACY_LABEL = { local_only: 'only locally', hybrid: 'hybrid', cloud: 'cloud' } as const;
 
 /** Compact model selector in the composer (Phase 92) plus connected providers. */
 export function ModelMenu() {
@@ -96,32 +96,32 @@ export function ModelMenu() {
     } else await update(current.id, { options: { ...current.options, privacy: mode } });
   };
   const picked = [...(menu?.local ?? []), ...(menu?.cloud ?? [])].find((m) => m.ref === value);
-  const short = picked ? picked.modelId : value ? value.replace(/^prov:[a-z0-9-]+:/, '').replace(/:latest$/, '') : 'Выберите модель';
+  const short = picked ? picked.modelId : value ? value.replace(/^prov:[a-z0-9-]+:/, '').replace(/:latest$/, '') : 'Select model';
   const missing = !!value && !cur && !picked;
   return (
     <Popover
       open={open}
       onOpenChange={(v) => (setOpen(v), v && void refresh(true))}
       width={520}
-      label="Выбор модели"
-      title={cur ? `${cur.name} · ${cur.parameterSize ?? '?'} · ${cur.quantization ?? '?'} · ${bytes(cur.size)}` : picked ? `${picked.name} · ${picked.modelId}` : value ? `${value} — не установлена` : 'Модель не выбрана'}
+      label="Model selection"
+      title={cur ? `${cur.name} · ${cur.parameterSize ?? '?'} · ${cur.quantization ?? '?'} · ${bytes(cur.size)}` : picked ? `${picked.name} · ${picked.modelId}` : value ? `${value} - not installed` : 'Model not selected'}
       trigger={<><Cpu size={14} className={cur || picked ? 'text-accent' : 'text-danger'} /><span className="max-w-[9rem] truncate sm:max-w-[14rem]">{short}</span><span className="hidden text-[10px] text-faint sm:inline">{PRIVACY_LABEL[privacy]}</span>{missing && <span className="text-danger">!</span>}<ChevronDown size={12} className="text-faint" /></>}
     >
       <div className="flex items-center gap-2 p-1.5">
         <div className="relative flex-1">
           <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
-          <input autoFocus className="input pl-8" placeholder="Поиск по имени, семейству, размеру…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск модели" />
+          <input autoFocus className="input pl-8" placeholder="Search by name, family, size..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Model search" />
         </div>
-        <button className="icon-btn" onClick={() => void refresh()} title="Обновить список"><RefreshCw size={14} /></button>
+        <button className="icon-btn" onClick={() => void refresh()} title="Update list"><RefreshCw size={14} /></button>
       </div>
-      <div className="px-2 pb-1 text-[11px] text-faint">Память: {hw.source}{hw.vram ? ` · ${bytes(hw.vram)}` : ''}{hw.used != null ? `, занято ${bytes(hw.used)}` : ''}. Требования — оценка: веса + ~10% и буферы, без KV-кэша контекста.</div>
-      <div role="listbox" aria-label="Модели" className="max-h-[50vh] overflow-y-auto">
-        {favs.length > 0 && <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-wide text-faint">ИЗБРАННЫЕ</div>}
+      <div className="px-2 pb-1 text-[11px] text-faint">Memory: {hw.source}{hw.vram ? ` · ${bytes(hw.vram)}` : ''}{hw.used != null ? `, busy ${bytes(hw.used)}` : ''}. Requirements - estimate: weights + ~10% and buffers, without KV context cache.</div>
+      <div role="listbox" aria-label="Models" className="max-h-[50vh] overflow-y-auto">
+        {favs.length > 0 && <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-wide text-faint">SELECTED</div>}
         {favs.map((name) => <PlainRow key={`f-${name}`} name={name} selected={name === value} onPick={pick} />)}
-        {recent.length > 0 && <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-wide text-faint">НЕДАВНИЕ</div>}
+        {recent.length > 0 && <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-wide text-faint">RECENT</div>}
         {recent.map((name) => <PlainRow key={`r-${name}`} name={name} selected={name === value} onPick={pick} />)}
-        <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-wide" style={{ color: 'var(--cyan)' }}>ЛОКАЛЬНЫЕ</div>
-        {list.length === 0 && locals.length === 0 && <div className="px-3 py-3 text-center text-sm text-muted">{models.length ? 'Ничего не найдено' : 'Нет установленных моделей Ollama.'}</div>}
+        <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-wide" style={{ color: 'var(--cyan)' }}>LOCAL</div>
+        {list.length === 0 && locals.length === 0 && <div className="px-3 py-3 text-center text-sm text-muted">{models.length ? 'Nothing found' : 'There are no Ollama models installed.'}</div>}
         {list.map((m) => {
           const chat = !m.profile || m.profile.capabilities.includes('completion');
           const need = estimateNeed(m);
@@ -133,10 +133,10 @@ export function ModelMenu() {
               aria-selected={m.name === value}
               disabled={!chat}
               onClick={() => void pick(m.name)}
-              title={chat ? undefined : 'Embedding-модель: не для чата'}
+              title={chat ? undefined : 'Embedding model: not for chat'}
               className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-hover disabled:opacity-40 ${m.name === value ? 'bg-accent/12 ring-1 ring-accent/40' : ''}`}
             >
-              <span className={`h-2 w-2 shrink-0 rounded-full ${m.loaded ? 'bg-ok shadow-[0_0_6px] shadow-ok' : 'bg-line'}`} title={m.loaded ? `Загружена: GPU ${m.loaded.gpuPercent}%` : 'Не загружена'} />
+              <span className={`h-2 w-2 shrink-0 rounded-full ${m.loaded ? 'bg-ok shadow-[0_0_6px] shadow-ok' : 'bg-line'}`} title={m.loaded ? `Loaded: GPU ${m.loaded.gpuPercent}%` : 'Not loaded'} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className="truncate text-[13px] font-medium text-text">{m.name}</span>
@@ -144,8 +144,8 @@ export function ModelMenu() {
                 </span>
                 <span className="block truncate text-[11px] text-faint">
                   Ollama{[m.family, m.parameterSize, m.quantization, bytes(m.size)].filter(Boolean).length ? ` · ${[m.family, m.parameterSize, m.quantization, bytes(m.size)].filter(Boolean).join(' · ')}` : ''}
-                  {m.profile?.contextLength ? ` · контекст до ${Math.round(m.profile.contextLength / 1024)}k` : ''}
-                  {m.loaded ? ` · загружена, GPU ${m.loaded.gpuPercent}%` : ''}
+                  {m.profile?.contextLength ? ` · context before ${Math.round(m.profile.contextLength / 1024)}k` : ''}
+                  {m.loaded ? ` · loaded, GPU ${m.loaded.gpuPercent}%` : ''}
                 </span>
               </span>
               <span className="shrink-0 text-right text-[11px]">
@@ -160,18 +160,18 @@ export function ModelMenu() {
             <span className="h-2 w-2 shrink-0 rounded-full bg-ok" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium text-text">{m.modelId}</span>
-              <span className="block truncate text-[11px] text-faint">{m.name}{m.label ? ` · ${m.label}` : ''}{m.tools ? '' : ' · без инструментов'}</span>
+              <span className="block truncate text-[11px] text-faint">{m.name}{m.label ? ` · ${m.label}` : ''}{m.tools ? '' : ' · without tools'}</span>
             </span>
           </button>
         ))}
-        <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-wide text-accent">ОБЛАЧНЫЕ</div>
-        {clouds.length === 0 && <div className="px-3 py-3 text-center text-xs text-muted">Нет облачных моделей: провайдер не включён или проверка соединения ещё не прошла.</div>}
+        <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold tracking-wide text-accent">CLOUD</div>
+        {clouds.length === 0 && <div className="px-3 py-3 text-center text-xs text-muted">No cloud models: the provider is not enabled or the connection test has not yet passed.</div>}
         {clouds.map((m) => (
           <button key={m.ref} role="option" aria-selected={m.ref === value} onClick={() => void pick(m.ref)} className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-hover ${m.ref === value ? 'bg-accent/12 ring-1 ring-accent/40' : ''}`}>
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: 'var(--cyan)' }} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium text-text">{m.modelId}</span>
-              <span className="block truncate text-[11px] text-faint">{m.name}{m.label ? ` · ${m.label}` : ''}{m.tools ? '' : ' · без инструментов'}</span>
+              <span className="block truncate text-[11px] text-faint">{m.name}{m.label ? ` · ${m.label}` : ''}{m.tools ? '' : ' · without tools'}</span>
             </span>
           </button>
         ))}
@@ -181,7 +181,7 @@ export function ModelMenu() {
           <button key={mode} className={`btn h-7 px-2 text-[11px] ${privacy === mode ? 'btn-primary' : ''}`} onClick={() => void setPrivacy(mode)}>{PRIVACY_LABEL[mode]}</button>
         ))}
         <span className="flex-1" />
-        <button className="btn h-7 px-2 text-[11px]" onClick={() => { location.hash = '#settings-providers'; setView('settings'); setOpen(false); }}>Подключить провайдера</button>
+        <button className="btn h-7 px-2 text-[11px]" onClick={() => { location.hash = '#settings-providers'; setView('settings'); setOpen(false); }}>Connect a provider</button>
       </div>
     </Popover>
   );

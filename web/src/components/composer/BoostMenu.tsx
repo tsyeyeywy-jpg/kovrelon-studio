@@ -20,7 +20,7 @@ export function BoostMenu() {
   }, [open]);
   if (!current) return null;
   const o = current.options;
-  const on = [o.pipeline && 'конвейер', o.knowledge && 'база'].filter(Boolean) as string[];
+  const on = [o.pipeline && 'conveyor', o.knowledge && 'base'].filter(Boolean) as string[];
   const set = (k: 'pipeline' | 'knowledge' | 'web', v: boolean) => update(current.id, { options: { ...o, [k]: v || undefined } });
   const r = settings?.routing?.models ?? {};
   const webOn = !!settings?.network?.web;
@@ -40,28 +40,28 @@ export function BoostMenu() {
       open={open}
       onOpenChange={setOpen}
       width={360}
-      label="Возможности чата"
-      title={on.length ? `Включено: ${on.join(', ')}` : 'Конвейер моделей, база знаний, веб-поиск'}
-      trigger={<><Sparkles size={14} className={on.length ? 'text-accent' : 'text-faint'} /><span className="hidden 2xl:inline">{on.length ? on.join(' · ') : 'возможности'}</span><ChevronDown size={12} className="text-faint" /></>}
+      label="Chat Features"
+      title={on.length ? `Included: ${on.join(', ')}` : 'Model pipeline, knowledge base, web search'}
+      trigger={<><Sparkles size={14} className={on.length ? 'text-accent' : 'text-faint'} /><span className="hidden 2xl:inline">{on.length ? on.join(' · ') : 'opportunities'}</span><ChevronDown size={12} className="text-faint" /></>}
     >
       <div className="p-1.5 text-xs">
         <Row
           k="pipeline"
           icon={<Workflow size={15} className="text-cyan" />}
-          title="Конвейер моделей"
-          hint={`План (${r.plan || 'модель чата'}) → код (модель чата) → проверка (${r.review || 'модель чата'}) → компилятор. Модели загружаются по очереди.`}
-          warn={!r.plan && !r.review ? 'Отдельные модели для плана и проверки не выбраны (Настройки → Маршрутизация) — все этапы сделает модель чата.' : null}
+          title="Model pipeline"
+          hint={`Plan (${r.plan || 'chat model'}) → code (chat model) → check (${r.review || 'chat model'}) → compiler. Models are loaded one by one.`}
+          warn={!r.plan && !r.review ? 'Separate models for plan and check are not selected (Settings → Routing) - all stages will be done by the chat model.' : null}
         />
         <Row
           k="knowledge"
           icon={<BookOpen size={15} className="text-accent" />}
-          title="База знаний"
-          hint="Подходящие фрагменты ваших документов добавляются в контекст; в ответе видны файлы и страницы."
-          warn={kbDocs === 0 ? 'База пуста — добавьте документы.' : null}
+          title="Knowledge Base"
+          hint="Relevant snippets of your documents are added to context; files and pages are visible in the response."
+          warn={kbDocs === 0 ? 'The database is empty - add documents.' : null}
         />
         <div className="mt-1 flex gap-1 border-t border-line-soft px-2 pt-1.5">
-          <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('knowledge'), setOpen(false))}>База знаний…</button>
-          <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('settings'), setOpen(false))}>Настройки…</button>
+          <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('knowledge'), setOpen(false))}>Knowledge base...</button>
+          <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('settings'), setOpen(false))}>Settings…</button>
         </div>
       </div>
     </Popover>
@@ -76,8 +76,8 @@ export function PromptMenu({ onInsert }: { onInsert: (text: string) => void }) {
   return (
     <Popover
       width={380}
-      label="Библиотека промптов"
-      title="Библиотека промптов"
+      label="Prompt Library"
+      title="Prompt Library"
       onOpenChange={(v) => v && !items && void api.prompts().then((r) => setItems(r.prompts)).catch(() => setItems([]))}
       trigger={<Library size={15} />}
     >
@@ -86,9 +86,9 @@ export function PromptMenu({ onInsert }: { onInsert: (text: string) => void }) {
         const cats = [...new Set(list.map((p) => p.category))];
         return (
           <div className="p-1.5 text-xs">
-            <input className="input mb-1.5 h-8 text-xs" placeholder="Поиск шаблона…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+            <input className="input mb-1.5 h-8 text-xs" placeholder="Searching for a template..." value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
             <div className="max-h-80 overflow-y-auto">
-              {items === null && <div className="p-2 text-faint">Загрузка…</div>}
+              {items === null && <div className="p-2 text-faint">Loading…</div>}
               {cats.map((c) => (
                 <div key={c} className="mb-1">
                   <div className="px-2 py-1 text-[11px] uppercase tracking-wide text-faint">{c}</div>
@@ -102,8 +102,8 @@ export function PromptMenu({ onInsert }: { onInsert: (text: string) => void }) {
               ))}
             </div>
             <div className="border-t border-line-soft px-2 pt-1.5 text-faint">
-              <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('prompts'), close())}>Управлять библиотекой…</button>
-              <span className="ml-1">{'{{…}}'} — места для замены</span>
+              <button className="btn btn-ghost h-7 text-xs" onClick={() => (setView('prompts'), close())}>Manage the library...</button>
+              <span className="ml-1">{'{{…}}'} - places for replacement</span>
             </div>
           </div>
         );
@@ -120,7 +120,7 @@ export function PromptMenu({ onInsert }: { onInsert: (text: string) => void }) {
 export function VoiceButton({ onText, onOpen }: { onText: (text: string) => void; onOpen?: () => void }) {
   if (onOpen) {
     return (
-      <button type="button" className="cmp-chip" title="Голосовой режим. Микрофон включается только в открытой панели." aria-label="Голосовой ввод" onClick={onOpen}>
+      <button type="button" className="cmp-chip" title="Voice mode. The microphone is only activated when the panel is open." aria-label="Voice input" onClick={onOpen}>
         <Mic size={15} />
       </button>
     );
@@ -140,7 +140,7 @@ export function VoiceButton({ onText, onOpen }: { onText: (text: string) => void
       rec.current = { mr, stream, chunks, t0: Date.now() };
       setState('rec');
     } catch (e) {
-      toast('error', `Микрофон недоступен: ${(e as Error).message}`);
+      toast('error', `Microphone unavailable: ${(e as Error).message}`);
     }
   };
   const finish = async () => {
@@ -154,7 +154,7 @@ export function VoiceButton({ onText, onOpen }: { onText: (text: string) => void
     try {
       const { text } = await api.voiceTranscribe(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' }));
       if (text) onText(text);
-      else toast('info', 'Речь не распознана');
+      else toast('info', 'Speech not recognized');
     } catch (e) {
       toast('error', (e as Error).message);
     } finally {
@@ -166,8 +166,8 @@ export function VoiceButton({ onText, onOpen }: { onText: (text: string) => void
     <button
       type="button"
       className={`cmp-chip ${state === 'rec' ? 'bg-danger/20 text-danger' : ''}`}
-      title={state === 'rec' ? 'Идёт запись — отпустите, чтобы распознать' : state === 'busy' ? 'Распознаю локально…' : 'Голосовой ввод: удерживайте (или нажмите, говорите, нажмите ещё раз). Запись только пока кнопка активна.'}
-      aria-label="Голосовой ввод"
+      title={state === 'rec' ? 'Recording in progress - release to recognize' : state === 'busy' ? 'I recognize it locally...' : 'Voice input: hold (or press, speak, press again). Record only while the button is active.'}
+      aria-label="Voice input"
       aria-pressed={state === 'rec'}
       onPointerDown={(e) => (e.preventDefault(), state === 'idle' ? void start() : state === 'rec' ? void finish() : undefined)}
       onPointerUp={() => state === 'rec' && rec.current && Date.now() - rec.current.t0 > 600 && void finish()}
@@ -184,7 +184,7 @@ export function speak(text: string, s?: { ttsVoice: string; rate: number; langua
   const syn = window.speechSynthesis;
   if (!syn) return false;
   syn.cancel();
-  const plain = text.replace(/```[\s\S]*?```/g, ' (код пропущен) ').replace(/[#*_`>|]/g, ' ').slice(0, 6000);
+  const plain = text.replace(/```[\s\S]*?```/g, ' (code omitted) ').replace(/[#*_`>|]/g, ' ').slice(0, 6000);
   const u = new SpeechSynthesisUtterance(plain);
   const v = syn.getVoices().find((x) => x.name === s?.ttsVoice);
   if (v) u.voice = v;

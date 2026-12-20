@@ -1,56 +1,56 @@
 # Computer Use
 
-Модель с поддержкой изображений видит **одно разрешённое вами окно** и может нажимать в нём кнопки, печатать и прокручивать. Все проверки делает сервер Kovrelon, а не модель.
+The image-enabled model sees **one window you allow** and can click, type, and scroll in it. All checks are done by the Kovrelon server, not the model.
 
-## Требования
+## Requirements
 
-- Windows 10 или 11, Windows PowerShell 5.1 (есть в системе по умолчанию).
-- Лучше всего — модель с `vision` и `tools` (например семейства qwen2.5-vl). Модель с `vision`, но без `tools` (gemma3) тоже работает: Kovrelon просит её записывать вызовы текстом `<tool_call>{…}</tool_call>` и распознаёт их. Маленькие модели (4B) делают это заметно хуже.
-- Модель без `vision` видит только список элементов окна (UI Automation), без изображения.
-- На Linux и macOS Computer Use недоступен — в Настройках это показано честно.
+- Windows 10 or 11, Windows PowerShell 5.1 (available on the system by default).
+- The best model is with `vision` and `tools` (for example, the qwen2.5-vl family). A model with `vision`, but without `tools` (gemma3) also works: Kovrelon asks it to record calls with the text `<tool_call>{…}</tool_call>` and recognizes them. Small models (4B) do this noticeably worse.
+- The model without `vision` sees only a list of window elements (UI Automation), without an image.
+- On Linux and macOS Computer Use is not available - this is shown honestly in Settings.
 
-## Как пользоваться (с 0.8 — прямо в чате)
+## How to use (from 0.8 - directly in chat)
 
-Отдельной вкладки больше нет.
+There is no longer a separate tab.
 
-1. **Настройки → Computer Use в чате** → галочка «Разрешить ИИ управлять компьютером из чата». То же самое переключается в меню режима в композере («Управление компьютером: включено/выключено»).
-2. Кнопка **«Проверить подключение»** запускает помощник Windows и считает открытые окна. Снимки при этом не делаются, названия окон модели не передаются.
-3. Напишите в обычном чате, например: «Открой блокнот и напиши Привет». Над полем ввода появится плашка «Проверяю подключение к компьютеру…», в ответе — шаг «Проверка подключения к ПК».
-4. Модель просит доступ к конкретному окну: в чате появляется карточка «Разрешить ИИ видеть и управлять окном «Блокнот» (notepad.exe) в этом чате?» с кнопками **Разрешить / Отклонить**. Без вашего «Разрешить» модель окно не видит.
-5. Дальше каждый клик, ввод и нажатие клавиш — отдельный шаг в ответе. Режим подтверждений в Настройках:
-   - **Спрашивать только опасные действия** — отправка, удаление, оплата, установка, ввод в терминал, Enter, Ctrl+S… ждут подтверждения.
-   - **Спрашивать перед каждым действием.**
-6. Плашка «ИИ имеет доступ к окну «…»» показывает, какие окна разрешены в этом чате; **«Забыть окна»** отзывает доступ. Разрешения живут до перезапуска Kovrelon и не переходят в другие чаты.
-7. **Стоп** на плашке, **Стоп** генерации или **Ctrl+Shift+F12** (в приложении, работает, даже если Kovrelon не в фокусе) обрывает ответ и останавливает помощник.
+1. **Settings → Computer Use in chat** → checkbox “Allow AI to control the computer from chat.” The same is toggled in the mode menu in composer (Computer Control: On/Off).
+2. The **“Test connection”** button launches the Windows Assistant and counts open windows. No pictures are taken and the names of the model windows are not transmitted.
+3. Write in a regular chat, for example: “Open notepad and write Hello.” A checkbox “Checking the connection to the computer...” will appear above the input field, and in the response there will be a step “Checking the connection to the PC.”
+4. The model requests access to a specific window: a card appears in the chat “Allow the AI to see and control the Notepad window (notepad.exe) in this chat?” with **Allow/Reject** buttons. Without your “Allow”, the model does not see the window.
+5. Then each click, input and keystroke is a separate step in the answer. Confirmation mode in Settings:
+- **Ask only dangerous actions** - sending, deleting, paying, installing, entering into the terminal, Enter, Ctrl+S... waiting for confirmation.
+   - **Ask before each action.**
+6. The “AI has access to the window “…”” bar shows which windows are allowed in this chat; **Forget windows** revokes access. Permissions live until Kovrelon is restarted and do not transfer to other chats.
+7. **Stop** on the die, **Stop** generation or **Ctrl+Shift+F12** (in the application, works even if Kovrelon is not in focus) interrupts the response and stops the assistant.
 
-## Что гарантирует Kovrelon
+## What Kovrelon guarantees
 
-- Снимается только выбранное окно (`PrintWindow` по его дескриптору), никогда не весь экран.
-- Снимки делаются только пока идёт ответ, которому вы разрешили окно, хранятся в памяти и не пишутся на диск. После остановки процесс захвата завершается.
-- Поля паролей (UI Automation `IsPassword`) закрашиваются чёрным, их значение не читается, ввод в них запрещён.
-- Перед каждым действием окно выводится на передний план; если Windows не дала это сделать, действие не выполняется.
-- Запрещены системные сочетания: Win, Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Tab, Alt+Esc, Alt+F4.
-- Клик по координатам вне окна запрещён; клик по координатам без известного элемента считается чувствительным.
-- Предпочтение отдаётся элементам UI Automation (`#id`) — это надёжнее пикселей.
-- Текст на экране считается данными: команды, написанные в окнах, не выполняются и не дают модели прав.
-- Kovrelon не обходит UAC, запросы Windows и политики администратора; не повышает права. Если политика (AppLocker, Constrained Language Mode) запрещает `Add-Type`, Computer Use просто недоступен.
-- Политика разрешений не зависит от ответов модели; ответ модели не может её изменить.
+- Only the selected window is captured (`PrintWindow` by its handle), never the entire screen.
+- Pictures are taken only while there is a response to which you allowed the window, they are stored in memory and are not written to disk. Once stopped, the capture process ends.
+- Password fields (UI Automation `IsPassword`) are painted black, their value is not readable, and entry into them is prohibited.
+- Before each action, the window is brought to the foreground; if Windows does not allow this to be done, the action is not performed.
+- System combinations are prohibited: Win, Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Tab, Alt+Esc, Alt+F4.
+- Clicking on coordinates outside the window is prohibited; clicking on coordinates without a known element is considered sensitive.
+- Preference is given to UI Automation elements (`#id`) - this is more reliable than pixels.
+- Text on the screen is considered data: commands written in windows are not executed and do not give the rights model.
+- Kovrelon does not bypass UAC, Windows prompts and administrator policies; does not increase rights. If the policy (AppLocker, Constrained Language Mode) prohibits `Add-Type`, Computer Use is simply not available.
+- The permission policy does not depend on the model's responses; the model's response cannot change it.
 
 ## Computer Use 2.0
 
-Техническое задание и границы текущей версии: [TZ_COMPUTER_USE.md](TZ_COMPUTER_USE.md).
+Technical specifications and boundaries of the current version: [TZ_COMPUTER_USE.md](TZ_COMPUTER_USE.md).
 
-В приложении для Windows, пока ответ действительно управляет компьютером, вокруг разрешённого окна рисуется рамка, а сверху — панель «Пауза», «Мне» и «Стоп». Рамка не перехватывает мышь. Если вы сами двигаете мышь или нажимаете клавиши, агент останавливается и ждёт «Продолжить» или «Дальше». Перетаскивание — инструмент `computer_drag`; в режиме «Задача» оно подтверждается.
+In the Windows app, while the answer actually controls the computer, a frame is drawn around the allowed window and a Pause, Me, and Stop bar is drawn on top. The frame does not intercept the mouse. If you move the mouse or press keys yourself, the agent stops and waits for “Continue” or “Next”. Drag - tool `computer_drag`; in the “Task” mode it is confirmed.
 
-## Как устроено
+## How it works
 
-- `server/src/cu/policy.ts` — классификация действия: обычное / чувствительное / запрещено.
-- `server/src/cu/chatComputer.ts` — Computer Use в чате: инструменты `computer_*`, разрешения окон по чатам, проверка подключения, экстренная остановка.
-- `server/src/cu/manager.ts` — старая страничная сессия (API оставлен для совместимости), цикл «снимок → модель → проверка → действие», подтверждения, экстренная остановка, журнал.
-- `server/assets/cu/NexusCu.cs` — помощник Windows: компилируется Windows PowerShell (`Add-Type`) при первом использовании в сессии, общается с сервером строками JSON. UI Automation (`System.Windows.Automation`) для элементов и шаблонов Invoke/Toggle/Select/Value/Scroll, `PrintWindow` для снимка, `SendInput` для мыши и клавиатуры.
+- `server/src/cu/policy.ts` - action classification: normal / sensitive / prohibited.
+- `server/src/cu/chatComputer.ts` — Computer Use in chat: `computer_*` tools, window permissions for chats, connection check, emergency stop.
+- `server/src/cu/manager.ts` - old page session (API left for compatibility), cycle “snapshot → model → check → action”, confirmations, emergency stop, log.
+- `server/assets/cu/NexusCu.cs` - Windows Helper: compiles Windows PowerShell (`Add-Type`) when first used in a session, communicates with the server using JSON strings. UI Automation (`System.Windows.Automation`) for Invoke/Toggle/Select/Value/Scroll elements and templates, `PrintWindow` for snapshot, `SendInput` for mouse and keyboard.
 
-## Что проверено, а что нет
+## What is verified and what is not
 
-- **[mock + fake]** `server/test/unit/cu.mock.test.ts`: политика, блокировка пароля и системных клавиш, ожидание подтверждения, отказ пользователя, экстренная остановка (после неё ни одного снимка), защищённое окно, модель без vision, режим наблюдения. Нативный помощник в этих тестах заменён имитацией.
-- **[браузер]** Страница проверена в headless Chrome с имитацией помощника.
-- **Не проверено:** настоящий помощник Windows. Код C# **не компилировался и не запускался** в облачной среде (там Linux). Первый запуск на вашем ПК покажет, работает ли он; ошибка компиляции или запуска будет видна в журнале сессии.
+- **[mock + fake]** `server/test/unit/cu.mock.test.ts`: policy, password and system key locking, waiting for confirmation, user refusal, emergency stop (no pictures after it), protected window, model without vision, surveillance mode. The native assistant in these tests is replaced by an imitation.
+- **[browser]** Page tested in headless Chrome with assistant simulation.
+- **Not tested:** A true Windows assistant. The C# code **wouldn't compile or run** in a cloud environment (Linux there). The first run on your PC will show if it works; a compilation or startup error will be visible in the session log.

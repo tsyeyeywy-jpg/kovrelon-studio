@@ -1,19 +1,19 @@
-# Обновления через GitHub Releases (0.8)
+# Updates via GitHub Releases (0.8)
 
-Проверка обновлений **выключена по умолчанию**. Включается в «Настройки → Сеть → Проверять обновления». Пока выключено, Kovrelon не отправляет ни одного запроса к GitHub для обновлений.
+Checking for updates is **disabled by default**. Enabled in “Settings → Network → Check for updates.” While disabled, Kovrelon does not make any requests to GitHub for updates.
 
-## Как работает
-1. «Настройки → Обновления → Проверить» запрашивает список выпусков репозитория из настройки `updateRepo` (по умолчанию `tsyeyeywy-jpg/kovrelon-studio`). Канал `beta` показывает и предварительные выпуски, `stable` — только обычные. Черновики не показываются.
-2. Если репозиторий приватный, нужен вход через GitHub в Kovrelon. Токен используется только сервером Kovrelon и не попадает в интерфейс, логи или модель.
-3. «Скачать» загружает файл `.exe` или `.zip` из выпуска в `data\updates\`. Перед загрузкой создаётся резервная копия базы.
-4. **Проверка целостности.** Ожидаемая SHA-256 берётся из `digest` файла в GitHub или из файла `SHA256SUMS.txt` того же выпуска. Если ни того ни другого нет, загрузка отклоняется. Если сумма не совпала, файл удаляется.
-5. В приложении кнопка «Запустить установщик» спрашивает подтверждение и запускает только `.exe` из `data\updates\`. Kovrelon закрывается, установщик ставит новую версию поверх; данные в `data\` сохраняются.
+## How it works
+1. “Settings → Updates → Check” requests a list of repository releases from the `updateRepo` setting (default `tsyeyeywy-jpg/kovrelon-studio`). Channel `beta` also shows pre-releases, `stable` - only regular ones. Drafts are not shown.
+2. If the repository is private, you need to log in via GitHub to Kovrelon. The token is used only by the Kovrelon server and does not go into the interface, logs or model.
+3. "Download" downloads the file `.exe` or `.zip` from the release to `data\updates\`. Before loading, a backup copy of the database is created.
+4. **Integrity check.** The expected SHA-256 is taken from the `digest` file on GitHub or from the `SHA256SUMS.txt` file of the same release. If neither is available, the download is rejected. If the amount does not match, the file is deleted.
+5. In the application, the “Run Installer” button asks for confirmation and launches only `.exe` from `data\updates\`. Kovrelon closes, the installer puts a new version on top; the data in `data\` is saved.
 
-## Неподписанный установщик
-Установщик Kovrelon не подписан сертификатом разработчика. Windows SmartScreen покажет «Windows защитила ваш компьютер»: нажмите «Подробнее» → «Выполнить в любом случае», только если файл скачан из вашего репозитория и сумма SHA-256 совпала. Kovrelon не обходит и не отключает SmartScreen.
+## Unsigned installer
+The Kovrelon installer is not signed with a developer certificate. Windows SmartScreen will show "Windows has protected your PC": Click "More details" → "Run anyway" only if the file was downloaded from your repository and the SHA-256 sum matches. Kovrelon does not bypass or disable SmartScreen.
 
-## Для выпуска
-К каждому выпуску прикладывайте `SHA256SUMS.txt` (формат `sha256sum`: `<сумма>  <имя файла>`). Сборка 0.8 создаёт его рядом с zip, portable и установщиком.
+## For release
+For each release, attach `SHA256SUMS.txt` (format `sha256sum`: `<сумма>  <имя файла>`). Build 0.8 creates it next to zip, portable and installer.
 
-## Откат
-Предыдущую версию можно поставить её установщиком из старого выпуска. Резервные копии базы лежат в `data\backups\`; восстановление — «Настройки → Резервные копии».
+## Rollback
+The previous version can be installed using the installer from the old release. Backup copies of the database are located in `data\backups\`; recovery - “Settings → Backups”.

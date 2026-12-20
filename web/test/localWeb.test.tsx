@@ -15,7 +15,7 @@ it('keeps search off in new conversations and enables it explicitly', () => {
   const updateConversation = vi.fn();
   useApp.setState({ current: { id: 'chat', options: {} } as never, settings: { network: { web: true } } as never, updateConversation });
   render(<WebMenu draft="" />);
-  const toggle = screen.getByRole('switch', { name: 'Веб-поиск' });
+  const toggle = screen.getByRole('switch', { name: 'Web search' });
   expect(toggle.getAttribute('aria-checked')).toBe('false');
   fireEvent.click(toggle);
   expect(updateConversation).toHaveBeenCalledWith('chat', { options: expect.objectContaining({ webMode: 'google', web: true }) });
@@ -67,10 +67,10 @@ it('opens local search details with URLs, queries, engines, errors and evidence 
       }}
     />,
   );
-  expect(screen.getByText('Нет подтверждения')).toBeTruthy();
-  fireEvent.click(screen.getByText(/free-search-mcp · прочитано 1 из 2/));
+  expect(screen.getByText('No confirmation')).toBeTruthy();
+  fireEvent.click(screen.getByText(/free-search-mcp · read 1 from 2/));
   expect(screen.getByRole('link', { name: url }).getAttribute('href')).toBe(url);
-  for (const part of ['free-search-mcp', 'duckduckgo', 'Ollama cli', '2 фрагм.', 'timeout', 'Ollama manual excerpt'])
+  for (const part of ['free-search-mcp', 'duckduckgo', 'Ollama cli', '2 fragments', 'timeout', 'Ollama manual excerpt'])
     expect(document.body.textContent).toContain(part);
 });
 
@@ -83,6 +83,6 @@ it('never shows a success badge for URL matches and retries only the last answer
     sources:[{kind:'web',n:1,fetched:true,title:'test',url:'https://example.com',snippet:'result',passages:['a passage']}]
   }}/>);
   expect(container.querySelector('.badge-ok')).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Повторить поиск'}));
+  fireEvent.click(screen.getByRole('button',{name:'Repeat search'}));
   expect(regenerate).toHaveBeenCalledOnce();
 });

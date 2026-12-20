@@ -13,7 +13,7 @@ export const RoutingSchema = z.object({
 
 export const SettingsSchema = z.object({
   ollamaUrl: z.string().url().optional(),
-  language: z.enum(['ru', 'uk', 'en']).default('ru'),
+  language: z.enum(['ru', 'uk', 'en']).default('en'),
   theme: z.enum(['dark', 'light']).default('dark'),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#8b5cf6'),
   defaultModel: z.string().nullable().default(null),
@@ -93,7 +93,7 @@ export const SettingsSchema = z.object({
     ttsVoice: z.string().max(200).default(''),
     rate: z.number().min(0.5).max(2).default(1),
     autoSpeak: z.boolean().default(false),
-    language: z.string().max(10).default('ru'),
+    language: z.string().max(10).default('en'),
     /** Empty string: the browser default input. */
     deviceId: z.string().max(200).default(''),
     silenceMs: z.number().int().min(400).max(8000).default(1400),
@@ -104,7 +104,7 @@ export const SettingsSchema = z.object({
     mode: z.enum(['dictate', 'talk', 'command']).default('dictate'),
     /** Off until the user turns it on. Listening happens only while the voice panel is open. */
     wake: z.boolean().default(false),
-  }).default({ ttsVoice: '', rate: 1, autoSpeak: false, language: 'ru', deviceId: '', silenceMs: 1400, maxSec: 30, sensitivity: 0.03, volume: 1, mode: 'dictate', wake: false }),
+  }).default({ ttsVoice: '', rate: 1, autoSpeak: false, language: 'en', deviceId: '', silenceMs: 1400, maxSec: 30, sensitivity: 0.03, volume: 1, mode: 'dictate', wake: false }),
   /** Phase 106: resource profile. */
   perfProfile: z.enum(['balanced', 'performance', 'quiet']).default('balanced'),
   /** Phase 110: release channel. */

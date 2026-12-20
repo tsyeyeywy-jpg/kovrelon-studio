@@ -118,13 +118,13 @@ function StatusBar() {
     <footer className="flex h-8 shrink-0 items-center gap-5 border-t border-line-soft px-4 text-[12px] text-muted">
       <button className="flex items-center gap-1.5 hover:text-text" onClick={() => setView('diagnostics')} title={status?.error?.hint ?? status?.url}>
         <span className={`h-2 w-2 rounded-full ${status?.connected ? 'bg-ok' : 'bg-danger'}`} />
-        {status?.connected ? `Ollama: ${status.mock ? 'MOCK' : 'готова'} ${status.version ?? ''}` : t('conn.bad')}
+        {status?.connected ? `Ollama: ${status.mock ? 'MOCK' : 'ready'} ${status.version ?? ''}` : t('conn.bad')}
       </button>
-      {current?.model && <span>Модель: {current.model}</span>}
-      {lastCtx ? <span>Контекст: {Number(lastCtx).toLocaleString('ru-RU')}</span> : null}
+      {current?.model && <span>Model: {current.model}</span>}
+      {lastCtx ? <span>Context: {Number(lastCtx).toLocaleString('en-US')}</span> : null}
       {lm && <span title={`${lm.name}: ${bytes(lm.size)}`}>VRAM: {bytes(lm.size_vram ?? 0)} · GPU {lm.size ? Math.round(((lm.size_vram ?? 0) / lm.size) * 100) : 0}%</span>}
-      {stream && <span className="text-accent-soft" style={{ color: 'var(--accent-soft)' }}>● генерация…</span>}
-      <span className="ml-auto text-faint">Ctrl+K — команды · данные локально</span>
+      {stream && <span className="text-accent-soft" style={{ color: 'var(--accent-soft)' }}>● generation…</span>}
+      <span className="ml-auto text-faint">Ctrl+K - commands data locally</span>
     </footer>
   );
 }
@@ -169,13 +169,13 @@ function CommandPalette({ onClose }: { onClose(): void }) {
       { label: t('nav.images'), run: () => setView('images') },
       { label: t('nav.settings'), run: () => setView('settings') },
       { label: t('nav.diagnostics'), run: () => setView('diagnostics') },
-      { label: 'Переключить тему', run: () => saveSettings({ theme: settings?.theme === 'dark' ? 'light' : 'dark' }) },
-      { label: 'Режим низкого потребления', run: () => saveSettings({ lowResourceMode: !settings?.lowResourceMode }) },
-      { label: 'Остановить генерацию', hint: 'Esc', run: () => stop() },
-      { label: 'Скрыть/показать список чатов', hint: 'Ctrl+[', run: () => togglePanel('left') },
-      { label: 'Инспектор (модель, параметры, оборудование)', hint: 'Ctrl+]', run: () => togglePanel('right') },
+      { label: 'Switch topic', run: () => saveSettings({ theme: settings?.theme === 'dark' ? 'light' : 'dark' }) },
+      { label: 'Low consumption mode', run: () => saveSettings({ lowResourceMode: !settings?.lowResourceMode }) },
+      { label: 'Stop generation', hint: 'Esc', run: () => stop() },
+      { label: 'Hide/show chat list', hint: 'Ctrl+[', run: () => togglePanel('left') },
+      { label: 'Inspector (model, parameters, equipment)', hint: 'Ctrl+]', run: () => togglePanel('right') },
       { label: 'Computer Use', run: () => setView('computer') },
-      { label: 'Учёба', run: () => setView('education') },
+      { label: 'Study', run: () => setView('education') },
       ...conversations.slice(0, 50).map((c) => ({ label: `💬 ${c.title}`, hint: c.model ?? '', run: () => openConversation(c.id) })),
     ];
     const local = base.filter((c) => c.label.toLowerCase().includes(q.toLowerCase()));
@@ -186,7 +186,7 @@ function CommandPalette({ onClose }: { onClose(): void }) {
       ...found.projects.map((p) => ({ label: `📁 ${p.name}`, hint: p.root, run: () => openInProject({ projectId: p.id }) })),
       ...found.files.map((f) => ({ label: `[${f.rootName}] ${f.relativePath}${f.line ? ':' + f.line : ''}`, hint: `${f.project} · ${f.text}`, run: () => openInProject({ projectId: f.projectId, path: `${f.rootId}:${f.relativePath}`, line: f.line }) })),
       ...found.symbols.map((s) => ({ label: `ƒ ${s.name}`, hint: `${s.project ?? ''} [${s.rootName}] ${s.relativePath}:${s.line}`, run: () => s.projectId && openInProject({ projectId: s.projectId, path: s.path, line: s.line }) })),
-      ...found.memories.map((m) => ({ label: `🧠 ${m.content}`, hint: 'память', run: () => setView('memory') })),
+      ...found.memories.map((m) => ({ label: `🧠 ${m.content}`, hint: 'memory', run: () => setView('memory') })),
       ...found.conversations.map((c) => ({ label: `💬 ${c.title}`, hint: c.model ?? '', run: () => openConversation(c.id) })),
     ].filter((c) => !seen.has(c.label));
     return [...local, ...extra];

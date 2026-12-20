@@ -23,11 +23,11 @@ export default function ComputerHistory() {
         <div className="cu-head">
           <History size={22} />
           <h1>
-            История действий <small>Computer Use</small>
+            Action history <small>Computer Use</small>
           </h1>
         </div>
         <details className="surface p-4">
-          <summary className="cursor-pointer">Система и доступ к приложениям</summary>
+          <summary className="cursor-pointer">System and application access</summary>
           <NativePanel kind="computer" />
           <div className="surface p-5">
             <ComputerSettings />
@@ -35,32 +35,32 @@ export default function ComputerHistory() {
         </details>
         <div className="surface p-5">
           <div className="mb-3 flex items-center gap-2 text-[15px] font-semibold">
-            <History size={16} className="text-muted" /> История действий
+            <History size={16} className="text-muted" /> Action history
             <div className="flex-1" />
             <button className="btn h-8 text-xs" onClick={async () => setSt(await api.cuChatHistoryClear())}>
-              <Trash2 size={12} /> Очистить
+              <Trash2 size={12} /> Clear
             </button>
             <button className="btn h-8 text-xs" onClick={async () => setSt(await api.cuRevoke())}>
-              Отозвать все разрешения
+              Revoke all permissions
             </button>
           </div>
           <p className="mb-3 text-[12px] text-faint">
-            Здесь показаны последние 40 действий на чат до перезапуска. Очистка скрывает историю этого сеанса. Технический журнал
-            и сообщения чата хранятся отдельно.
+            This shows the last 40 chat actions before the restart. Clearing hides the history of that session. Technical magazine
+            and chat messages are stored separately.
           </p>
-          {chats.length === 0 && <div className="text-[13px] text-faint">Пока ИИ ничего не делал на компьютере.</div>}
+          {chats.length === 0 && <div className="text-[13px] text-faint">So far, the AI hasn't done anything on the computer.</div>}
           {chats.map((c) => (
             <div key={c.conversationId} className="mb-3">
               <button
                 className="mb-1 text-[13px] font-medium hover:underline"
                 onClick={() => void openConversation(c.conversationId)}
               >
-                {conversations.find((x) => x.id === c.conversationId)?.title ?? 'Чат'}
+                {conversations.find((x) => x.id === c.conversationId)?.title ?? 'Chat'}
               </button>
               <span className="ml-2 text-[12px] text-faint">
-                {c.windows.length ? `доступ: ${c.windows.join(', ')}` : 'доступ отозван'}
+                {c.windows.length ? `access: ${c.windows.join(', ')}` : 'access revoked'}
                 {c.metrics.snapshots
-                  ? ` · снимков ${c.metrics.snapshots}, среднее ${Math.round(c.metrics.captureMsTotal / c.metrics.snapshots)} мс`
+                  ? ` · pictures ${c.metrics.snapshots}, average ${Math.round(c.metrics.captureMsTotal / c.metrics.snapshots)} ms`
                   : ''}
               </span>
               <table className="w-full text-[12px]">

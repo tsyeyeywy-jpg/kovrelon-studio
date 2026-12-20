@@ -43,7 +43,7 @@ export function clockAnswer(intent: ReturnType<typeof clockIntent>, now = new Da
   const c = getCurrentDatetime(now);
   if (intent === 'zone') return 'Часовой пояс компьютера — ' + c.timezone + '.';
   const today = now
-    .toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    .toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
     .replace(/\.$/, '');
   return (intent === 'date' ? 'Сегодня ' + today + '. ' : '') + 'Местное время — ' + c.time + ' (' + c.timezone + ').';
 }

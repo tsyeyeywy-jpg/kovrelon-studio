@@ -1,12 +1,12 @@
-# Kovrelon Studio 5.2 · замеры Computer Use
+# Kovrelon Studio 5.2 · measurements Computer Use
 
-18 декабря 2026 г. · Windows 11, сборка 26300 · Ryzen 5 7535HS · RTX 4050 Laptop 6 ГБ · Chrome · Ollama
+December 18, 2026 Windows 11 Build 26300 Ryzen 5 7535HS RTX 4050 Laptop 6GB Chrome Ollama
 
-**Открыть classroom.google.com в Chrome.** Сумма времени десяти вызовов уменьшилась с 4014 до 2873 мс, на 28,4%. Это один парный прогон с реальным Chrome, без генерации модели. Он характеризует работу инструментов на этом ПК. Загрузка модели, ручное подтверждение, подготовка стенда и запуск приложения сюда не входят.
+**Open classroom.google.com in Chrome.** The sum of the time of ten calls decreased from 4014 to 2873 ms, by 28.4%. This is one paired run with real Chrome, without model generation. It characterizes the operation of tools on this PC. Loading the model, manual confirmation, preparing the stand and launching the application are not included here.
 
-## Десять шагов
+## Ten steps
 
-| № | Вызов | До, мс | После, мс | Разница, мс |
+| No. | Challenge | Before, ms | After, ms | Difference, ms |
 |---:|---|---:|---:|---:|
 | 1 | computer_status | 24 | 41 | +17 |
 | 2 | computer_focus_window | 858 | 699 | -159 |
@@ -18,86 +18,86 @@
 | 8 | browser_get_page_title | 77 | 104 | +27 |
 | 9 | browser_read_page | 91 | 112 | +21 |
 | 10 | computer_screenshot | 256 | 48 | -208 |
-| | **Всего** | **4014** | **2873** | **-1141** |
+| | **Total** | **4014** | **2873** | **-1141** |
 
-До оптимизации были добавлены таймеры. Для сопоставимого прогона сначала исправлена активация окна Chrome, которое Windows скрывала. В обоих прогонах сценарий допускает изображения. Проверялись готовность документа и текущий адрес Classroom. На шаге 10 после чтения остался только UIA. Чтение адреса и заголовка, а также некоторые проверки вкладки заняли больше времени. Кэш браузера, сеть и содержимое открытых окон не фиксировались.
+Before optimization, timers were added. For a comparable run, first fixed the activation of a Chrome window that Windows was hiding. In both runs, the script allows images. The readiness of the document and the current Classroom address were checked. At step 10, after reading, only UIA remained. Reading the address and title, as well as some checks on the tab, took longer. Browser cache, network, and contents of open windows were not recorded.
 
-## Время внутри вызовов
+## Time inside calls
 
-Суммы по десяти шагам. Строки частично вложены друг в друга. Время проверки включает снимок, а ожидание страницы включает запросы состояния браузера. Прочерк означает отсутствие отдельного измерения.
+Amounts in ten steps. The lines are partially nested within each other. Validation time includes snapshot, and page wait includes browser state requests. A dash indicates the absence of a separate measurement.
 
-| Этап | До, мс | После, мс |
+| Stage | Before, ms | After, ms |
 |---|---:|---:|
-| Список окон | 166 | 261 |
-| Операции окна | 359 | 267 |
-| Состояние браузера | 623 | 1422 |
-| Ввод | 38 | 36 |
-| Ожидание страницы | 1387 | 360 |
-| Весь снимок | 1040 | 600 |
-| UI Automation внутри снимка | 827 | 500 |
+| List of windows | 166 | 261 |
+| Window Operations | 359 | 267 |
+| Browser Status | 623 | 1422 |
+| Enter | 38 | 36 |
+| Page Waiting | 1387 | 360 |
+| Whole shot | 1040 | 600 |
+| UI Automation inside a snapshot | 827 | 500 |
 | PrintWindow | 58 | 39 |
-| Кодирование | 134 | 44 |
-| Текст страницы | 69 | 80 |
-| Проверка после действия | — | 88 |
+| Coding | 134 | 44 |
+| Page text | 69 | 80 |
+| Post-action check | — | 88 |
 
-В рабочем приложении события timing пишутся в logs/computer-use.jsonl каталога данных. Панель активной задачи показывает время по шагам и по раундам модели. В сценарии Classroom генерации нет, поэтому TTFT и скорость модели для него не измерялись.
+In a production application, timing events are written to logs/computer-use.jsonl in the data directory. The active task panel shows the time by steps and by rounds of the model. There is no generation in the Classroom scenario, so TTFT and model speed were not measured for it.
 
-## Обычный чат
+## Regular chat
 
-Локальная qwen3-vl:8b, запрос «Сколько будет 2 + 2? Ответь одной цифрой.», num_ctx 4096, num_predict 64, температура 0, think=false. Скрипт server/src/tools/chatPerf.ts проверял подбор групп инструментов и вызывал клиент Ollama напрямую. TTFT считается до первого фрагмента ответа или рассуждения. Первый запрос каждого набора включал загрузку модели. В трёх остальных запросах взята медиана.
+Local qwen3-vl:8b, query “What is 2 + 2? Answer with one number.", num_ctx 4096, num_predict 64, temperature 0, think=false. The server/src/tools/chatPerf.ts script checked the selection of tool groups and called the Ollama client directly. TTFT counts up to the first fragment of the answer or reasoning. The first request of each set involved loading the model. In the other three queries, the median was taken.
 
-| Метрика | До | После |
+| Metric | Before | After |
 |---|---:|---:|
-| Первый TTFT, мс | 10855 | 12549 |
-| Время загрузки в первом запросе, мс | 10218 | 11780 |
-| Медианный тёплый TTFT, мс | 106 | 126 |
-| Медианная скорость тёплых запросов, ток/с | 10.4 | 17.7 |
-| Верные ответы из 4 | 0 | 4 |
-| Символов рассуждений в первом запросе | 167 | 0 |
-| Инструментов | 0 | 0 |
+| First TTFT, ms | 10855 | 12549 |
+| Load time in the first request, ms | 10218 | 11780 |
+| Median warm TTFT, ms | 106 | 126 |
+| Median warm request rate, current/s | 10.4 | 17.7 |
+| Correct answers out of 4 | 0 | 4 |
+| Symbols of reasoning in the first query | 167 | 0 |
+| Tools | 0 | 0 |
 
-TTFT вырос. До изменения первый фрагмент относился к рассуждению, а ответ не успевал появиться за 64 токена. В этом варианте Ollama с рендерером qwen3-vl-thinking одного think=false оказалось недостаточно. Предзаполнение завершённого блока рассуждения на уровне клиента позволило получить ответ во всех четырёх запросах. Это наблюдение относится к установленной модели и версии Ollama.
+TTFT has grown. Before the change, the first fragment related to the reasoning, and the answer did not have time to appear for 64 tokens. In this version of Ollama with the qwen3-vl-thinking renderer, think=false alone was not enough. Prefilling the completed reasoning block at the client level allowed us to get an answer in all four queries. This observation applies to the installed model and version of Ollama.
 
-## Приветствия через собранный сервер
+## Greetings via the assembled server
 
-Для каждого сообщения использован новый чат в тестовом каталоге, контекст 4096. Время до первого токена измерено сервером. Полное время включает подготовку запроса и формирование ответа. Для коротких приветствий текст может буферизоваться до проверки.
+For each message, a new chat is used in the test directory, context 4096. The time to the first token is measured by the server. Total time includes preparing the request and generating the response. For short greetings, the text may be buffered before being scanned.
 
-| Модель | Ввод | TTFT, мс | До конца, мс | Вызовы инструментов | Символы рассуждений |
+| Model | Enter | TTFT, ms | Until the end, ms | Tool Calls | Reasoning Symbols |
 |---|---|---:|---:|---:|---:|
-| qwen3-vl:8b | ку | 11921 | 12596 | 0 | 0 |
-| qwen3-vl:8b | привет | 420 | 932 | 0 | 0 |
-| gemma3:4b | ку | 7765 | 8216 | 0 | 0 |
-| gemma3:4b | привет | 78 | 601 | 0 | 0 |
+| qwen3-vl:8b | ku | 11921 | 12596 | 0 | 0 |
+| qwen3-vl:8b | hi | 420 | 932 | 0 | 0 |
+| gemma3:4b | ku | 7765 | 8216 | 0 | 0 |
+| gemma3:4b | hi | 78 | 601 | 0 | 0 |
 
-Повторная проверка 19 декабря 2026 г. через локальный API. Для «ку» и «привет» сервер вернул от Qwen «Привет! Чем могу помочь?», от Gemma «И тебе привет!». Для голого приветствия фильтр может заменить отказ, односложное эхо или продолжение на постороннюю тему. В первоначальных ответах Qwen самопроизвольно обсуждала учёбу. Первые запросы к каждой модели включали загрузку. В одном из промежуточных прогонов планировщик не запустил Qwen из-за нехватки свободной памяти. Проверка повторена после освобождения памяти.
+Re-validated on December 19, 2026 via local API. For “ku” and “hello” the server returned from Qwen “Hello! How can I help?”, from Gemma “Hello to you too!” For a bare greeting, the filter can replace a refusal, a monosyllabic echo, or a continuation on an unrelated topic. In initial responses, Qwen spontaneously discussed studying. The first requests for each model included loading. In one of the intermediate runs, the scheduler did not start Qwen due to lack of free memory. The check is repeated after freeing the memory.
 
-Сопоставимого замера до изменений для приветствий нет. qwen3-vl:4b не установлена. qwen3:4b без VL не использовалась вместо неё. Gemma 12B не замерялась.
+There is no comparable measurement before the changes for greetings. qwen3-vl:4b is not installed. qwen3:4b without VL was not used instead. Gemma 12B has not been measured.
 
-## Локальная Qwen и имитация рабочего стола, 19 декабря
+## Local Qwen and desktop simulation, December 19
 
-Собранный сервер, Ollama и qwen3-vl:8b выполняли запрос «Открой classroom.google.com в Chrome». Использованы контекст 4096, температура 0 и тестовый адаптер FakeDesktop с синтетическими окнами без изображения. Chrome разрешён только в настройках тестового экземпляра. Реальная мышь и сайты в этой серии не использовались.
+The assembled server, Ollama and qwen3-vl:8b executed the request “Open classroom.google.com in Chrome.” Used context 4096, temperature 0 and FakeDesktop test adapter with synthetic windows without an image. Chrome is only allowed in the test instance settings. No real mouse or sites were used in this series.
 
-- До упрощения первый раунд модели занял 28 599 мс. После имитации открытия следующему раунду требовалось 3669 токенов при бюджете 3300. Задача оборвалась без итога.
-- После сокращения списка инструментов первый повтор выявил неполную разметку вызова Ollama. Вместо действия в чат попал JSON с одним закрывающим тегом. После исправления парсера шаг прошёл, но длинная сводка растянула общее время до 13 396 мс.
-- В последнем запросе с коротким итогом полное время до конца ответа составило **4873 мс**. Модель была загружена. Вызван один browser_navigate. Было две вкладки с учётом исходной. После одного из успешных прогонов ollama ps показала возврат с Forever к обычному таймеру. Ответ модели «Вход не требуется» не доказывает доступ к настоящей учётной записи.
+- Before simplification, the first round of the model took 28,599 ms. After simulating the opening, the next round required 3669 tokens with a budget of 3300. The task ended without a result.
+- After reducing the list of tools, the first replay revealed incomplete markup of the Ollama call. Instead of an action, the chat received JSON with one closing tag. After fixing the parser, the step passed, but the long summary stretched the total time to 13,396 ms.
+- In the last request with a short summary, the total time until the end of the response was **4873 ms**. The model has been loaded. One browser_navigate is called. There were two tabs, including the original one. After one of the successful runs, ollama ps showed a return from Forever to a regular timer. The model's response "No login required" does not prove access to the real account.
 
-| Этап | Время, мс | TTFT, мс | Токенов/с |
+| Stage | Time, ms | TTFT, ms | Tokens/s |
 |---|---:|---:|---:|
-| Модель, выбор действия | 2311 | 639 | 14,9 |
-| Имитация перехода, включая ожидание 258 мс | 264 | — | — |
-| Модель, итог | 1365 | 303 | 15,1 |
+| Model, choice of action | 2311 | 639 | 14.9 |
+| Simulated transition including 258ms wait | 264 | — | — |
+| Model, summary | 1365 | 303 | 15.1 |
 
-Разница между общей длительностью и суммой этапов включает подготовку данных и обработку ответа сервером. Из этих прогонов нельзя вывести ускорение реального Chrome с моделью. Сценарий из десяти шагов выше измерялся отдельно.
+The difference between the total duration and the sum of the steps includes data preparation and response processing by the server. The speedup of the actual Chrome with the model cannot be deduced from these runs. The ten-step scenario above was measured separately.
 
-## Границы проверки
+## Validation boundaries
 
-- В новых процессах помощника Windows после последней правки кэша probe занял 1079 мс при первой компиляции DLL и 323 мс при повторном запуске. Считывание состояния уже открытого Chrome подтвердило идентификатор активной вкладки, адрес и готовность документа. Переключения вкладок в этой проверке не было.
-- Полный прогон с мышью завершён до последних изменений кэширования панели браузера, проверки вкладки, интерфейса и расширения. Время 2873 мс относится к измеренному варианту. Для финального установщика десять шагов заново не измерены.
-- Тесты проверяют лимит 256 токенов, одинаковые num_ctx и num_gpu, возврат keep_alive, хэш DLL, предел ожидания миниатюры и защиту вкладки. Количество реальных перезагрузок модели в автономной задаче и выигрыш кэша префикса не измерялись.
-- Работа расширения проверялась с имитацией Chrome и локальным сервером подключения. Расширение не установлено. Вид панели поверх окон, прокрутка во время длительного ответа и физические горячие клавиши в новой сборке вручную не проверялись.
+- In new Windows Assistant processes after the last cache edit, probe took 1079 ms when first compiling the DLL and 323 ms when running again. Reading the state of an already open Chrome confirmed the active tab ID, address, and document readiness. There was no tab switching in this test.
+- A full run with the mouse is completed until the last changes to browser bar caching, tab checking, interface and extension. The time 2873 ms refers to the measured variant. Ten steps are not re-measured for the final installer.
+- Tests check 256 token limit, same num_ctx and num_gpu, keep_alive return, DLL hash, thumbnail timeout limit and tab protection. The number of actual model reloads in the offline task and prefix cache gain were not measured.
+- The extension was tested with an imitation of Chrome and a local connection server. The extension is not installed. Panel view on top of windows, scrolling during a long response, and physical hotkeys have not been manually checked in the new build.
 
-## Проверка исходного кода 19 декабря
+## Source code review December 19
 
-npm test прошёл полностью. На сервере прошли 365 тестов в 42 файлах. Для веб-интерфейса прошли 14 тестов в 6 файлах. npm.cmd run build завершился успешно. Содержимое 258 файлов в распакованном приложении сверено с исходными файлами Electron, ресурсами помощника и результатами сборки сервера и веб-интерфейса. Различий нет. Карты исходного кода не сравнивались.
+npm test passed completely. The server ran 365 tests in 42 files. For the web interface, 14 tests were completed in 6 files. npm.cmd run build completed successfully. The contents of the 258 files in the unpacked application were verified against the Electron source files, assistant resources, and the results of the server and web interface build. There are no differences. Source maps were not compared.
 
-Сборка Windows выполнена в отдельной папке проекта desktop/release-5.2.1. Чтобы сохранить предыдущую версию, на время npm.cmd run dist:win каталог вывода перенаправлен. Для упаковки использован установленный Electron 45.8.1, уровень сжатия portable 2 и сжатие zlib в установщике. Цифровой подписи нет. Номер 5.2 обозначает изменения Computer Use. Версия приложения в метаданных сохранена из проекта, 1.0.0-rc.2.
+Windows was built in a separate project folder desktop/release-5.2.1. To keep the previous version, npm.cmd run dist:win redirected the output directory for the time being. For packaging we used installed Electron 45.8.1, portable compression level 2 and zlib compression in the installer. There is no digital signature. The number 5.2 denotes Computer Use changes. The application version in the metadata is saved from the project, 1.0.0-rc.2.

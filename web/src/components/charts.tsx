@@ -99,7 +99,7 @@ export function LineChart({
     return { x0, x1: x1 > x0 ? x1 : x0 + 1, y0: lo, y1: Math.max(top, ticks.at(-1) ?? top), ticks };
   }, [series, refs, yMin, yMax]);
 
-  if (!dom) return <div ref={ref} className="flex items-center justify-center text-xs text-faint" style={{ height }}>Нет данных</div>;
+  if (!dom) return <div ref={ref} className="flex items-center justify-center text-xs text-faint" style={{ height }}>No data</div>;
   const sx = (x: number) => m.l + ((x - dom.x0) / (dom.x1 - dom.x0)) * iw;
   const sy = (y: number) => m.t + ih - ((Math.min(Math.max(y, dom.y0), dom.y1) - dom.y0) / (dom.y1 - dom.y0)) * ih;
   const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join('');
@@ -194,7 +194,7 @@ export function Histogram({ bins, color = SERIES[0]!, label, height = 150 }: { b
           </g>
         ))}
         {xt.map((t) => (
-          <text key={t} x={m.l + ((t - x0) / span) * iw} y={height - 6} textAnchor="middle" fontSize={10} fill="var(--faint)">{t} мс</text>
+          <text key={t} x={m.l + ((t - x0) / span) * iw} y={height - 6} textAnchor="middle" fontSize={10} fill="var(--faint)">{t} ms</text>
         ))}
         {bins.map((b, i) => {
           const h = Math.max(0, m.t + ih - sy(pct[i]!));
@@ -209,8 +209,8 @@ export function Histogram({ bins, color = SERIES[0]!, label, height = 150 }: { b
       </svg>
       {hi !== null && (
         <div className="pointer-events-none absolute z-10 rounded-md border border-line bg-raised px-2 py-1.5 text-[11px] shadow-lg" style={{ left: Math.min(m.l + hi * bw + 10, width - 160), top: 10 }}>
-          <div className="font-semibold text-text">{pct[hi]!.toFixed(2)}% · {bins[hi]!.count} кадров</div>
-          <div className="text-muted">{bins[hi]!.fromMs.toFixed(2)}–{bins[hi]!.toMs.toFixed(2)} мс</div>
+          <div className="font-semibold text-text">{pct[hi]!.toFixed(2)}% · {bins[hi]!.count} personnel</div>
+          <div className="text-muted">{bins[hi]!.fromMs.toFixed(2)}–{bins[hi]!.toMs.toFixed(2)} ms</div>
         </div>
       )}
     </div>
@@ -226,7 +226,7 @@ export function ChartCard({ title, sub, children, table }: { title: string; sub?
         <div className="text-xs font-medium">{title}</div>
         {sub && <div className="text-[11px] text-faint">{sub}</div>}
         {table && (
-          <button className={`ml-auto rounded p-1 ${asTable ? 'bg-hover text-text' : 'text-faint hover:text-text'}`} title="Показать данные таблицей" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)}>
+          <button className={`ml-auto rounded p-1 ${asTable ? 'bg-hover text-text' : 'text-faint hover:text-text'}`} title="Show data in table" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)}>
             <Table2 size={13} />
           </button>
         )}

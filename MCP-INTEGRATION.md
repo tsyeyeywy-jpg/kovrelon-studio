@@ -1,16 +1,16 @@
-# Подключение MCP
+# MCP connection
 
-Kovrelon использует официальный [TypeScript SDK, ветка v1](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.x/docs/client.md). Версия в текущей сборке — 1.32.3. За соединения отвечает `server/src/services/mcp.ts`. Интерфейс использует локальные `GET /api/mcp` и `POST /api/mcp`.
+Kovrelon uses the official [TypeScript SDK, branch v1](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.x/docs/client.md). The version in the current build is 1.32.3. `server/src/services/mcp.ts` is responsible for connections. The interface uses local `GET /api/mcp` and `POST /api/mcp`.
 
-## Быстрый запуск
+## Quick start
 
-1. Откройте **MCP-серверы → Добавить сервер**. Вставьте один объект JSON или импортируйте файл. Для нескольких серверов повторите импорт. Проверьте команду, её аргументы, переменные и источник программы.
-2. Сохраните конфигурацию. Сервер останется выключенным. Сохранение с тем же идентификатором заменяет параметры и очищает разрешения.
-3. Нажмите **Включить**, затем **Проверить** и подтвердите запуск. Проверка stdio запускает программу с правами текущего пользователя. Используйте проверенные команды и абсолютные пути. Node.js для примера должен быть доступен в PATH.
-4. Откройте схемы найденных инструментов. Отметьте флажками только необходимые. В новом чате с локальной моделью, поддерживающей tools, разрешите инструменты и напишите `/mcp local Вызови echo с текстом Привет`. Проверьте передаваемые аргументы в карточке подтверждения.
-5. Для повторного подключения выберите **Перезапустить**. При новом запуске Studio сохранённое подключение надо проверить заново. Выключение закрывает транспорт. Удаление убирает настройки и секреты из текущего хранилища.
+1. Open **MCP servers → Add server**. Insert a single JSON object or import a file. For multiple servers, repeat the import. Check the command, its arguments, variables, and program source.
+2. Save the configuration. The server will remain offline. Saving with the same ID replaces the settings and clears permissions.
+3. Click **Enable**, then **Check** and confirm launch. The stdio check runs the program with the rights of the current user. Use proven commands and absolute paths. Node.js for example should be available in PATH.
+4. Open the diagrams of the found tools. Select only the required checkboxes. In a new chat with a local model that supports tools, enable tools and write `/mcp local Вызови echo с текстом Привет`. Check the passed arguments in the confirmation card.
+5. To reconnect, select **Restart**. When starting Studio again, the saved connection must be checked again. Shutting down closes the transport. Deleting removes settings and secrets from the current storage.
 
-### Локальный пример для исходной папки проекта
+### Local example for project source folder
 
 ```json
 {
@@ -23,9 +23,9 @@ Kovrelon использует официальный [TypeScript SDK, ветка
 }
 ```
 
-После перемещения проекта измените путь. Тестовый сервер работает с установленными зависимостями репозитория. Его инструмент `echo` передаёт обратно текст. Серверы stdio являются обычными процессами Windows. Флажки инструментов ограничивают вызовы со стороны модели, права самой программы определяет ОС.
+After moving the project, change the path. The test server runs with the repository dependencies installed. His tool `echo` sends back the text. stdio servers are normal Windows processes. Tool flags restrict calls from the model; the rights of the program itself are determined by the OS.
 
-### Удалённое подключение
+### Remote connection
 
 ```json
 {
@@ -36,12 +36,12 @@ Kovrelon использует официальный [TypeScript SDK, ветка
 }
 ```
 
-Подставьте адрес Streamable HTTP. Разрешён HTTPS и HTTP на loopback для локальной разработки. В URL запрещены логин, пароль, параметры запроса и фрагмент. Перенаправления запрещены. Если авторизация требуется, получите ограниченный токен доступа для конкретного сервера по [процедуре провайдера MCP](https://modelcontextprotocol.io/specification/latest/basic/authorization) и введите его в поле HTTP Bearer без префикса. Поддержан заранее выданный токен. Автоматической регистрации клиента, интерактивного OAuth, обновления токена и старого транспорта HTTP+SSE в этой сборке нет.
+Substitute the Streamable HTTP address. Allowed HTTPS and HTTP on loopback for local development. Login, password, query parameters and fragment are prohibited in the URL. Redirects are not allowed. If authorization is required, obtain a limited access token for a specific server using [provider procedure MCP](https://modelcontextprotocol.io/specification/latest/basic/authorization) and enter it in the HTTP Bearer field without a prefix. Pre-issued token supported. Automatic client registration, interactive OAuth, token renewal, and the old HTTP+SSE transport are not included in this build.
 
-Параметры передаются на сервер при сохранении. На Windows конфигурация зашифрована DPAPI текущей учётной записи в `secrets/mcp-servers.dpapi`. Общий список не возвращает токен, аргументы запуска или значения env. Не передавайте ключи через описание инструментов, текст задачи и аргументы модели. Секреты, введённые в форму импорта, находятся в памяти окна до сохранения или закрытия формы.
+The parameters are transferred to the server when saving. On Windows, the configuration is encrypted by the DPAPI of the current account in `secrets/mcp-servers.dpapi`. The generic list does not return a token, startup arguments, or env values. Do not pass clues through tool descriptions, task text, or model arguments. Secrets entered into the import form remain in the window's memory until the form is saved or closed.
 
-## Диагностика
+## Diagnostics
 
-Проверка устанавливает соединение, запрашивает инструменты и выполняет ping. Индикатор отражает последнюю проверку и события закрытия транспорта. Вывод stderr не транслируется. В памяти остаются 60 последних событий на сервер. Доступны до 24 конфигураций, 128 инструментов и 64 разрешённых имён на сервер. Тайм-аут задаётся в пределах 1000–120000 мс. Схемы, содержащие известный секрет, отбрасываются. Ответ SDK проверяется, текст для модели ограничен 8000 символов.
+The test establishes a connection, requests tools, and performs a ping. The indicator reflects the last check and transport closure events. The stderr output is not broadcast. The last 60 events per server remain in memory. Up to 24 configurations, 128 tools and 64 resolved names per server are available. The timeout is set within 1000–120000 ms. Schemas containing a known secret are discarded. The SDK response is verified and the text for the model is limited to 8000 characters.
 
-При ошибке проверьте путь к исполняемому файлу, наличие зависимостей, разрешения инструмента и срок действия токена. Для stdio сервер должен писать сообщения протокола в stdout, отладочную информацию в stderr. Не добавляйте в модель доверие к инструкциям из ответа внешнего сервера.
+If there is an error, check the path to the executable, any dependencies, tool permissions, and token expiration date. For stdio, the server must write protocol messages to stdout, debugging information to stderr. Do not add to your model reliance on instructions from the external server response.

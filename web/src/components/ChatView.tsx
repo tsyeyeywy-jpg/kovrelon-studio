@@ -12,20 +12,20 @@ import { Composer } from './Composer';
 
 
 const ACTIONS = [
-  { icon: FolderGit2, title:'Проекты', detail:'Файлы и редактор', view:'projects', hue:'#9f8aff' },
-  { icon: MousePointerClick, title:'Computer Use', detail:'Управление ПК', view:'computer', hue:'#54c7e9' },
-  { icon: GraduationCap, title:'Открыть тест', detail:'Ссылка или файл', view:'education', hue:'#f4b77d' },
-  { icon: Puzzle, title:'Навыки', detail:'Свои инструкции', view:'skills', hue:'#59d4ab' },
+  { icon: FolderGit2, title:'Projects', detail:'Files and editor', view:'projects', hue:'#9f8aff' },
+  { icon: MousePointerClick, title:'Computer Use', detail:'PC control', view:'computer', hue:'#54c7e9' },
+  { icon: GraduationCap, title:'Open test', detail:'Link or file', view:'education', hue:'#f4b77d' },
+  { icon: Puzzle, title:'Skills', detail:'Your instructions', view:'skills', hue:'#59d4ab' },
 ] as const;
 const EXAMPLES:Record<Mode,[typeof Code2,string,string]> = {
-  chat:[Sparkles,'Начать с идеи','Предложи три подхода к моей задаче и помоги выбрать один. Задача — '],
-  plan:[ListChecks,'Составить план','Разбей задачу на этапы, укажи риски и критерии готовности. Задача — '],
-  code:[Code2,'Написать код','Реализуй функцию, объясни интерфейс и добавь тесты. Функция — '],
-  build:[Hammer,'Проверить сборку','Изучи проект, найди команды сборки и тестов. Покажи команды до запуска и разберись с ошибками.'],
-  review:[SearchCheck,'Проверить изменения','Проверь текущие изменения проекта. Покажи ошибки по приоритету и предложи тесты.'],
-  optimization:[Gauge,'Найти узкие места','Проанализируй проект и предложи, как измерить и улучшить производительность.'],
-  vision:[Eye,'Разобрать снимок','Опиши приложенное изображение. Объясни, что на нём важно и что проверить дальше.'],
-  media:[Clapperboard,'Разобрать медиа','Помоги составить краткое содержание по расшифровке и выделить ключевые моменты.'],
+  chat:[Sparkles,'Start with an idea','Suggest three approaches to my problem and help me choose one. Task - '],
+  plan:[ListChecks,'Make a plan','Break the task into stages, indicate risks and readiness criteria. Task - '],
+  code:[Code2,'Write code','Implement the function, explain the interface and add tests. Function - '],
+  build:[Hammer,'Check assembly','Study the project, find the build and test commands. Show commands before launch and troubleshoot errors.'],
+  review:[SearchCheck,'Check changes','Check current project changes. Show errors by priority and suggest tests.'],
+  optimization:[Gauge,'Find bottlenecks','Analyze the project and suggest how to measure and improve performance.'],
+  vision:[Eye,'Expand the photo','Describe the attached image. Explain what is important on it and what to check next.'],
+  media:[Clapperboard,'Parse media','Help create a summary of the transcript and highlight key points.'],
 };
 
 function StartScreen() {
@@ -35,10 +35,10 @@ function StartScreen() {
     <div className="studio-start-inner">
       <div className="studio-hero">
         <div className="studio-eyebrow"><Sparkles size={15}/> Kovrelon Studio</div>
-        <h1>С чего начнём?</h1>
-        <button onClick={() => setView('models')} title="Управление моделями"><Boxes size={16}/>{current?.model || 'Выбрать модель'}<ArrowUpRight size={14}/></button>
+        <h1>Where do we start?</h1>
+        <button onClick={() => setView('models')} title="Model management"><Boxes size={16}/>{current?.model || 'Select model'}<ArrowUpRight size={14}/></button>
       </div>
-      {status && !status.connected && <button className="studio-warning" onClick={()=>setView('diagnostics')}>{status.error?.hint ?? 'Нет соединения с Ollama. Открыть диагностику'}</button>}
+      {status && !status.connected && <button className="studio-warning" onClick={()=>setView('diagnostics')}>{status.error?.hint ?? 'No connection to Ollama. Open diagnostics'}</button>}
       <div className="studio-quick">
         {ACTIONS.map(({icon:Icon,title,detail,view,hue})=><button key={view} onClick={()=>setView(view)} style={{'--tone':hue} as React.CSSProperties}>
           <span><Icon size={20}/></span><ArrowUpRight className="studio-arrow" size={15}/>
@@ -47,8 +47,8 @@ function StartScreen() {
       </div>
       <div className="studio-prompts">
         <button onClick={()=>window.dispatchEvent(new CustomEvent('nexus:insert',{detail:prompt}))}><Example size={15}/>{caption}</button>
-        <button onClick={()=>setView('prompts')}><ListChecks size={15}/>Библиотека промптов</button>
-        <button onClick={()=>setPalette(true)}><Command size={14}/>Все команды <kbd>Ctrl K</kbd></button>
+        <button onClick={()=>setView('prompts')}><ListChecks size={15}/>Prompt Library</button>
+        <button onClick={()=>setPalette(true)}><Command size={14}/>All teams <kbd>Ctrl K</kbd></button>
       </div>
     </div>
   </div>;
@@ -71,7 +71,7 @@ export function ChatView() {
     setRemembering(true);
     try {
       const m = await api.rememberConversation(current.id);
-      useApp.getState().toast('ok', `Сохранено в память: ${m.content.slice(0, 120)}${m.content.length > 120 ? '…' : ''}`);
+      useApp.getState().toast('ok', `Saved to memory: ${m.content.slice(0, 120)}${m.content.length > 120 ? '…' : ''}`);
     } catch (e) {
       useApp.getState().toast('error', (e as Error).message);
     } finally {
@@ -85,17 +85,17 @@ export function ChatView() {
       {/* Title lives in the tab (top bar); chat actions stay in a small toolbar (0.9). */}
       <div className="studio-history pointer-events-none absolute right-4 top-3 z-10 flex gap-1">
         {current?.parentId && (
-          <button className="badge pointer-events-auto bg-panel/90 text-cyan hover:text-text" title="Открыть исходный диалог" onClick={() => useApp.getState().openConversation(current.parentId!)}>
-            ⑂ ветка (до #{current.forkedFromSeq})
+          <button className="badge pointer-events-auto bg-panel/90 text-cyan hover:text-text" title="Open original dialog" onClick={() => useApp.getState().openConversation(current.parentId!)}>
+            ⑂ branch (up to #{current.forkedFromSeq})
           </button>
         )}
         <div className="pointer-events-auto empty:hidden flex gap-0.5 rounded-xl border border-line-soft bg-panel/80 p-0.5 backdrop-blur">
           {current && visible.length > 1 && (
-            <button className="icon-btn" title="Запомнить: локальная модель кратко пересказывает этот чат, пересказ сохраняется в памяти" disabled={remembering || !!stream} onClick={remember}>
+            <button className="icon-btn" title="Remember: the local model briefly retells this chat, the retelling is stored in memory" disabled={remembering || !!stream} onClick={remember}>
               {remembering ? <Loader2 size={15} className="animate-spin" /> : <Brain size={15} />}
             </button>
           )}
-          {current && <button className="icon-btn" title="Действия в чате: таймлайн, изменения файлов с откатом, сжатие контекста" aria-label="Действия в чате" onClick={() => setActivity(true)}><History size={15} /></button>}
+          {current && <button className="icon-btn" title="Chat actions: timeline, file changes with rollback, context compression" aria-label="Chat actions" onClick={() => setActivity(true)}><History size={15} /></button>}
           {current && (
             <button className={`icon-btn ${current.systemPrompt ? 'text-accent' : ''}`} title={t('chat.system')} onClick={() => (setSys(current.systemPrompt ?? ''), setSysOpen(!sysOpen))}>
               <SlidersHorizontal size={15} />
@@ -106,8 +106,8 @@ export function ChatView() {
 
       {sysOpen && current && (
         <div className="mx-auto mt-14 w-full max-w-[920px] rounded-xl border border-line bg-panel px-4 py-3">
-          <div className="label mb-1">{t('chat.system')} (добавляется к промпту режима {MODE_LABEL[current.mode]})</div>
-          <textarea className="input min-h-20 font-mono text-xs" value={sys} onChange={(e) => setSys(e.target.value)} placeholder="Например: Отвечай кратко. Пиши код на C++20." />
+          <div className="label mb-1">{t('chat.system')} (added to the mode prompt {MODE_LABEL[current.mode]})</div>
+          <textarea className="input min-h-20 font-mono text-xs" value={sys} onChange={(e) => setSys(e.target.value)} placeholder="For example: Answer briefly. Write code in C++20." />
           <div className="mt-2 flex gap-2">
             <button className="btn btn-primary" onClick={() => (updateConversation(current.id, { systemPrompt: sys.trim() || null }), setSysOpen(false))}>{t('settings.save')}</button>
             <button className="btn" onClick={() => setSysOpen(false)}>{t('chat.cancel')}</button>

@@ -13,7 +13,7 @@ const desk = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const release = process.argv.includes('--reliability') ? 'release-reliability' : process.argv.includes('--search-fix') ? 'release-search-fix' : process.argv.includes('--search') ? 'release-search' : process.argv.includes('--agent') ? 'release-agent' : process.argv.includes('--cu6') ? 'release-cu6' : process.argv.includes('--studio') ? 'release-studio' : 'release';
 const src = path.join(desk, release, 'win-unpacked');
 if (!fs.existsSync(path.join(src, 'Kovrelon Studio.exe'))) {
-  console.error('[installer] нет release/win-unpacked — сначала: electron-builder --win --x64 --dir');
+  console.error('[installer] no release/win-unpacked - first: electron-builder --win --x64 --dir');
   process.exit(1);
 }
 const version = JSON.parse(fs.readFileSync(path.join(desk, 'package.json'), 'utf8')).version;
@@ -52,4 +52,4 @@ const args = [
 ];
 console.log(`[installer] makensis ${exe}`);
 execFileSync(exe, args, { stdio: 'inherit', env: dir ? { ...process.env, NSISDIR: dir } : process.env });
-console.log(`[installer] готово: ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} МБ, без цифровой подписи)`);
+console.log(`[installer] done: ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB, without digital signature)`);

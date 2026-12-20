@@ -19,10 +19,10 @@ if (!process.argv.includes('--studio') && fs.existsSync(unpacked)) {
   try {
     fs.rmSync(unpacked, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
   } catch (e) {
-    console.error(`\n  Папка ${unpacked} занята (${e.code ?? e.message}).`);
-    console.error('  Скорее всего, запущена прошлая сборка Kovrelon Studio из этой папки.');
-    console.error('  Закройте Kovrelon Studio (и значок в трее: правый клик → Выход),');
-    console.error('  закройте окна Проводника с этой папкой и запустите сборку снова.\n');
+    console.error(`\n Folder ${unpacked} busy (${e.code ?? e.message}).`);
+    console.error('  Most likely, the previous build of Kovrelon Studio from this folder was launched.');
+    console.error('  Close Kovrelon Studio (and tray icon: right click → Exit),');
+    console.error('  close the Explorer windows with this folder and run the build again.\n');
     process.exit(1);
   }
 }

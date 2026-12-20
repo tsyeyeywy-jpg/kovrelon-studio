@@ -50,13 +50,13 @@ export default function DiagnosticsPage() {
         </div>
         {d && Object.keys(d.endpoints).length > 0 && (
           <div className="card mt-4 p-4">
-            <div className="label mb-2">Эндпоинты Ollama {d.ollamaVersion}</div>
+            <div className="label mb-2">Ollama endpoints {d.ollamaVersion}</div>
             <div className="grid grid-cols-2 gap-x-10 gap-y-1 font-mono text-xs">
               {Object.entries(d.endpoints).map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-2"><span>{k}</span><span className={v === 'available' ? 'text-ok' : v === 'missing' ? 'text-danger' : 'text-faint'}>{v}</span></div>
               ))}
             </div>
-            <div className="mt-2 text-[11px] text-faint">Проверка без побочных эффектов: запрос с несуществующей моделью; «model not found» означает, что эндпоинт есть.</div>
+            <div className="mt-2 text-[11px] text-faint">Validation without side effects: query with non-existent model; “model not found” means that there is an endpoint.</div>
           </div>
         )}
       </div>

@@ -55,14 +55,14 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
         </div>
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex flex-wrap items-center gap-x-2 text-[13px]">
-            <span className="font-semibold text-text">{isUser ? 'Вы' : 'Kovrelon'}</span>
+            <span className="font-semibold text-text">{isUser ? 'you' : 'Kovrelon'}</span>
             {!isUser && m.model && <span className="text-muted">{m.model}</span>}
             <span className="text-[12px] text-faint">{time}</span>
             {isUser && !editing && (
               <span className="ml-auto flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                 <CopyButton text={m.content} />
                 <button className="icon-btn" title={t('chat.edit')} onClick={() => setEditing(true)} disabled={busy}><Pencil size={14} /></button>
-                <button className="icon-btn" title="Ветвить диалог отсюда (новый чат до этого сообщения)" onClick={() => fork(m.seq)} disabled={busy}><GitFork size={14} /></button>
+                <button className="icon-btn" title="Branch dialogue from here (new chat before this message)" onClick={() => fork(m.seq)} disabled={busy}><GitFork size={14} /></button>
               </span>
             )}
             {m.status === 'stopped' && <span className="chip">{t('status.stopped')}</span>}
@@ -92,10 +92,10 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
               <textarea className="input min-h-24 font-[inherit]" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
               <div className="mt-2 flex gap-2">
                 <button className="btn btn-primary" disabled={!draft.trim() || busy} onClick={() => (setEditing(false), editAndResend(m.id, draft))}>{t('chat.save')}</button>
-                <button className="btn" disabled={!draft.trim() || busy} onClick={() => (setEditing(false), editAndResend(m.id, draft, true))} title="Исходная ветка сохранится без изменений"><GitFork size={13} /> В новой ветке</button>
+                <button className="btn" disabled={!draft.trim() || busy} onClick={() => (setEditing(false), editAndResend(m.id, draft, true))} title="The original branch will remain unchanged"><GitFork size={13} /> In a new thread</button>
                 <button className="btn" onClick={() => (setEditing(false), setDraft(m.content))}>{t('chat.cancel')}</button>
               </div>
-              <div className="mt-1 text-[11px] text-faint">«Сохранить» удалит сообщения ниже в этом чате. «В новой ветке» создаст копию диалога, а этот останется как был.</div>
+              <div className="mt-1 text-[11px] text-faint">"Save" will delete the messages below in this chat. “In a new thread” will create a copy of the dialogue, and this one will remain as it was.</div>
             </div>
           ) : isUser ? (
             <div className="whitespace-pre-wrap break-words text-[14.5px] leading-relaxed">{m.content}</div>
@@ -108,20 +108,20 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
               <Citations.Provider value={cites}><Markdown text={m.content} streaming={streaming} /></Citations.Provider>
             </CodeActions.Provider>
           ) : streaming ? (
-            <div className="caret text-faint">{m.thinking ? '' : 'Модель загружается / думает…'}</div>
+            <div className="caret text-faint">{m.thinking ? '' : 'The model is loading/thinking...'}</div>
           ) : null}
 
           {oversized && isUser && isLast && m.content.length > 2 && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button className="btn btn-primary" disabled={busy} onClick={() => void sendParts(m)}>Разбить на части</button>
-              <span className="text-xs text-muted">Части отправятся по очереди в новой ветке. Оригинал останется здесь.</span>
+              <button className="btn btn-primary" disabled={busy} onClick={() => void sendParts(m)}>Break into pieces</button>
+              <span className="text-xs text-muted">The parts will be sent one by one in a new thread. The original will remain here.</span>
             </div>
           )}
           {!hasSteps && m.toolCalls && m.toolCalls.length > 0 && (
             <div className="mt-2 space-y-1">
               {m.toolCalls.map((tc, i) => (
                 <div key={i} className="rounded-md border border-line bg-raised px-3 py-1.5 font-mono text-xs">
-                  <Wrench size={12} className="mr-1 inline text-amber-400" /> Модель запросила инструмент <b>{tc.function.name}</b>, но он не был выполнен (инструменты в этом ответе были выключены)
+                  <Wrench size={12} className="mr-1 inline text-amber-400" /> The model requested a tool <b>{tc.function.name}</b>but it was not executed (tools in this answer were disabled)
                   <div className="truncate text-faint">{JSON.stringify(tc.function.arguments)}</div>
                 </div>
               ))}
@@ -131,7 +131,7 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
           {!streaming && m.metrics?.stop_reason === 1 ? (
             <div className="mt-2 flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
               <AlertTriangle size={14} className="mt-px shrink-0" />
-              Генерация остановлена: один и тот же длинный фрагмент повторился. Уже написанный текст сохранён.
+              Generation stopped: the same long fragment was repeated. The already written text is saved.
             </div>
           ) : null}
 
@@ -139,8 +139,8 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
             <div className="mt-2 flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
               <AlertTriangle size={14} className="mt-px shrink-0" />
               {m.content.trim()
-                ? `Ответ обрезан: достигнут лимит num_predict (${m.metrics.eval_count} ток.). Увеличьте num_predict или выберите уровень рассуждения выше «Низкого».`
-                : `Лимит num_predict (${m.metrics.eval_count} ток.) израсходован на рассуждение — ответа нет. Увеличьте num_predict или выключите рассуждение.`}
+                ? `The answer is truncated: the num_predict limit has been reached (${m.metrics.eval_count} current). Increase num_predict or select a reasoning level higher than "Low".`
+                : `Limit num_predict (${m.metrics.eval_count} current) spent on reasoning - no answer. Increase num_predict or turn off reasoning.`}
             </div>
           ) : null}
 
@@ -149,8 +149,8 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
               <AlertTriangle size={14} className="mt-px shrink-0" /> <span className="min-w-0 flex-1">{m.error}</span>
               {isLast && !streaming && !busy && (
                 <span className="flex shrink-0 gap-1">
-                  {m.status === 'interrupted' && <button className="btn h-6 px-2 text-xs" onClick={() => void send('Ответ оборвался из-за ошибки. Продолжи ровно с того места, где остановился, не повторяя уже написанное.', [])}>Продолжить</button>}
-                  <button className="btn h-6 px-2 text-xs" onClick={() => regenerate()}>Повторить</button>
+                  {m.status === 'interrupted' && <button className="btn h-6 px-2 text-xs" onClick={() => void send('The response was terminated due to an error. Continue exactly where you left off, without repeating what you have already written.', [])}>Continue</button>}
+                  <button className="btn h-6 px-2 text-xs" onClick={() => regenerate()}>Repeat</button>
                 </span>
               )}
             </div>
@@ -161,22 +161,22 @@ export const MessageItem = memo(function MessageItem({ m, isLast, streaming }: {
             <div className="mt-1.5 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
               <CopyButton text={m.content} />
               {!isUser && m.content && typeof window !== 'undefined' && 'speechSynthesis' in window && (
-                <button className="icon-btn" title="Озвучить (голос системы; нажмите ещё раз, чтобы остановить)" aria-label="Озвучить" onClick={() => (window.speechSynthesis.speaking ? window.speechSynthesis.cancel() : speak(m.content, useApp.getState().settings?.voice))}><Volume2 size={14} /></button>
+                <button className="icon-btn" title="Voice (system voice; press again to stop)" aria-label="Voice" onClick={() => (window.speechSynthesis.speaking ? window.speechSynthesis.cancel() : speak(m.content, useApp.getState().settings?.voice))}><Volume2 size={14} /></button>
               )}
               {isUser && <button className="icon-btn" title={t('chat.edit')} onClick={() => setEditing(true)} disabled={busy}><Pencil size={14} /></button>}
               {!isUser && isLast && <button className="icon-btn" title={t('chat.regenerate')} onClick={() => regenerate()} disabled={busy}><RotateCcw size={14} /></button>}
-              <button className="icon-btn" title="Ветвить диалог отсюда (новый чат до этого сообщения)" onClick={() => fork(m.seq)} disabled={busy}><GitFork size={14} /></button>
+              <button className="icon-btn" title="Branch dialogue from here (new chat before this message)" onClick={() => fork(m.seq)} disabled={busy}><GitFork size={14} /></button>
               {!isUser && /```/.test(m.content + JSON.stringify(m.steps ?? '')) && (
-                <button className={`icon-btn ${vr.report ? 'text-accent' : ''}`} title="Проверить код: синтаксис компилятором и имена API по заголовкам SDK (код не запускается)" disabled={vr.loading} onClick={async () => {
+                <button className={`icon-btn ${vr.report ? 'text-accent' : ''}`} title="Check code: compiler syntax and API names using SDK headers (code does not run)" disabled={vr.loading} onClick={async () => {
                   setVr({ report: null, loading: true, error: null });
                   try { setVr({ report: await api.verifyMessage(m.id), loading: false, error: null }); } catch (e) { setVr({ report: null, loading: false, error: (e as Error).message }); }
                 }}><ShieldCheck size={14} /></button>
               )}
-              <button className={`icon-btn ${bookmarked ? 'text-warn' : ''}`} title={bookmarked ? 'Убрать закладку' : 'Добавить в закладки'} aria-pressed={bookmarked} onClick={() => void toggleBookmark(m)}><Bookmark size={14} className={bookmarked ? 'fill-current' : ''} /></button>
-              <button className="icon-btn" title="Скачать сообщение .md" onClick={() => downloadText(`message-${m.seq}.md`, (m.thinking ? `<details><summary>Рассуждения</summary>\n\n${m.thinking}\n\n</details>\n\n` : '') + m.content)}><FileDown size={14} /></button>
+              <button className={`icon-btn ${bookmarked ? 'text-warn' : ''}`} title={bookmarked ? 'Remove bookmark' : 'Add to bookmarks'} aria-pressed={bookmarked} onClick={() => void toggleBookmark(m)}><Bookmark size={14} className={bookmarked ? 'fill-current' : ''} /></button>
+              <button className="icon-btn" title="Download message .md" onClick={() => downloadText(`message-${m.seq}.md`, (m.thinking ? `<details><summary>Discussions</summary>\n\n${m.thinking}\n\n</details>\n\n` : '') + m.content)}><FileDown size={14} /></button>
               {m.metrics && (
-                <span className="ml-2 text-[11px] text-faint" title={`prompt: ${m.metrics.prompt_eval_count ?? '—'} ток., ${sec(m.metrics.prompt_eval_duration)} · загрузка ${sec(m.metrics.load_duration)} · всего ${sec(m.metrics.total_duration)}`}>
-                  {m.metrics.eval_count} ток. · {tps ? `${tps.toFixed(1)} ${t('tokps')}` : '—'} · {sec(m.metrics.total_duration)}
+                <span className="ml-2 text-[11px] text-faint" title={`prompt: ${m.metrics.prompt_eval_count ?? '—'} current, ${sec(m.metrics.prompt_eval_duration)} · loading ${sec(m.metrics.load_duration)} · total ${sec(m.metrics.total_duration)}`}>
+                  {m.metrics.eval_count} current · {tps ? `${tps.toFixed(1)} ${t('tokps')}` : '—'} · {sec(m.metrics.total_duration)}
                 </span>
               )}
             </div>

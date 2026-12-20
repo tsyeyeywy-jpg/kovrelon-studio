@@ -97,10 +97,10 @@ export function Composer() {
           setUploading((n) => n - 1);
         }
       }
-      if (docs.length > docRoom) toast('info', `Максимум ${MAX_DOCS} документов в сообщении`);
+      if (docs.length > docRoom) toast('info', `Maximum ${MAX_DOCS} documents in the message`);
       if (!imgs.length) return;
       const room = MAX_IMAGES - atts.filter((a) => a.kind === 'image').length;
-      if (imgs.length > room) toast('info', `Максимум ${MAX_IMAGES} изображений в сообщении`);
+      if (imgs.length > room) toast('info', `Maximum ${MAX_IMAGES} images in message`);
       for (const [i, f] of imgs.slice(0, room).entries()) {
         setUploading((n) => n + 1);
         try {
@@ -184,11 +184,11 @@ export function Composer() {
         )}
         <div className="studio-entry flex items-end gap-1.5 px-2.5 pt-2">
           <div className="attach-menu pb-1">
-            <Popover title="Добавить файл, изображение или код" label="Вложения" width={255} trigger={<Paperclip size={17}/>}>
+            <Popover title="Add a file, image or code" label="Attachments" width={255} trigger={<Paperclip size={17}/>}>
               {close => <div role="menu">
-                <MenuItem onClick={()=>{close();fileRef.current?.click()}}><Paperclip size={16}/>Прикрепить файлы</MenuItem>
-                <MenuItem onClick={()=>{close();imgRef.current?.click()}}><ImagePlus size={16}/>Изображение{!hasVision?' · нужна vision':''}</MenuItem>
-                <MenuItem onClick={() => { close(); setText((t) => `${t}${t && !t.endsWith('\n') ? '\n' : ''}\`\`\`\n\n\`\`\``); setTimeout(() => { const el = ta.current; if (el) { el.focus(); const p = el.value.length - 4; el.setSelectionRange(p, p); } }, 0); }}><Code2 size={16}/>Блок кода</MenuItem>
+                <MenuItem onClick={()=>{close();fileRef.current?.click()}}><Paperclip size={16}/>Attach files</MenuItem>
+                <MenuItem onClick={()=>{close();imgRef.current?.click()}}><ImagePlus size={16}/>Image{!hasVision?' · need vision':''}</MenuItem>
+                <MenuItem onClick={() => { close(); setText((t) => `${t}${t && !t.endsWith('\n') ? '\n' : ''}\`\`\`\n\n\`\`\``); setTimeout(() => { const el = ta.current; if (el) { el.focus(); const p = el.value.length - 4; el.setSelectionRange(p, p); } }, 0); }}><Code2 size={16}/>Code block</MenuItem>
               </div>}
             </Popover>
           </div>
@@ -214,7 +214,7 @@ export function Composer() {
             {busy ? (
               <button className="studio-stop grid h-9 w-9 place-items-center rounded-xl bg-text text-bg transition-transform hover:scale-105" onClick={stop} title={`${t('chat.stop')} (Esc)`} aria-label={t('chat.stop')}><Square size={13} className="fill-current" /></button>
             ) : (
-              <button className="studio-send grid h-9 w-9 place-items-center rounded-xl text-white shadow-[0_6px_20px_-6px] shadow-accent transition-transform enabled:hover:scale-105 disabled:opacity-40 disabled:shadow-none" style={{ background: 'linear-gradient(145deg, var(--accent-strong), var(--accent))' }} onClick={submit} disabled={(!text.trim() && !atts.length) || uploading > 0 || routing} title={model ? `${t('chat.send')} (Enter, Shift+Enter — новая строка)` : t('chat.noModel')} aria-label={t('chat.send')}><ArrowUp size={16} strokeWidth={2.2} /></button>
+              <button className="studio-send grid h-9 w-9 place-items-center rounded-xl text-white shadow-[0_6px_20px_-6px] shadow-accent transition-transform enabled:hover:scale-105 disabled:opacity-40 disabled:shadow-none" style={{ background: 'linear-gradient(145deg, var(--accent-strong), var(--accent))' }} onClick={submit} disabled={(!text.trim() && !atts.length) || uploading > 0 || routing} title={model ? `${t('chat.send')} (Enter, Shift+Enter - new line)` : t('chat.noModel')} aria-label={t('chat.send')}><ArrowUp size={16} strokeWidth={2.2} /></button>
             )}
           </div>
         </div>
@@ -242,7 +242,7 @@ export function Composer() {
         <ImageViewer
           src={uploadUrl(preview.id)}
           name={preview.originalName ?? undefined}
-          meta={`${preview.width}×${preview.height} · ${bytes(preview.size)}${preview.originalMime && preview.originalMime !== preview.mime ? ` · исходно ${preview.originalMime} → PNG` : ''}`}
+          meta={`${preview.width}×${preview.height} · ${bytes(preview.size)}${preview.originalMime && preview.originalMime !== preview.mime ? ` · initially ${preview.originalMime} → PNG` : ''}`}
           onClose={() => setPreview(null)}
           onCrop={(blob) => addFiles([blob], [`crop-${preview.originalName ?? 'image'}`.replace(/\.(jpe?g|png|webp|bmp|gif)$/i, '') + '.png'])}
         />

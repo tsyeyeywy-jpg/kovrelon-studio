@@ -3,49 +3,49 @@ import { api, type ProviderBoard, type ProviderRow } from '../../lib/api';
 import { useApp } from '../../store';
 
 const PRIVACY = [
-  { id: 'local_only', label: 'Только локально', hint: 'Ollama и свой сервер. Облачный вызов блокируется с объяснением.' },
-  { id: 'hybrid', label: 'Гибрид', hint: 'Облако только если в чате выбрана облачная модель. Сбой локальной модели туда не переносится.' },
-  { id: 'cloud', label: 'Облако', hint: 'Облачные модели разрешены, когда вы их выбрали.' },
+  { id: 'local_only', label: 'Local only', hint: 'Ollama and your server. Cloud call is blocked with explanation.' },
+  { id: 'hybrid', label: 'Hybrid', hint: 'Cloud only if the cloud model is selected in the chat. A local model failure is not carried over there.' },
+  { id: 'cloud', label: 'cloud', hint: 'Cloud models are allowed when you choose them.' },
 ] as const;
 
 export function AiProviders() {
   const toast = useApp((s) => s.toast);
   const refreshModels = useApp((s) => s.refreshModels);
   const [board, setBoard] = useState<ProviderBoard | null>(null);
-  const [ollama, setOllama] = useState<string>('проверка…');
+  const [ollama, setOllama] = useState<string>('check...');
   const load = useCallback(() => {
     void api.providers().then(setBoard).catch((e) => toast('error', (e as Error).message));
-    void api.status().then((s) => setOllama(s.connected ? `подключено${s.version ? `, ${s.version}` : ''}` : s.error?.message || 'нет связи')).catch(() => setOllama('нет связи'));
+    void api.status().then((s) => setOllama(s.connected ? `connected${s.version ? `, ${s.version}` : ''}` : s.error?.message || 'no connection')).catch(() => setOllama('no connection'));
   }, [toast]);
   useEffect(() => { load(); }, [load]);
-  if (!board) return <div className="card p-5 text-sm text-muted">Загрузка провайдеров…</div>;
+  if (!board) return <div className="card p-5 text-sm text-muted">Loading providers...</div>;
   const save = async (run: () => Promise<ProviderBoard>) => {
     try { setBoard(await run()); } catch (e) { toast('error', (e as Error).message); }
   };
   const groups = [
-    { id: 'local', title: 'Локальные' },
-    { id: 'cloud', title: 'Облачные' },
-    { id: 'custom', title: 'Свой сервер' },
+    { id: 'local', title: 'Local' },
+    { id: 'cloud', title: 'Cloud' },
+    { id: 'custom', title: 'Your own server' },
   ] as const;
   return (
     <div className="space-y-4">
       <div className="card space-y-3 p-5">
-        <div className="text-sm font-medium">Куда можно отправлять текст</div>
+        <div className="text-sm font-medium">Where can I send text?</div>
         <div className="flex flex-wrap gap-2">
           {PRIVACY.map((p) => (
             <button key={p.id} className={`btn ${board.privacy === p.id ? 'btn-primary' : ''}`} title={p.hint} onClick={() => void save(() => api.providerPrefs({ privacy: p.id }))}>{p.label}</button>
           ))}
         </div>
-        <p className="text-xs text-faint">{PRIVACY.find((p) => p.id === board.privacy)?.hint} В чате этот режим можно сменить отдельно.</p>
+        <p className="text-xs text-faint">{PRIVACY.find((p) => p.id === board.privacy)?.hint} In chat, this mode can be changed separately.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-xs text-muted">Лимит запроса, USD
-            <input className="input mt-1" inputMode="decimal" placeholder="не задан" value={board.requestUsd ?? ''} onChange={(e) => setBoard({ ...board, requestUsd: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => void save(() => api.providerPrefs({ requestUsd: board.requestUsd }))} />
+          <label className="text-xs text-muted">Request limit, USD
+            <input className="input mt-1" inputMode="decimal" placeholder="not specified" value={board.requestUsd ?? ''} onChange={(e) => setBoard({ ...board, requestUsd: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => void save(() => api.providerPrefs({ requestUsd: board.requestUsd }))} />
           </label>
-          <label className="text-xs text-muted">Дневной лимит, USD
-            <input className="input mt-1" inputMode="decimal" placeholder="не задан" value={board.dailyUsd ?? ''} onChange={(e) => setBoard({ ...board, dailyUsd: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => void save(() => api.providerPrefs({ dailyUsd: board.dailyUsd }))} />
+          <label className="text-xs text-muted">Daily limit, USD
+            <input className="input mt-1" inputMode="decimal" placeholder="not specified" value={board.dailyUsd ?? ''} onChange={(e) => setBoard({ ...board, dailyUsd: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => void save(() => api.providerPrefs({ dailyUsd: board.dailyUsd }))} />
           </label>
         </div>
-        <p className="text-xs text-faint">Считается только по ценам, которые вы ввели у модели. Баланс аккаунта не запрашивается. Сегодня учтено {board.spentUsd.toFixed(4)} USD.</p>
+        <p className="text-xs text-faint">It is calculated only based on the prices you entered for the model. The account balance is not requested. Today taken into account {board.spentUsd.toFixed(4)} USD.</p>
       </div>
       {groups.map((g) => (
         <div key={g.id} className="card space-y-3 p-5">
@@ -56,14 +56,14 @@ export function AiProviders() {
                 <span className="text-sm font-medium">Ollama</span>
                 <span className="text-xs text-faint">{ollama}</span>
                 <span className="flex-1" />
-                <button className="btn text-xs" onClick={() => void api.status().then((s) => setOllama(s.connected ? `подключено${s.version ? `, ${s.version}` : ''}` : s.error?.message || 'нет связи')).catch((e) => toast('error', (e as Error).message))}>Проверить</button>
-                <button className="btn text-xs" onClick={() => void refreshModels().catch((e) => toast('error', (e as Error).message))}>Обновить модели</button>
+                <button className="btn text-xs" onClick={() => void api.status().then((s) => setOllama(s.connected ? `connected${s.version ? `, ${s.version}` : ''}` : s.error?.message || 'no connection')).catch((e) => toast('error', (e as Error).message))}>Check</button>
+                <button className="btn text-xs" onClick={() => void refreshModels().catch((e) => toast('error', (e as Error).message))}>Update Models</button>
               </div>
-              <p className="mt-1 text-[11px] text-faint">Локальный адаптер. Адрес по-прежнему в разделе «Основное». Ключ не нужен.</p>
+              <p className="mt-1 text-[11px] text-faint">Local adapter. The address is still in the “Basic” section. No key needed.</p>
             </div>
           )}
           {board.providers.filter((p) => p.group === g.id).map((p) => <ProviderCard key={p.id} row={p} onChange={(next) => setBoard({ ...board, providers: board.providers.map((x) => (x.id === p.id ? next : x)) })} save={save} />)}
-          {!board.providers.some((p) => p.group === g.id) && g.id !== 'local' && <p className="text-xs text-faint">Пока пусто. Модели этого раздела не показываются в меню, пока провайдер не добавлен и проверка не прошла.</p>}
+          {!board.providers.some((p) => p.group === g.id) && g.id !== 'local' && <p className="text-xs text-faint">Empty for now. Models in this section are not shown in the menu until the provider has been added and the verification has passed.</p>}
           <AddRow group={g.id} title={g.title} catalog={board.catalog} save={save} />
         </div>
       ))}
@@ -78,10 +78,10 @@ function AddRow({ group, title, catalog, save }: { group: ProviderBoard['catalog
   if (!options.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select className="input" value={id} onChange={(e) => setId(e.target.value)} aria-label={`Добавить в группу ${title}`}>
+      <select className="input" value={id} onChange={(e) => setId(e.target.value)} aria-label={`Add to group ${title}`}>
         {options.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
-      <button className="btn" disabled={!id} onClick={() => void save(() => api.addProvider(id))}>Добавить</button>
+      <button className="btn" disabled={!id} onClick={() => void save(() => api.addProvider(id))}>Add</button>
     </div>
   );
 }
@@ -96,26 +96,26 @@ function ProviderCard({ row, onChange, save }: { row: ProviderRow; onChange(row:
     <div className="space-y-2 rounded-lg border border-line px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">{row.name}</span>
-        <span className={`text-xs ${row.testOk ? 'text-ok' : row.urlMissing ? 'text-warn' : 'text-faint'}`}>{row.urlMissing ? 'адрес не задан' : row.status}</span>
+        <span className={`text-xs ${row.testOk ? 'text-ok' : row.urlMissing ? 'text-warn' : 'text-faint'}`}>{row.urlMissing ? 'address not specified' : row.status}</span>
         <span className="flex-1" />
-        <button className="btn text-xs" onClick={() => void save(() => api.testProvider(row.id))}>Проверить</button>
-        <button className="btn text-xs" onClick={() => void save(() => api.refreshProviderModels(row.id))}>Обновить модели</button>
-        <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={row.enabled} onChange={(e) => void patch({ enabled: e.target.checked })} />включён</label>
-        <button className="btn text-xs text-danger" onClick={() => void save(() => api.removeProvider(row.id))}>Удалить</button>
+        <button className="btn text-xs" onClick={() => void save(() => api.testProvider(row.id))}>Check</button>
+        <button className="btn text-xs" onClick={() => void save(() => api.refreshProviderModels(row.id))}>Update Models</button>
+        <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={row.enabled} onChange={(e) => void patch({ enabled: e.target.checked })} />included</label>
+        <button className="btn text-xs text-danger" onClick={() => void save(() => api.removeProvider(row.id))}>Delete</button>
       </div>
-      <p className="text-[11px] text-faint">{row.urlNote}{row.tools ? '' : ' Формат инструментов не подтверждён: чат пойдёт без них.'}{row.reasoning === 'none' ? ' Уровень рассуждения этому API не отправляется.' : ''}</p>
-      <input className="input" value={row.baseUrl} placeholder={row.urlMissing ? 'адрес не задан' : 'https://'} aria-label={`Адрес ${row.name}`} onChange={(e) => onChange({ ...row, baseUrl: e.target.value })} onBlur={() => void patch({ baseUrl: row.baseUrl.trim() })} />
+      <p className="text-[11px] text-faint">{row.urlNote}{row.tools ? '' : 'The format of the tools has not been confirmed: the chat will continue without them.'}{row.reasoning === 'none' ? ' The reasoning layer is not sent to this API.' : ''}</p>
+      <input className="input" value={row.baseUrl} placeholder={row.urlMissing ? 'address not specified' : 'https://'} aria-label={`Address ${row.name}`} onChange={(e) => onChange({ ...row, baseUrl: e.target.value })} onBlur={() => void patch({ baseUrl: row.baseUrl.trim() })} />
       <div className="flex flex-wrap gap-2">
-        <input className="input min-w-0 flex-1" type="password" value={key} placeholder={row.hasKey ? '••••••••  ключ сохранён' : 'API-ключ'} autoComplete="off" aria-label={`Ключ ${row.name}`} onChange={(e) => setKey(e.target.value)} />
-        <button className="btn text-xs" disabled={!key.trim()} onClick={() => void save(async () => { const next = await api.setProviderKey(row.id, key); setKey(''); return next; })}>Заменить</button>
-        <button className="btn text-xs" disabled={!row.hasKey || row.keySource === 'env'} onClick={() => void save(() => api.setProviderKey(row.id, ''))}>Удалить ключ</button>
+        <input className="input min-w-0 flex-1" type="password" value={key} placeholder={row.hasKey ? '•••••••• key saved' : 'API key'} autoComplete="off" aria-label={`Key ${row.name}`} onChange={(e) => setKey(e.target.value)} />
+        <button className="btn text-xs" disabled={!key.trim()} onClick={() => void save(async () => { const next = await api.setProviderKey(row.id, key); setKey(''); return next; })}>Replace</button>
+        <button className="btn text-xs" disabled={!row.hasKey || row.keySource === 'env'} onClick={() => void save(() => api.setProviderKey(row.id, ''))}>Delete key</button>
       </div>
-      <input className="input" value={row.envVar} placeholder="Имя переменной окружения, например OPENAI_API_KEY" aria-label={`Переменная ${row.name}`} onChange={(e) => onChange({ ...row, envVar: e.target.value })} onBlur={() => void patch({ envVar: row.envVar.trim() })} />
-      {!row.listOk && <input className="input" value={row.manualModel} placeholder="Один id модели, если список не пришёл" aria-label={`Модель вручную ${row.name}`} onChange={(e) => onChange({ ...row, manualModel: e.target.value })} onBlur={() => void patch({ manualModel: row.manualModel.trim() })} />}
-      {row.listOk && <p className="text-[11px] text-faint">Список получен: {row.models.length}. В меню попадут только эти id.</p>}
+      <input className="input" value={row.envVar} placeholder="Environment variable name, for example OPENAI_API_KEY" aria-label={`Variable ${row.name}`} onChange={(e) => onChange({ ...row, envVar: e.target.value })} onBlur={() => void patch({ envVar: row.envVar.trim() })} />
+      {!row.listOk && <input className="input" value={row.manualModel} placeholder="One model id, if the list is not received" aria-label={`Model by hand ${row.name}`} onChange={(e) => onChange({ ...row, manualModel: e.target.value })} onBlur={() => void patch({ manualModel: row.manualModel.trim() })} />}
+      {row.listOk && <p className="text-[11px] text-faint">List received: {row.models.length}. Only these ids will appear in the menu.</p>}
       <div className="grid gap-2 sm:grid-cols-2">
-        <input className="input" inputMode="decimal" placeholder="Цена входа за 1M токенов, USD" value={row.priceInPerM ?? ''} aria-label={`Цена входа ${row.name}`} onChange={(e) => onChange({ ...row, priceInPerM: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => void patch({ priceInPerM: row.priceInPerM })} />
-        <input className="input" inputMode="decimal" placeholder="Цена выхода за 1M токенов, USD" value={row.priceOutPerM ?? ''} aria-label={`Цена выхода ${row.name}`} onChange={(e) => onChange({ ...row, priceOutPerM: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => void patch({ priceOutPerM: row.priceOutPerM })} />
+        <input className="input" inputMode="decimal" placeholder="Entry price for 1M tokens, USD" value={row.priceInPerM ?? ''} aria-label={`Entry price ${row.name}`} onChange={(e) => onChange({ ...row, priceInPerM: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => void patch({ priceInPerM: row.priceInPerM })} />
+        <input className="input" inputMode="decimal" placeholder="Exit price for 1M tokens, USD" value={row.priceOutPerM ?? ''} aria-label={`Exit price ${row.name}`} onChange={(e) => onChange({ ...row, priceOutPerM: e.target.value === '' ? null : Number(e.target.value) })} onBlur={() => void patch({ priceOutPerM: row.priceOutPerM })} />
       </div>
     </div>
   );

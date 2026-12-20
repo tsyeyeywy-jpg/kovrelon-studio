@@ -1,29 +1,29 @@
-# Медиа: видео, аудио, транскрипция
+# Media: video, audio, transcription
 
-## Что нужно установить
-| Программа | Зачем | Как поставить |
+## What needs to be installed
+| Program | Why | How to put |
 |---|---|---|
-| FFmpeg + ffprobe | метаданные, кадры, клипы, превью, WAV | `winget install Gyan.FFmpeg` |
-| whisper.cpp (`whisper-cli.exe`) + модель `ggml-*.bin` | локальная транскрипция | релизы на github.com/ggml-org/whisper.cpp; модели `ggml-base.bin` (быстро) или `ggml-small.bin` (точнее) |
-| Tesseract OCR (необязательно) | распознавание сканов PDF | установщик UB Mannheim; нужен и `pdftoppm` из poppler |
+| FFmpeg + ffprobe | metadata, stills, clips, previews, WAV | `winget install Gyan.FFmpeg` |
+| whisper.cpp (`whisper-cli.exe`) + model `ggml-*.bin` | local transcription | releases at github.com/ggml-org/whisper.cpp; models `ggml-base.bin` (fast) or `ggml-small.bin` (more accurate) |
+| Tesseract OCR (optional) | PDF scan recognition | installer UB Mannheim; `pdftoppm` from poppler is also needed |
 
-Пути можно указать в **Настройках → Медиа и документы**; пустое поле — искать в PATH. Kovrelon запускает эти программы без командной оболочки и ничего не отправляет в сеть.
+Paths can be specified in **Settings → Media and Documents**; empty field - search in PATH. Kovrelon runs these programs without a shell and does not send anything to the network.
 
-## Работа с видео
-- Загрузка до 8 ГБ. MP4/WebM воспроизводятся в браузере; MKV/AVI показываются по кадрам, кнопка «Создать MP4-превью» делает воспроизводимую копию.
-- Покадровый шаг идёт по частоте кадров **контейнера**. Это не FPS игры: частота записи видео ничего не говорит о частоте рендера. Для FPS используйте логи кадров в Performance Lab.
-- Фоновые задачи (превью, клипы, анализ) идут по одной. Переключатель «Пауза фоновых задач» в Настройках останавливает новые задачи, например на время игры.
+## Working with video
+- Upload up to 8 GB. MP4/WebM are played in the browser; MKV/AVI are shown frame by frame, the “Create MP4 Preview” button makes a playable copy.
+- The frame-by-frame step follows the frame rate of the **container**. These are not FPS games: the video recording frequency does not say anything about the rendering frequency. For FPS, use frame logs in Performance Lab.
+- Background tasks (previews, clips, analysis) go one at a time. The “Pause background tasks” switch in Settings stops new tasks, for example, while playing.
 
-## Анализ кадров моделью
-- Нужна vision-модель (например `gemma3:4b`, `gemma3:12b`, `qwen2.5vl:7b`). Без vision анализ не запускается.
-- Модель получает **отдельные кадры** с таймкодами, а не видео. Отчёт так и пишет, а также указывает, участвовала ли транскрипция аудио.
-- Режимы: быстрый, сбалансированный, подробный, по интервалу, вручную выбранные кадры; поиск смены сцен; режим «геймплей» просит перечислить подозрительные артефакты рендера с уверенностью.
-- Чем больше кадров, тем дольше: на RTX 3060 стоит начинать с «быстрого» режима.
+## Frame analysis by model
+- You need a vision model (for example `gemma3:4b`, `gemma3:12b`, `qwen2.5vl:7b`). Without vision, the analysis does not start.
+- The model receives **individual frames** with timecodes, not video. The report says so, and also indicates whether audio transcription was involved.
+- Modes: fast, balanced, detailed, interval, manually selected frames; search for scene changes; the "gameplay" mode asks you to list suspicious rendering artifacts with confidence.
+- The more frames, the longer: on the RTX 3060 you should start with the “fast” mode.
 
-## Транскрипция
-- Аудио извлекается в WAV 16 кГц моно и передаётся whisper.cpp. Язык: авто, ru, uk, en.
-- Результат можно править, искать по нему, щёлкнуть по сегменту, чтобы перейти к моменту, и экспортировать в SRT, VTT или TXT.
+## Transcription
+- Audio is extracted to WAV 16 kHz mono and transferred to whisper.cpp. Language: auto, ru, uk, en.
+- The result can be edited, searched for, clicked on a segment to jump to the moment, and exported to SRT, VTT or TXT.
 
-## Ограничения
-- Аппаратное декодирование не используется.
-- whisper.cpp и tesseract в среде разработки не запускались; их работа проверяется на вашем ПК.
+## Limitations
+- Hardware decoding is not used.
+- whisper.cpp and tesseract did not run in the development environment; their work is tested on your PC.

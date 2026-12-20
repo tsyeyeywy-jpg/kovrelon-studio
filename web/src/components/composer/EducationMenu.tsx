@@ -4,9 +4,9 @@ import { useApp } from '../../store';
 import type { ConvOptions } from '../../lib/api';
 
 const MODES: { id: NonNullable<ConvOptions['educationMode']>; label: string }[] = [
-  { id: 'short', label: 'кратко' },
-  { id: 'lesson', label: 'урок' },
-  { id: 'steps', label: 'шаги' },
+  { id: 'short', label: 'briefly' },
+  { id: 'lesson', label: 'lesson' },
+  { id: 'steps', label: 'steps' },
 ];
 
 /** Per-chat education helper. The global skill switch still lives on Skills. */
@@ -18,15 +18,15 @@ export function EducationMenu() {
   const on = current.options.education !== false;
   const mode = current.options.educationMode ?? 'short';
   const set = (p: Partial<ConvOptions>) => void update(current.id, { options: { ...current.options, ...p } });
-  return <Popover width={246} title="Учёба и тесты" label="Учёба и тесты"
-    trigger={<><GraduationCap size={16} className={on?'text-cyan':''}/><span className="hidden xl:inline">Учёба</span></>}>
+  return <Popover width={246} title="Study and tests" label="Study and tests"
+    trigger={<><GraduationCap size={16} className={on?'text-cyan':''}/><span className="hidden xl:inline">Study</span></>}>
     {close=><div role="menu">
-      <div className="pop-head">Учёба в этом чате</div>
-      <MenuItem active={!on} onClick={()=>{set({education:false});close()}}>Выключить</MenuItem>
+      <div className="pop-head">Study in this chat</div>
+      <MenuItem active={!on} onClick={()=>{set({education:false});close()}}>Turn off</MenuItem>
       {MODES.map(m=><MenuItem key={m.id} active={on&&mode===m.id} onClick={()=>{set({education:true,educationMode:m.id});close()}}>
-        {m.id==='short'?'Краткий ответ':m.id==='lesson'?'Урок с примерами':'Пошаговый разбор'}
+        {m.id==='short'?'Short answer':m.id==='lesson'?'Lesson with examples':'Step by step analysis'}
       </MenuItem>)}
-      <button className="btn mt-2 w-full" onClick={()=>{close();setView('education')}}>Открыть тесты <ArrowUpRight size={14}/></button>
+      <button className="btn mt-2 w-full" onClick={()=>{close();setView('education')}}>Open tests <ArrowUpRight size={14}/></button>
     </div>}
   </Popover>;
 }

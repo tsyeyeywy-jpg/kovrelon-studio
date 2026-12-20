@@ -32,10 +32,10 @@ export default function PromptsPage() {
   const importFile = async (f: File) => {
     try {
       const r = await api.importPrompts(JSON.parse(await f.text()));
-      toast('ok', `Добавлено: ${r.added}, пропущено повторов: ${r.skipped}`);
+      toast('ok', `Added: ${r.added}, repetitions missed: ${r.skipped}`);
       void load();
     } catch (e) {
-      toast('error', `Не удалось импортировать: ${(e as Error).message}`);
+      toast('error', `Failed to import: ${(e as Error).message}`);
     }
   };
   return (
@@ -43,30 +43,30 @@ export default function PromptsPage() {
       <div className="mx-auto max-w-4xl space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Library className="text-accent" />
-          <h1 className="text-xl font-semibold">Библиотека промптов</h1>
+          <h1 className="text-xl font-semibold">Prompt Library</h1>
           <div className="ml-auto flex gap-2">
-            <button className="btn" onClick={() => setEdit({ title: '', category: 'Свои', body: '' })}><Plus size={14} /> Новый</button>
+            <button className="btn" onClick={() => setEdit({ title: '', category: 'Ours', body: '' })}><Plus size={14} /> New</button>
             <input ref={file} type="file" accept=".json" hidden onChange={(e) => (e.target.files?.[0] && void importFile(e.target.files[0]), (e.target.value = ''))} />
-            <button className="btn" onClick={() => file.current?.click()}><Upload size={14} /> Импорт</button>
-            <button className="btn" onClick={() => void exportAll()}><Download size={14} /> Экспорт</button>
+            <button className="btn" onClick={() => file.current?.click()}><Upload size={14} /> Import</button>
+            <button className="btn" onClick={() => void exportAll()}><Download size={14} /> Export</button>
           </div>
         </div>
-        <p className="text-xs text-faint">Шаблоны вставляются в поле ввода кнопкой с книгой рядом с микрофоном. Места вида {'{{название}}'} замените своим текстом. Импорт добавляет только текст шаблонов и пропускает повторы.</p>
+        <p className="text-xs text-faint">Templates are inserted into the input field using the book button next to the microphone. View places {'{{name}}'} replace with your text. Import only adds template text and skips repetitions.</p>
         {edit && (
           <div className="card space-y-2 p-4">
             <div className="flex gap-2">
-              <input className="input flex-1" placeholder="Название" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
-              <input className="input w-48" placeholder="Категория" list="prompt-cats" value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} />
+              <input className="input flex-1" placeholder="Title" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
+              <input className="input w-48" placeholder="Category" list="prompt-cats" value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} />
               <datalist id="prompt-cats">{[...new Set(items.map((p) => p.category))].map((c) => <option key={c} value={c} />)}</datalist>
             </div>
-            <textarea className="input min-h-32 font-mono text-xs" placeholder="Текст шаблона" value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
+            <textarea className="input min-h-32 font-mono text-xs" placeholder="Template text" value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
             <div className="flex gap-2">
-              <button className="btn btn-primary" disabled={!edit.title.trim() || !edit.body.trim() || !edit.category.trim()} onClick={() => void save()}><Save size={14} /> Сохранить</button>
-              <button className="btn" onClick={() => setEdit(null)}><X size={14} /> Отмена</button>
+              <button className="btn btn-primary" disabled={!edit.title.trim() || !edit.body.trim() || !edit.category.trim()} onClick={() => void save()}><Save size={14} /> Save</button>
+              <button className="btn" onClick={() => setEdit(null)}><X size={14} /> Cancel</button>
             </div>
           </div>
         )}
-        <input className="input max-w-xs" placeholder="Фильтр…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input max-w-xs" placeholder="Filter…" value={q} onChange={(e) => setQ(e.target.value)} />
         {cats.map((c) => (
           <div key={c}>
             <div className="mb-1 text-xs uppercase tracking-wide text-faint">{c}</div>
@@ -75,13 +75,13 @@ export default function PromptsPage() {
                 <div key={p.id} className="card flex flex-col p-3 text-sm">
                   <div className="mb-1 flex items-center gap-2">
                     <b className="min-w-0 flex-1 truncate">{p.title}</b>
-                    {p.builtin && <span className="chip">встроенный</span>}
+                    {p.builtin && <span className="chip">built-in</span>}
                   </div>
                   <pre className="mb-2 line-clamp-4 flex-1 whitespace-pre-wrap font-sans text-xs text-muted">{p.body}</pre>
                   <div className="flex gap-1">
-                    <button className="btn btn-ghost h-7 text-xs" onClick={async () => { await newConversation(); window.dispatchEvent(new CustomEvent('nexus:insert', { detail: p.body })); }}>В новый чат</button>
-                    <button className="btn btn-ghost h-7 text-xs" onClick={() => setEdit({ id: p.id, title: p.title, category: p.category, body: p.body })}>Изменить</button>
-                    <button className="icon-btn ml-auto text-danger" aria-label="Удалить" onClick={async () => { if (await confirmDialog({ title: 'Удалить шаблон?', body: p.title, danger: true, okLabel: 'Удалить' })) { await api.deletePrompt(p.id); void load(); } }}><Trash2 size={13} /></button>
+                    <button className="btn btn-ghost h-7 text-xs" onClick={async () => { await newConversation(); window.dispatchEvent(new CustomEvent('nexus:insert', { detail: p.body })); }}>To new chat</button>
+                    <button className="btn btn-ghost h-7 text-xs" onClick={() => setEdit({ id: p.id, title: p.title, category: p.category, body: p.body })}>Edit</button>
+                    <button className="icon-btn ml-auto text-danger" aria-label="Delete" onClick={async () => { if (await confirmDialog({ title: 'Delete template?', body: p.title, danger: true, okLabel: 'Delete' })) { await api.deletePrompt(p.id); void load(); } }}><Trash2 size={13} /></button>
                   </div>
                 </div>
               ))}

@@ -1,6 +1,6 @@
-# Разработка
+# Development
 
-## Структура
+## Structure
 ```
 server/                 Node.js + TypeScript + Fastify
   src/ollama/           нативный клиент Ollama: client, ndjson, capabilities (+ слой совместимости), errors, types
@@ -16,7 +16,7 @@ web/                    React 19 + TypeScript + Vite + Tailwind 4
   src/pages/            модели, настройки, диагностика, изображения (lazy-loaded)
 ```
 
-## Команды
+## Teams
 ```bash
 npm install              # все зависимости
 npm run build            # web → web/dist, server → server/dist
@@ -25,32 +25,32 @@ npm test                 # mock-тесты сервера и тесты веба
 npm run test:integration # реальная Ollama (OLLAMA_URL, NEXUS_TEST_MODEL, NEXUS_TEST_VISION_MODEL)
 npm run typecheck
 ```
-Режим разработки с hot reload:
+Development mode with hot reload:
 ```bash
 NEXUS_DEV_ORIGINS=http://127.0.0.1:5173 npm run dev:server
 npm run dev:web          # http://127.0.0.1:5173, /api проксируется на 3210
 ```
 
-## API (кратко)
-Все изменяющие запросы требуют заголовок `X-Nexus-Client: 1`.
-| Метод | Путь | |
+## API (briefly)
+All change requests require the `X-Nexus-Client: 1` header.
+| Method | Path | |
 |---|---|---|
-| GET | `/api/ollama/status`, `/api/diagnostics` | состояние и диагностика |
-| GET | `/api/models` | модели + профиль возможностей + размещение |
+| GET | `/api/ollama/status`, `/api/diagnostics` | condition and diagnosis |
+| GET | `/api/models` | models + feature profile + placement |
 | POST | `/api/models/pull` | SSE: `start`, `progress`, `done`, `error`, `cancelled` |
-| POST | `/api/models/:name/load`, `/unload` | загрузка и выгрузка |
-| DELETE | `/api/models/:name` | тело `{confirm: name}` |
-| PUT | `/api/models/:name/capabilities` | переопределение (`null` — сброс) |
-| GET, POST | `/api/conversations` | список (`q`, `archived`), создание |
+| POST | `/api/models/:name/load`, `/unload` | loading and unloading |
+| DELETE | `/api/models/:name` | body `{confirm: name}` |
+| PUT | `/api/models/:name/capabilities` | override (`null` - reset) |
+| GET, POST | `/api/conversations` | list(`q`, `archived`), create |
 | GET, PATCH, DELETE | `/api/conversations/:id` | |
 | POST | `/api/conversations/:id/messages` | `{content, attachmentIds}` |
 | POST | `/api/conversations/:id/generate` | SSE: `start`, `delta`, `tool_calls`, `done`, `error`; `{regenerate}` |
-| PATCH | `/api/messages/:id` | правка сообщения пользователя (удаляет всё, что ниже) |
-| POST | `/api/streams/:id/stop` | остановка генерации или загрузки |
-| POST, GET, DELETE | `/api/uploads` | изображения (multipart) |
+| PATCH | `/api/messages/:id` | editing user message (deletes everything below) |
+| POST | `/api/streams/:id/stop` | stopping generation or downloading |
+| POST, GET, DELETE | `/api/uploads` | images (multipart) |
 | GET | `/api/conversations/:id/export?format=md\|json` | |
 
-## Принципы
-- Не отправлять модели то, чего она не поддерживает: см. `buildCompatibleRequest`.
-- Не изображать результат: ошибки показываются с типом и подсказкой, частичные ответы получают статус `interrupted` или `stopped`.
-- Раздел, которого ещё нет, помечается в UI версией, в которой он появится.
+## Principles
+- Don't send the model something it doesn't support: see `buildCompatibleRequest`.
+- Do not display the result: errors are shown with type and hint, partial responses receive the status `interrupted` or `stopped`.
+- A section that does not yet exist is marked in the UI with the version in which it will appear.

@@ -1,30 +1,30 @@
 # Kovrelon Studio 1.0.0-rc.3 · 20.12.2026
 
-## Результат проверки
+## Check result
 
-- `npm run typecheck` прошёл для сервера и веб-клиента. `npm test` выполнил 457 серверных тестов в 49 файлах и 20 клиентских в 8 файлах.
-- `npm run test:integration` выполнил 8 проверок в 3 файлах с локальной Ollama. В отдельном прогоне во время упаковки один тест остановился на проверке RAM до вызова модели. После завершения упаковки все 8 прошли без изменения лимитов.
-- Реальная Ollama проверена на получении версии, списка моделей и возможностей, размещении в памяти, потоке ответа, отмене, передаче тестового изображения, чтении файла проекта и вызове инструмента на изолированном рабочем столе. Модели `qwen3:4b` и `qwen3-vl:8b`. Проверка vision устанавливает факт получения ответа на изображение. Она не оценивает точность навигации по экрану.
-- `node scripts/check-studio-ui.mjs --packaged --observe` прошёл в Chrome с временной SQLite-базой и сервером из комплекта Windows. Проверены дата, выбор шаблонов, отсутствие горизонтального переполнения при 940 × 700 и завершение чтения окон Windows. При размере 1390 × 860 просмотрены экраны чата и Computer Use. В отдельной проверке подтверждён успешный `computer_get_active_window`. Наблюдение выполняет системный инструмент по прямому маршруту.
-- `node scripts/check-local-search.mjs` получил три результата через SearXNG и Bing, прочитал две страницы и извлёк четыре фрагмента. Одна страница вернула HTTP 404. При недоступном первом сервере free-search-mcp вернул пять результатов. Цифры относятся к конкретному запросу и моменту проверки.
-- `.\BUILD_STUDIO.ps1 -Reliability` собрал Rust, веб-клиент, сервер, Electron x64 и NSIS. Установщик `desktop/release-reliability/KovrelonStudio-Setup.exe` занимает 182 053 382 байта. SHA-256 `668B9F40C1F5A702489DE809850AAC6B94E5C9B33CBA4F8EBC9E68BBA8AE6C93`. Подпись отсутствует. Установщик не запускался. Проверены файлы из `win-unpacked` через локальный сервер и Chrome.
+- `npm run typecheck` passed for the server and web client. `npm test` ran 457 server tests in 49 files and 20 client tests in 8 files.
+- `npm run test:integration` performed 8 checks in 3 files from local Ollama. In a separate run during packaging, one test stopped at checking the RAM before calling the model. After completing the packaging, all 8 passed without changing the limits.
+- Real Ollama tested on getting version, list of models and capabilities, memory allocation, response flow, cancel, passing test image, reading project file and calling tool on isolated desktop. Models `qwen3:4b` and `qwen3-vl:8b`. The vision check determines whether a response to the image has been received. It does not evaluate the accuracy of screen navigation.
+- `node scripts/check-studio-ui.mjs --packaged --observe` passed in Chrome with a temporary SQLite database and a server included in Windows. Checked date, template selection, no horizontal overflow at 940×700, and completion of Windows windows reading. At a size of 1390 × 860, the chat and Computer Use screens were viewed. A separate check confirmed the success of `computer_get_active_window`. Observation is carried out by the system tool along a direct route.
+- `node scripts/check-local-search.mjs` received three results via SearXNG and Bing, read two pages and extracted four fragments. One page returned HTTP 404. With the first server unavailable, free-search-mcp returned five results. The numbers refer to a specific request and the moment of verification.
+- `.\BUILD_STUDIO.ps1 -Reliability` built Rust, web client, server, Electron x64 and NSIS. The `desktop/release-reliability/KovrelonStudio-Setup.exe` installer takes up 182,053,382 bytes. SHA-256 `668B9F40C1F5A702489DE809850AAC6B94E5C9B33CBA4F8EBC9E68BBA8AE6C93`. There is no signature. The installer did not start. Verified files from `win-unpacked` via local server and Chrome.
 
-## Сценарии ТЗ
+## Scenarios TK
 
-| Сценарий | Что проверено | Стенд и граница проверки |
+| Script | What's checked | Stand and border check |
 | --- | --- | --- |
-| A | Локальная дата соответствует системной, ответ не требует генерации | Настоящий браузер, системные часы, отдельная проверка отсутствия вызова модели |
-| B | Проверка URL, чтение страницы и отклонение старой даты прошли с тестовым браузером | **Частично.** В настоящем Chrome через браузерный адаптер Google перенаправил запрос на `/sorry/index`. Реальный ответ выдачи не получен. Проверка не обходилась |
-| C | Исправление неправильного JSON, отклонение неоднозначных команд, один допустимый вызов | Сценарные ответы модели и тестовый рабочий стол |
-| D | Отклонение старой даты, расхождений и чисел без подтверждения, переход через полночь | Фиксированные страницы и время |
-| E | Резервный поиск при недоступном первом сервере | Реальные локальные поисковые сервисы. Для Tavily эмуляция HTTP, проверены заголовок авторизации и лимит запросов |
-| F | Повтор одинакового вызова останавливается с `NO_PROGRESS`, проверяются изменения после действий | Тесты ограничения повторов и имитация Windows |
-| G | Отмена во время планирования в интерфейсе, статус `CANCELLED`, прекращение генерации | Chrome и Ollama, отдельно тесты отмены подтверждения. На момент ручной остановки действия ещё не начались |
-| H | Блокировка запрещённого действия, защита ввода и подтверждение правки | Серверная политика, тестовые поля и временные файлы |
-| I | Обработка отказа от нативных инструментов и проверка возможностей | Отказ воспроизведён сценарной моделью. Профиль и передача изображения проверены с Ollama |
-| J | Чтение ошибочного файла, дифф, ожидание подтверждения, запись и `node --check src/check.js` | **Частично.** Инструменты и файлы реальные, ход правки задан тестом. Реальная модель отдельно прочитала контрольное слово через `read_file`. Полный самостоятельный ремонт и сборка проекта моделью не подтверждены |
+| A | The local date corresponds to the system date, the response does not require generation | Real browser, system clock, separate check for no model call |
+| B | Checking URL, reading page and rejecting old date passed with test browser | **Partially.** In the present Chrome, through Google's browser adapter, redirected the request to `/sorry/index`. No actual response was received. The check was not bypassed |
+| C | Fix bad JSON, reject ambiguous commands, one valid call | Model Scenario Responses and Test Desktop |
+| D | Rejection of old date, discrepancies and numbers without confirmation, transition through midnight | Fixed pages and times |
+| E | Backup search when the first server is unavailable | Real local search services. HTTP emulation for Tavily, authorization header and request limit checked |
+| F | Repeating the same call stops with `NO_PROGRESS`, changes are checked after actions | Retry Limit Tests and Windows Simulation |
+| G | Cancel during scheduling in interface, status `CANCELLED`, stop generation | Chrome and Ollama, separate unverification tests. At the time of the manual stop, the actions had not yet begun |
+| H | Block prohibited actions, input protection and edit confirmation | Server Policy, Test Fields and Temporary Files |
+| I | Handling Native Tools Failure and Testing Features | The failure is reproduced by the scenario model. Profile and image transfer verified with Ollama |
+| J | Read erroneous file, diff, wait for confirmation, write and `node --check src/check.js` | **Partially.** The tools and files are real, the editing progress is specified by the test. The real model separately read the control word through `read_file`. Complete DIY repair and assembly of the project is not confirmed by the model |
 
-## Повторный запуск из корня проекта
+## Restart from project root
 
 ```powershell
 npm run typecheck
@@ -37,80 +37,80 @@ node scripts/check-local-search.mjs
 node scripts/check-studio-ui.mjs --packaged --observe
 ```
 
-Для браузерного сценария нужны Google Chrome, доступный модуль `playwright-core` и локальная Ollama с моделями. При отдельной установке модуля можно указать каталог `node_modules` через `NODE_PATH`. Сервер теста использует localhost и порт 39871, переопределяемый через `NEXUS_TEST_PORT`. Без `--observe` тест оставляет шаблоны черновиками. Флаг `--observe` включает чтение реальных окон без записи их названий в вывод. Без `--packaged` загружаются обычные `server/dist` и `web/dist` после `npm run build`.
+The browser script requires Google Chrome, the available module `playwright-core` and local Ollama with models. When installing the module separately, you can specify the directory `node_modules` through `NODE_PATH`. The test server uses localhost and port 39871, overridden via `NEXUS_TEST_PORT`. Without `--observe` the test leaves templates as drafts. The `--observe` flag enables reading of real windows without writing their names to the output. Without `--packaged`, the usual `server/dist` and `web/dist` are loaded after `npm run build`.
 
-Новые проверки находятся в `server/test/unit/reliability.test.ts`, `agent.mock.test.ts`, `cu5-loop.mock.test.ts`, `web/test/computerSession.test.tsx`, `web/test/localWeb.test.tsx` и `scripts/check-studio-ui.mjs`. Остальные отчёты ниже относятся к предыдущим сборкам.
+The new checks are in `server/test/unit/reliability.test.ts`, `agent.mock.test.ts`, `cu5-loop.mock.test.ts`, `web/test/computerSession.test.tsx`, `web/test/localWeb.test.tsx` and `scripts/check-studio-ui.mjs`. The remaining reports below relate to previous builds.
 
 ---
 
-# Kovrelon Studio 1.0.0-rc.2 — проверка 18.12.2026
+# Kovrelon Studio 1.0.0-rc.2 - check 12/18/2026
 
-## Проверка на локальной Ollama
+## Check on local Ollama
 
-Временные сценарии запускались из временной рабочей папки. В `results.jsonl` записаны результаты отдельных прогонов с параметрами, событиями и отчётами. Стенд использовал собранный сервер из `server/dist`, отдельную SQLite-базу и порт 33327. Ollama работала на 11434. Профиль рабочего приложения использован только для проверки двух ответов на 3210.
+Temporary scripts were run from a temporary working folder. `results.jsonl` records the results of individual runs with parameters, events and reports. The stand used a assembled server from `server/dist`, a separate SQLite database and port 33327. Ollama ran on 11434. The worker application profile was used only to test two responses to 3210.
 
-| Команда | Результат |
+| Team | Result |
 |---|---|
-| `node live.mjs` | Первая серия воспроизвела ложный отказ. После исправления получены девять ответов и один ожидаемый отказ для большого текста. |
-| `node live.mjs history continue` | Повторная проверка истории и склейки продолжения после доработки. |
-| `node smoke-app.mjs` | Два ответа на 3210, оба со статусом `complete`, затем `archived true`. |
-| `node overflow.mjs overflow` | Получен ответ, ошибку переполнения воспроизвести не удалось. |
-| `ollama ps`, `nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits` | Контроль размещения и свободной VRAM. Свободная RAM измерялась через `os.freemem()`. |
+| `node live.mjs` | The first episode reproduced a false refusal. After correction, nine responses were received and one expected rejection for large text. |
+| `node live.mjs history continue` | Re-checking the story and merging the continuation after revision. |
+| `node smoke-app.mjs` | Two replies to 3210, both with status `complete`, then `archived true`. |
+| `node overflow.mjs overflow` | A response was received, but the overflow error could not be reproduced. |
+| `ollama ps`, `nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits` | Control of placement and free VRAM. Free RAM was measured via `os.freemem()`. |
 
-## Замеры
+## Measurements
 
-18 декабря 2026, Windows 11, Ryzen 7 5700X, 32 ГиБ RAM, RTX 3060 12 ГиБ, Ollama 0.40.24, `gemma4:26b` Q4_K_M, идентификатор `001e5dafc3c7`. Реальные генерации через HTTP API Kovrelon. Контекст задавался через параметры чата. Время до первого токена (TTFT) и скорость взяты из инспектора. Общее время измерено от запроса генерации до закрытия потока. Минимумы свободной памяти получены по выборке в начале, каждые 1,5 с и в конце. Возможны кратковременные пики между отсчётами.
+December 18, 2026, Windows 11, Ryzen 7 5700X, 32 GiB RAM, RTX 3060 12 GiB, Ollama 0.40.24, `gemma4:26b` Q4_K_M, ID `001e5dafc3c7`. Real generation via HTTP API Kovrelon. The context was set through the chat parameters. Time to first token (TTFT) and speed are taken from the inspector. The total time is measured from the generation request until the thread is closed. The minimums of free memory were obtained by sampling at the beginning, every 1.5 s and at the end. Short-term peaks between readings are possible.
 
-### До исправления
+### Before correction
 
-Один ответ при 2048 за 28 494 мс, затем 9 отказов планировщика до отправки запроса в модель. Первый отказ при попытке 4096 через 177 мс — «Модель gemma4:26b не помещается в память этого компьютера даже с контекстом 2048: Не хватает RAM: на CPU уйдёт ≈17.3 ГБ, свободно 5.4 ГБ (запас 3.0 ГБ).» Это локальная ошибка оценки. Записи о падении раннера для такого отказа нет.
+One response at 2048 in 28,494 ms, then 9 scheduler failures before sending the request to the model. The first failure when trying 4096 after 177 ms - “The gemma4:26b model does not fit into the memory of this computer even with context 2048: Not enough RAM: ≈17.3 GB will be used on the CPU, 5.4 GB free (3.0 GB spare).” This is a local estimation error. There is no record of a runner falling for such a failure.
 
-### После исправления учёта памяти
+### After fixing memory accounting
 
-Каждый запрос вернул `pong`. Контекст из `/api/ps` совпал с запрошенным. Параметры `think=false`, `temperature=0`, `num_predict=24`. В каждом ответе 357 входных и всего 2 выходных токена, поэтому эти короткие ответы плохо подходят для сравнения скорости длительной генерации.
+Each request returned `pong`. The context from `/api/ps` matched the requested one. Parameters `think=false`, `temperature=0`, `num_predict=24`. Each response has 357 input tokens and only 2 output tokens, so these short responses are poorly suited for comparing long-running generation rates.
 
-| Запрос и факт | num_gpu | Всего, мс | TTFT, мс | ток/с | Своб. VRAM, МиБ | Своб. RAM, МиБ | SIZE из ollama ps |
+| Query and fact | num_gpu | Total, ms | TTFT, ms | current/s | Free VRAM, MiB | Free RAM, MiB | SIZE from ollama ps |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 2048 | 15 | 29014 | 26622 | 11,8 | 1601 | 6508 | 993 MB |
 | 4096 | 14 | 28846 | 28406 | 12,9 | 1602 | 6088 | 961 MB |
 | 8192 | 14 | 28848 | 28444 | 12,1 | 1976 | 5945 | 998 MB |
 | 16384 | 13 | 29805 | 29364 | 11,9 | 2066 | 5583 | 1.0 GB |
 
-Для всех четырёх запусков `ollama ps` показала `100% GPU` при размере около 1 ГБ для модели порядка 18 ГБ. Эти цифры не отражают полного размещения весов. `num_gpu` — число запрошенных слоёв. Точные доли памяти CPU/GPU по этим данным не определяются. Результат 16384 подтверждает возможность работы при текущей нагрузке. Условия другой сессии могут отличаться.
+For all four runs, `ollama ps` showed `100% GPU` at about 1 GB for a model of about 18 GB. These figures do not reflect the full placement of the scales. `num_gpu` - number of requested layers. The exact shares of CPU/GPU memory are not determined from these data. The result 16384 confirms the ability to work with the current load. Conditions for other sessions may vary.
 
-### Дополнительные живые сценарии
+### Additional live scenarios
 
-- «Привет» в авто-режиме дал 4096, `num_gpu=14`, `tools.count=0`, TTFT 28 393 мс, 21,3 ток/с.
-- История из 99 синтетических сообщений и вопроса. Сжатие сработало, ответ «ВЕГА». Код повторялся в истории. Повторная проверка с доступным инструментом истории заняла 61 548 мс, 4096, `num_gpu=15`. Сам вызов поиска здесь не подтверждён.
-- Автопродолжение при `num_predict=16`. Сначала на границе частей получалось «1415». После исправления три продолжения за 4099 мс дали числа 1–24 с пробелами без пропусков, повторов и склеек.
-- Сообщение из 75 000 символов при 2048 отклонено до генерации за 236 мс с `request_too_large`. Оценка 23 064 токена текста и 339 токенов инструкций. Исходный запрос не обрезан.
-- Создан PDF на 105 страниц. Найден код `RIVER-729` со страницы 93 за 4824 мс при 4096.
-- Файловые инструменты при 8192 за 36 041 мс создали `hello.txt` и `bye.txt` в папке тестового чата. Содержимое прочитано с диска и совпало с `hello` и `bye`. В запросе 14 определений инструментов. Вызов `request_tools` в этом сценарии не зафиксирован.
-- После запуска обновлённого приложения на 3210 контрольный чат при 4096 и `num_gpu=15` получил `pong` за 30 649 мс (свободно до запроса 5361 МиБ) и `ok` за 887 мс (6714 МиБ). TTFT 28 263 и 582 мс соответственно. В обоих случаях фактический контекст 4096. Диагностический чат перенесён в архив.
-- Проверка длинной истории с 9040 символами в старом ответе при 4096 и пороге автосжатия 95% в тестовой базе. В оценке 3032 токена, в ответе Ollama только 370 входных токенов. Получен `pong`, в журнале только `ok`. Этот тест не доказывает, что старый ответ целиком попал в модель. Восстановления после ошибки в этом запуске не было.
+- “Hello” in auto mode gave 4096, `num_gpu=14`, `tools.count=0`, TTFT 28,393 ms, 21.3 current/s.
+- A story of 99 synthetic messages and a question. The compression worked, the answer is “VEGA”. The code has been repeated throughout history. Rechecking with the available history tool took 61,548 ms, 4096, `num_gpu=15`. The search call itself is not confirmed here.
+- Auto-continue at `num_predict=16`. At first, at the border of the parts it turned out to be “1415”. After correction, three continuations in 4099 ms produced numbers 1–24 with spaces without gaps, repeats, or splices.
+- A message of 75,000 characters at 2048 was rejected before generation in 236 ms with `request_too_large`. Estimated 23,064 text tokens and 339 instruction tokens. The original request is not truncated.
+- Created a PDF of 105 pages. Found code `RIVER-729` from page 93 in 4824 ms at 4096.
+- File tools at 8192 created `hello.txt` and `bye.txt` in the test chat folder in 36,041 ms. The contents were read from disk and matched `hello` and `bye`. There are 14 tool definitions in the query. The call to `request_tools` is not fixed in this scenario.
+- After launching the updated application on 3210, the control chat at 4096 and `num_gpu=15` received `pong` in 30,649 ms (5361 MiB free before request) and `ok` in 887 ms (6714 MiB). TTFT 28,263 and 582 ms respectively. In both cases, the actual context is 4096. The diagnostic chat has been moved to the archive.
+- Checking a long history with 9040 characters in the old answer at 4096 and the auto-compression threshold of 95% in the test database. While the estimate has 3032 tokens, Ollama's response only has 370 input tokens. Received `pong`, only `ok` in the log. This test does not prove that the old answer was completely included in the model. There was no recovery from the error in this launch.
 
-## Mock-тесты и проверка восстановления
+## Mock tests and recovery verification
 
-`node recovery-test.mjs simulated_crash` вызвал одну искусственную ошибку `runner_crash` до первого токена в тестовом клиенте на 33327. Повтор действительно выполнен на локальной Gemma. Журнал в хронологическом порядке — `runner_crash (4096, 15) → recovery (4096, 11) → recovered (4096, 11) → ok (4096, 11)`. Ответ `pong` за 32 140 мс, TTFT 29 809 мс, 11,6 ток/с. Минимумы свободной памяти 1581 МиБ VRAM и 4686 МиБ RAM. Контекст остался 4096. Реального падения CUDA не было. Рабочий клиент на 3210 не подменялся.
+`node recovery-test.mjs simulated_crash` caused one synthetic error `runner_crash` before the first token in the test client on 33327. The replay was indeed performed on the local Gemma. Journal in chronological order - `runner_crash (4096, 15) → recovery (4096, 11) → recovered (4096, 11) → ok (4096, 11)`. Reply `pong` in 32,140 ms, TTFT 29,809 ms, 11.6 current/s. Free memory minimums are 1581 MiB VRAM and 4686 MiB RAM. The context remained 4096. There was no real crash in CUDA. The working client on 3210 was not replaced.
 
-### Автотесты и сборка
+### Autotests and assembly
 
-Команды выполнены в `D:\nexus-ai-studio-main`. Автотесты используют mock Ollama, отдельные тесты работают с реальными файлами и SQLite. Первая полная проверка при занятой памяти дала 16 ошибок в пяти наборах. Следующий прогон с добавленным тестом истории выявил ещё два зависимых от машины случая в `multi-analysis`. В тестовом приложении для mock-моделей теперь воспроизводимый объём памяти. Тесты планировщика с дефицитом RAM и неполным отчётом Ollama сохранены отдельно.
+Commands executed in `D:\nexus-ai-studio-main`. Autotests use mock Ollama, separate tests work with real files and SQLite. The first full test with full memory yielded 16 errors in five sets. The next run with the added history test revealed two more machine-dependent cases in `multi-analysis`. The test application for mock models now has a reproducible amount of memory. Scheduler tests with RAM shortage and incomplete Ollama report are stored separately.
 
-| Команда | Результат |
+| Team | Result |
 |---|---|
-| `npm.cmd install` | Установка выполнена. Две находки аудита в зависимостях разработки. `npm.cmd audit --omit=dev` показала 0. |
-| `npx.cmd tsc -p server/tsconfig.json --noEmit` | Код 0, диагностик нет. |
-| `npx.cmd tsc -p web/tsconfig.json --noEmit` | Код 0, диагностик нет. |
-| `npm.cmd exec -w server -- vitest run test/unit/context-engine.mock.test.ts` | `22 passed (22)`, включая поиск уникального кода в сжатой истории. |
-| `npm.cmd test` | Сервер `295 passed (295)`, 33 набора. Клиент `11 passed (11)`, 5 наборов. |
-| `npm.cmd run build` | Код 0, Vite `built in 2.98s`, сервер `tsc -p tsconfig.json`. Предупреждение Vite о размере Monaco более 900 кБ. |
-| `npm.cmd start --prefix desktop` | `kovrelon-studio-desktop@1.0.0-rc.2 start`, окно Kovrelon Studio, порт 3210. |
+| `npm.cmd install` | The installation is complete. Two audit findings in development dependencies. `npm.cmd audit --omit=dev` showed 0. |
+| `npx.cmd tsc -p server/tsconfig.json --noEmit` | Code 0, no diagnostics. |
+| `npx.cmd tsc -p web/tsconfig.json --noEmit` | Code 0, no diagnostics. |
+| `npm.cmd exec -w server -- vitest run test/unit/context-engine.mock.test.ts` | `22 passed (22)`, including searching for a unique code in the compressed history. |
+| `npm.cmd test` | Server `295 passed (295)`, 33 sets. Client `11 passed (11)`, 5 sets. |
+| `npm.cmd run build` | Code 0, Vite `built in 2.98s`, server `tsc -p tsconfig.json`. Vite warning about Monaco being over 900kb in size. |
+| `npm.cmd start --prefix desktop` | `kovrelon-studio-desktop@1.0.0-rc.2 start`, Kovrelon Studio window, port 3210. |
 | `Invoke-RestMethod http://127.0.0.1:3210/api/health` | `{"ok":true,"app":"kovrelon-studio","version":"1.0.0-rc.2","activeStreams":0}` |
 
-## Что ещё не подтверждено
+## What has not yet been confirmed
 
-- Реальный аварийный выход CUDA, переключение между двумя установленными моделями, параллельные генерации и 30-минутное наблюдение за расходом RAM процессов.
-- Сквозная отправка всех частей через кнопку в окне. Есть модульные тесты сохранности текста и пар эмодзи в UTF-16.
-- Работа всех режимов агента и Computer Use на настоящем рабочем столе с моделью.
-- Portable EXE и установщик отложены по решению пользователя. GitHub не изменялся.
+- Real CUDA emergency exit, switching between two installed models, parallel generation and 30-minute monitoring of RAM consumption of processes.
+- End-to-end sending of all parts via a button in the window. There are unit tests for the integrity of text and emoji pairs in UTF-16.
+- Work of all agent and Computer Use modes on a real desktop with a model.
+- Portable EXE and installer are deferred by user decision. GitHub has not changed.

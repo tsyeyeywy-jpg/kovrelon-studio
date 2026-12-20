@@ -39,31 +39,31 @@ import { ComputerWorkspace } from '../components/computer/ComputerWorkspace';
 import { ToolCard } from '../components/ToolSteps';
 
 const states: Record<string, string> = {
-  VALIDATING: 'Проверка действия',
-  NO_PROGRESS: 'Нет прогресса',
-  WAITING_APPROVAL: 'Нужно решение',
-  IDLE: 'Ожидание',
-  PLANNING: 'Выбор действия',
-  ACTION_READY: 'Команда готова',
-  EXECUTING: 'Выполнение',
-  OBSERVING: 'Наблюдение',
-  VERIFYING: 'Проверка',
-  RECOVERING: 'Восстановление',
-  WAITING_FOR_USER: 'Нужно решение',
-  FAILED: 'Ошибка',
-  CANCELLED: 'Остановлено',
-  COMPLETED: 'Завершено',
+  VALIDATING: 'Action check',
+  NO_PROGRESS: 'No progress',
+  WAITING_APPROVAL: 'Need a solution',
+  IDLE: 'Waiting',
+  PLANNING: 'Action selection',
+  ACTION_READY: 'The team is ready',
+  EXECUTING: 'Execution',
+  OBSERVING: 'Observation',
+  VERIFYING: 'Check',
+  RECOVERING: 'Recovery',
+  WAITING_FOR_USER: 'Need a solution',
+  FAILED: 'Error',
+  CANCELLED: 'Stopped',
+  COMPLETED: 'Completed',
 };
 const verdict = {
-  info: 'Наблюдение',
-  changed: 'Изменение подтверждено',
-  failed: 'Ошибка',
-  unchanged: 'Нет изменений',
-  closed: 'Окно закрыто',
-  rejected: 'Отклонено',
-  blocked: 'Заблокировано',
+  info: 'Observation',
+  changed: 'Change confirmed',
+  failed: 'Error',
+  unchanged: 'No changes',
+  closed: 'The window is closed',
+  rejected: 'Rejected',
+  blocked: 'Blocked',
 };
-const clock = (t: number) => new Date(t).toLocaleTimeString('ru-RU');
+const clock = (t: number) => new Date(t).toLocaleTimeString('en-US');
 const Waves = memo(function Waves() {
   return (
     <svg aria-hidden="true" className="cu-waves" viewBox="0 0 920 490" preserveAspectRatio="none">
@@ -176,11 +176,11 @@ function MonitorView({ entry }: { entry?: CuChatEntry }) {
     <section className={'cu-panel cu-stage' + (expanded && url ? ' enlarged' : '')}>
       <div className="cu-row">
         <Monitor size={16} />
-        <strong className="truncate">{entry?.current || 'Рабочий стол'}</strong>
+        <strong className="truncate">{entry?.current || 'Desk'}</strong>
         <span className="cu-space" />
         <span className={'cu-signal ' + (url ? 'on' : '')}>
           <i />
-          {url ? 'Снимок · ' + clock(entry!.previewAt!) : source ? 'Снимок недоступен' : 'Ожидание'}
+          {url ? 'Snapshot · ' + clock(entry!.previewAt!) : source ? 'Photo not available' : 'Waiting'}
         </span>
       </div>
       <div ref={box} className="cu-view">
@@ -188,7 +188,7 @@ function MonitorView({ entry }: { entry?: CuChatEntry }) {
           <div className="cu-image" style={{ width: 'min(' + 100 * zoom + '%, ' + height * ratio * zoom + 'px)', aspectRatio: ratio }}>
             <img
               src={url}
-              alt="Разрешённое окно"
+              alt="Allowed window"
               onError={() => setFailedUrl(url)}
               onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
             />
@@ -215,10 +215,10 @@ function MonitorView({ entry }: { entry?: CuChatEntry }) {
                 <path d="M58 53h44m-44 10h26m-26 10h34" stroke="#b9adff" strokeWidth="4" opacity=".6" strokeLinecap="round" />
                 <MousePointer2 x="101" y="51" width="51" height="51" strokeWidth="1.15" stroke="#eeeaff" fill="#9466fc" />
               </svg>
-              <h2>{source ? 'Снимок недоступен' : entry?.running ? 'Жду снимок окна' : 'Предпросмотр окна'}</h2>
+              <h2>{source ? 'Photo not available' : entry?.running ? 'I\'m waiting for a picture of the window' : 'Window preview'}</h2>
               <p>
                 <LockKeyhole size={13} />
-                Здесь видно только разрешённое окно
+                Only the enabled window is visible here
               </p>
             </div>
           </div>
@@ -231,30 +231,30 @@ function MonitorView({ entry }: { entry?: CuChatEntry }) {
               {entry.cursor.x}, {entry.cursor.y}
             </span>
           )}
-          <button title="След курсора" onClick={() => setTrail(!trail)} aria-pressed={trail}>
-            <MousePointer2 size={15} /> След
+          <button title="Cursor trail" onClick={() => setTrail(!trail)} aria-pressed={trail}>
+            <MousePointer2 size={15} /> Trace
           </button>
           <span className="cu-space" />
-          <button title="Уменьшить" disabled={zoom <= 0.5} onClick={() => setZoom(zoom - 0.25)}>
+          <button title="Decrease" disabled={zoom <= 0.5} onClick={() => setZoom(zoom - 0.25)}>
             <Minus size={15} />
           </button>
           <button onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-          <button title="Увеличить" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.25)}>
+          <button title="Enlarge" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.25)}>
             <Plus size={15} />
           </button>
-          <button title="Вписать в окно" onClick={() => setZoom(1)}>
+          <button title="Fit into window" onClick={() => setZoom(1)}>
             <Maximize size={15} />
           </button>
           <span className="cu-space" />
-          <button onClick={() => expand(!expanded)} title={expanded ? 'Свернуть' : 'Увеличить область просмотра'}>
+          <button onClick={() => expand(!expanded)} title={expanded ? 'Collapse' : 'Enlarge viewing area'}>
             {expanded ? <Shrink size={16} /> : <Expand size={16} />}
           </button>
           <a
             href={url}
             download={'kovrelon-' + entry?.previewAt + (entry?.previewMime === 'image/png' ? '.png' : '.jpg')}
-            title="Сохранить текущий снимок"
+            title="Save current photo"
           >
-            <Camera size={16} /> Снимок
+            <Camera size={16} /> Snapshot
           </a>
         </div>
       )}
@@ -308,7 +308,7 @@ export default function ComputerPage() {
           setConnection(r.chat?.available ?? r.available);
         }
       } catch {
-        if (alive) setConnection({ ok: false, reason: 'Сервер не отвечает' });
+        if (alive) setConnection({ ok: false, reason: 'Server is not responding' });
       }
       if (alive && active) timer = window.setTimeout(poll, document.hidden ? 1500 : 400);
     };
@@ -393,29 +393,29 @@ export default function ComputerPage() {
         <button
           type="button"
           className={'cu-connection cu-signal ' + (connection?.ok ? 'on' : '')}
-          title={connection?.reason || 'Проверить подключение к Windows'}
+          title={connection?.reason || 'Check connection to Windows'}
           onClick={() => refresh((n) => n + 1)}
         >
           <i />
-          {connection ? (connection.ok ? 'Сервис доступен' : 'Нет подключения') : 'Проверка…'}
+          {connection ? (connection.ok ? 'Service available' : 'No connection') : 'Checking...'}
         </button>
         <span className="cu-space" />
-        <button className="cu-button" disabled={active} onClick={() => setView('cu-history')} title="История действий">
+        <button className="cu-button" disabled={active} onClick={() => setView('cu-history')} title="Action history">
           <History size={15} />
-          История
+          History
         </button>
         <button className="cu-button" disabled={active} aria-pressed={setup} onClick={() => configure(!setup)}>
           <SlidersHorizontal size={15} />
-          {setup ? 'К задаче' : 'Настройки'}
+          {setup ? 'To the task' : 'Settings'}
         </button>
         {canControl && !entry?.paused && (
           <button
             className="cu-button"
             onClick={() => entry && void api.cuChatPause(entry.conversationId, 'user').then(show).catch(error)}
-            title="Приостановить агента до ручного продолжения"
+            title="Suspend agent until manual continuation"
           >
             <Hand size={15} />
-            Взять управление
+            Take control
           </button>
         )}
         {canControl && (
@@ -426,13 +426,13 @@ export default function ComputerPage() {
               (entry.paused ? api.cuChatResume(entry.conversationId) : api.cuChatPause(entry.conversationId)).then(show).catch(error)
             }
           >
-            {entry?.paused ? <Play size={15} /> : <Pause size={15} />} {entry?.paused ? 'Продолжить' : 'Пауза'}
+            {entry?.paused ? <Play size={15} /> : <Pause size={15} />} {entry?.paused ? 'Continue' : 'Pause'}
           </button>
         )}
         {(active || running) && (
           <button
             className="cu-button stop"
-            title="Остановить (Esc)"
+            title="Stop (Esc)"
             disabled={!active && !running}
             onClick={() => {
               void api.cuStop().catch(error);
@@ -440,7 +440,7 @@ export default function ComputerPage() {
             }}
           >
             <Square size={13} fill="currentColor" />
-            Стоп
+            Stop
           </button>
         )}
       </div>
@@ -448,23 +448,23 @@ export default function ComputerPage() {
         <div role="alert" className="cu-alert">
           {connection.reason}
           <button className="btn" onClick={() => refresh((n) => n + 1)}>
-            Повторить
+            Repeat
           </button>
         </div>
       )}
       {setup ? (
         <div className="cu-panel cu-setup">
           <ComputerSettings />
-          <h2>Защита от повторов</h2>
+          <h2>Replay protection</h2>
           {(
             [
-              ['failures', 'Одинаковых ошибок', 2, 1, 5],
-              ['stagnant', 'Шагов без прогресса', 3, 1, 10],
-              ['recoveries', 'Попыток восстановления', 2, 1, 5],
-              ['strategies', 'Стратегий', 3, 1, 3],
-              ['retries', 'Повторов без команды', 2, 0, 4],
-              ['reasoningTokens', 'Бюджет рассуждения', 768, 64, 4096],
-              ['timeoutMs', 'Тайм-аут модели, мс', 90000, 1000, 600000],
+              ['failures', 'Same mistakes', 2, 1, 5],
+              ['stagnant', 'Steps without progress', 3, 1, 10],
+              ['recoveries', 'Recovery attempts', 2, 1, 5],
+              ['strategies', 'Strategies', 3, 1, 3],
+              ['retries', 'Repeats without command', 2, 0, 4],
+              ['reasoningTokens', 'Budget Reasoning', 768, 64, 4096],
+              ['timeoutMs', 'Model timeout, ms', 90000, 1000, 600000],
             ] as const
           ).map(([key, title, d, min, max]) => (
             <label key={key}>
@@ -489,7 +489,7 @@ export default function ComputerPage() {
           <aside className="cu-panel cu-side">
             <div className="cu-row">
               <Activity size={17} />
-              <strong>Ход задачи</strong>
+              <strong>Progress of the task</strong>
               <span className="cu-space" />
               {started && (
                 <span className="cu-timer">
@@ -502,21 +502,21 @@ export default function ComputerPage() {
                 <div role="status" className={'cu-signal ' + (active && !entry?.paused ? 'on' : '')}>
                   <i />
                   {entry?.paused === 'user'
-                    ? 'Управление у вас'
+                    ? 'You have control'
                     : entry?.paused
-                      ? 'Пауза'
+                      ? 'Pause'
                       : active && !ex
-                        ? 'Подключение'
+                        ? 'Connection'
                         : (states[state] ?? state)}
                 </div>
                 <p>{task}</p>
-                <progress aria-label="Использовано действий" value={entry?.actions ?? 0} max={cu.maxActions} />
+                <progress aria-label="Actions used" value={entry?.actions ?? 0} max={cu.maxActions} />
                 <div className="cu-row">
                   <span>
-                    Действий {entry?.actions ?? 0} / {cu.maxActions}
+                    Actions {entry?.actions ?? 0} / {cu.maxActions}
                   </span>
                   <span className="cu-space" />
-                  Повторов {(ex?.recoveryCount ?? 0) + (ex?.repairCount ?? 0)}
+                  Repetitions{(ex?.recoveryCount ?? 0) + (ex?.repairCount ?? 0)}
                 </div>
                 {ex?.targetApplication && <small>{ex.targetApplication}</small>}
               </div>
@@ -524,13 +524,13 @@ export default function ComputerPage() {
             <div className="cu-feed">
               {!active && !ex && !isDesktopChat && !entry?.history.length && (
                 <div className="cu-suggestions">
-                  <h2>С чего начать?</h2>
-                  <p>Выберите пример и уточните задачу перед запуском.</p>
+                  <h2>Where to start?</h2>
+                  <p>Select an example and clarify the task before starting.</p>
                   {(
                     [
-                      [PanelsTopLeft, 'Окна', 'Перечисли открытые окна и покажи, какое сейчас активно.'],
-                      [Globe2, 'Поиск в Google', 'Открой Google через Computer Use, найди сегодняшнюю дату и назови её.'],
-                      [ScanEye, 'Анализ экрана', 'Посмотри на активное окно и опиши доступные действия.'],
+                      [PanelsTopLeft, 'Windows', 'List open windows and show which one is currently active.'],
+                      [Globe2, 'Google Search', 'Open Google via Computer Use, find today\'s date and say it.'],
+                      [ScanEye, 'Screen Analysis', 'Look at the active window and describe the available actions.'],
                     ] as const
                   ).map(([Icon, title, text]) => (
                     <button key={title} onClick={() => fill(text)}>
@@ -549,7 +549,7 @@ export default function ComputerPage() {
               {active && !entry?.op && !pending && (
                 <div className="cu-row text-muted">
                   <LoaderCircle size={15} className="animate-spin" />
-                  {entry?.paused ? 'Пауза' : ex?.last_action || 'Подготовка задачи'}
+                  {entry?.paused ? 'Pause' : ex?.last_action || 'Preparing the task'}
                 </div>
               )}
               {ex?.next_action && <p className="cu-alert">{ex.next_action}</p>}
@@ -559,17 +559,17 @@ export default function ComputerPage() {
                   <button
                     className="cu-button"
                     onClick={() => fill(task)}
-                    title="Вернуть задачу в поле ввода и проверить перед повторным запуском"
+                    title="Return the task to the input field and check before running again"
                   >
                     <RotateCcw size={14} />
-                    Повторить задачу
+                    Repeat task
                   </button>
                 )}
               {last?.role === 'assistant' && !active && isDesktopChat && (
                 <p className="cu-result">
                   {last.error ||
                     last.content ||
-                    (last.status === 'stopped' ? 'Остановлено пользователем.' : 'Нет подтверждённого результата.')}
+                    (last.status === 'stopped' ? 'Stopped by user.' : 'No confirmed result.')}
                 </p>
               )}
               {logs
@@ -616,7 +616,7 @@ export default function ComputerPage() {
             {ex ? (
               <button aria-pressed={logs} className="cu-row cu-log" onClick={() => setLogs(!logs)}>
                 <ListTree size={15} />
-                {logs ? 'Показать действия' : 'Журнал выполнения'}
+                {logs ? 'Show actions' : 'Execution log'}
                 <span className="cu-space" />
                 <ChevronDown size={15} />
               </button>
@@ -624,15 +624,15 @@ export default function ComputerPage() {
               <div className="cu-safety">
                 <ShieldCheck size={18} />
                 <span>
-                  Контроль доступа
+                  Access Control
                   <small>
                     {mode === 'off'
-                      ? 'Управление выключено'
+                      ? 'Control disabled'
                       : mode === 'observe'
-                        ? 'Разрешено только наблюдение'
+                        ? 'Only observation allowed'
                         : mode === 'assist'
-                          ? 'Вы подтверждаете каждый шаг'
-                          : 'Важные действия требуют подтверждения'}
+                          ? 'You confirm every step'
+                          : 'Important actions require confirmation'}
                   </small>
                 </span>
               </div>
@@ -644,8 +644,8 @@ export default function ComputerPage() {
               rows={2}
               value={query}
               disabled={busy || !!stream}
-              aria-label="Задача"
-              placeholder="Что сделать на компьютере?"
+              aria-label="Task"
+              placeholder="What to do on the computer?"
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -659,11 +659,11 @@ export default function ComputerPage() {
                 <Cpu size={15} />
                 <select
                   disabled={!!stream || busy || probing}
-                  aria-label="Локальная модель"
+                  aria-label="Local model"
                   value={selected?.name ?? ''}
                   onChange={(e) => choose(e.target.value)}
                 >
-                  {!selected && <option>Нет моделей</option>}
+                  {!selected && <option>No models</option>}
                   {local.map((m) => (
                     <option key={m.name}>{m.name}</option>
                   ))}
@@ -673,42 +673,42 @@ export default function ComputerPage() {
                 <ShieldCheck size={15} />
                 <select
                   disabled={!!stream || busy || probing}
-                  aria-label="Доступ"
+                  aria-label="Access"
                   value={mode}
                   onChange={(e) => void setMode(e.target.value as typeof mode)}
                 >
-                  <option value="off">Доступ выключен</option>
-                  <option value="observe">Наблюдение</option>
-                  <option value="assist">Каждый шаг</option>
-                  <option value="task">Важные действия</option>
+                  <option value="off">Access disabled</option>
+                  <option value="observe">Observation</option>
+                  <option value="assist">Every step</option>
+                  <option value="task">Important Steps</option>
                 </select>
               </label>
               <span className="cu-space" />
               {mode === 'off' ? (
-                <button className="cu-start" title="Выберите уровень доступа для новой задачи" onClick={() => configure(true)}>
-                  Настроить доступ
+                <button className="cu-start" title="Select the access level for the new task" onClick={() => configure(true)}>
+                  Set up access
                 </button>
               ) : (
                 <button
                   disabled={probing || !connection?.ok || !selected || !!stream || busy || !query.trim()}
-                  title="Запустить задачу (Enter)"
+                  title="Run task (Enter)"
                   onClick={start}
                   className="cu-start"
                 >
-                  {busy ? <LoaderCircle size={16} className="animate-spin" /> : <ArrowUp size={16} />}Запустить
+                  {busy ? <LoaderCircle size={16} className="animate-spin" /> : <ArrowUp size={16} />}Launch
                 </button>
               )}
             </div>
             <div className="cu-meta">
               {selected ? (
                 <>
-                  <span>{caps?.includes('tools') ? 'Вызов инструментов' : 'JSON-режим'}</span>
-                  <span title="Возможности выбранной модели">
-                    {caps?.includes('vision') ? 'Vision · снимки окна' : 'Без vision · элементы окон'}
+                  <span>{caps?.includes('tools') ? 'Calling tools' : 'JSON mode'}</span>
+                  <span title="Features of the selected model">
+                    {caps?.includes('vision') ? 'Vision · window shots' : 'Without vision window elements'}
                   </span>
                 </>
               ) : (
-                <button onClick={() => setView('models')}>Выбрать локальную модель</button>
+                <button onClick={() => setView('models')}>Select local model</button>
               )}
               {selected && (
                 <button
@@ -716,20 +716,20 @@ export default function ComputerPage() {
                   onClick={() => void probeModel()}
                   disabled={probing || !!stream || busy}
                   title={
-                    checks.map((c) => c.id + ' · ' + c.detail).join('\n') || 'Тестовые запросы к Ollama без доступа к рабочему столу'
+                    checks.map((c) => c.id + ' · ' + c.detail).join('\n') || 'Test requests to Ollama without desktop access'
                   }
                 >
                   {probing
-                    ? 'Проверяю…'
+                    ? 'I\'m checking...'
                     : probeWarning
-                      ? 'Есть ограничения'
+                      ? 'There are restrictions'
                       : checks.length
-                        ? 'Проверено · ' + checks.length
-                        : 'Проверить модель'}
+                        ? 'Verified · ' + checks.length
+                        : 'Check model'}
                 </button>
               )}
               <span className="cu-space" />
-              {active ? 'Esc · остановить' : 'Shift + Enter · новая строка'}
+              {active ? 'Esc · stop' : 'Shift + Enter new line'}
             </div>
           </div>
         </div>

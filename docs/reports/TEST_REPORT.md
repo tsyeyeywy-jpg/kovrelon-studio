@@ -1,71 +1,71 @@
-# Kovrelon Studio 1.0.0-rc.2 — проверка 18.12.2026
+# Kovrelon Studio 1.0.0-rc.2 - check 12/18/2026
 
-## Проверка на локальной Ollama
+## Check on local Ollama
 
-Временные сценарии запускались из временной рабочей папки. В `results.jsonl` записаны результаты отдельных прогонов с параметрами, событиями и отчётами. Стенд использовал собранный сервер из `server/dist`, отдельную SQLite-базу и порт 33327. Ollama работала на 11434. Профиль рабочего приложения использован только для проверки двух ответов на 3210.
+Temporary scripts were run from a temporary working folder. `results.jsonl` records the results of individual runs with parameters, events and reports. The stand used a assembled server from `server/dist`, a separate SQLite database and port 33327. Ollama ran on 11434. The worker application profile was used only to test two responses to 3210.
 
-| Команда | Результат |
+| Team | Result |
 |---|---|
-| `node live.mjs` | Первая серия воспроизвела ложный отказ. После исправления получены девять ответов и один ожидаемый отказ для большого текста. |
-| `node live.mjs history continue` | Повторная проверка истории и склейки продолжения после доработки. |
-| `node smoke-app.mjs` | Два ответа на 3210, оба со статусом `complete`, затем `archived true`. |
-| `node overflow.mjs overflow` | Получен ответ, ошибку переполнения воспроизвести не удалось. |
-| `ollama ps`, `nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits` | Контроль размещения и свободной VRAM. Свободная RAM измерялась через `os.freemem()`. |
+| `node live.mjs` | The first episode reproduced a false refusal. After correction, nine responses were received and one expected rejection for large text. |
+| `node live.mjs history continue` | Re-checking the story and merging the continuation after revision. |
+| `node smoke-app.mjs` | Two replies to 3210, both with status `complete`, then `archived true`. |
+| `node overflow.mjs overflow` | A response was received, but the overflow error could not be reproduced. |
+| `ollama ps`, `nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits` | Control of placement and free VRAM. Free RAM was measured via `os.freemem()`. |
 
-## Замеры
+## Measurements
 
-18 декабря 2026, Windows 11, Ryzen 7 5700X, 32 ГиБ RAM, RTX 3060 12 ГиБ, Ollama 0.40.24, `gemma4:26b` Q4_K_M, идентификатор `001e5dafc3c7`. Реальные генерации через HTTP API Kovrelon. Контекст задавался через параметры чата. Время до первого токена (TTFT) и скорость взяты из инспектора. Общее время измерено от запроса генерации до закрытия потока. Минимумы свободной памяти получены по выборке в начале, каждые 1,5 с и в конце. Возможны кратковременные пики между отсчётами.
+December 18, 2026, Windows 11, Ryzen 7 5700X, 32 GiB RAM, RTX 3060 12 GiB, Ollama 0.40.24, `gemma4:26b` Q4_K_M, ID `001e5dafc3c7`. Real generation via HTTP API Kovrelon. The context was set through the chat parameters. Time to first token (TTFT) and speed are taken from the inspector. The total time is measured from the generation request until the thread is closed. The minimums of free memory were obtained by sampling at the beginning, every 1.5 s and at the end. Short-term peaks between readings are possible.
 
-### До исправления
+### Before correction
 
-Один ответ при 2048 за 28 494 мс, затем 9 отказов планировщика до отправки запроса в модель. Первый отказ при попытке 4096 через 177 мс — «Модель gemma4:26b не помещается в память этого компьютера даже с контекстом 2048: Не хватает RAM: на CPU уйдёт ≈17.3 ГБ, свободно 5.4 ГБ (запас 3.0 ГБ).» Это локальная ошибка оценки. Записи о падении раннера для такого отказа нет.
+One response at 2048 in 28,494 ms, then 9 scheduler failures before sending the request to the model. The first failure when trying 4096 after 177 ms - “The gemma4:26b model does not fit into the memory of this computer even with context 2048: Not enough RAM: ≈17.3 GB will be used on the CPU, 5.4 GB free (3.0 GB spare).” This is a local estimation error. There is no record of a runner falling for such a failure.
 
-### После исправления учёта памяти
+### After fixing memory accounting
 
-Каждый запрос вернул `pong`. Контекст из `/api/ps` совпал с запрошенным. Параметры `think=false`, `temperature=0`, `num_predict=24`. В каждом ответе 357 входных и всего 2 выходных токена, поэтому эти короткие ответы плохо подходят для сравнения скорости длительной генерации.
+Each request returned `pong`. The context from `/api/ps` matched the requested one. Parameters `think=false`, `temperature=0`, `num_predict=24`. Each response has 357 input tokens and only 2 output tokens, so these short responses are poorly suited for comparing long-running generation rates.
 
-| Запрос и факт | num_gpu | Всего, мс | TTFT, мс | ток/с | Своб. VRAM, МиБ | Своб. RAM, МиБ | SIZE из ollama ps |
+| Query and fact | num_gpu | Total, ms | TTFT, ms | current/s | Free VRAM, MiB | Free RAM, MiB | SIZE from ollama ps |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 2048 | 15 | 29014 | 26622 | 11,8 | 1601 | 6508 | 993 MB |
 | 4096 | 14 | 28846 | 28406 | 12,9 | 1602 | 6088 | 961 MB |
 | 8192 | 14 | 28848 | 28444 | 12,1 | 1976 | 5945 | 998 MB |
 | 16384 | 13 | 29805 | 29364 | 11,9 | 2066 | 5583 | 1.0 GB |
 
-Для всех четырёх запусков `ollama ps` показала `100% GPU` при размере около 1 ГБ для модели порядка 18 ГБ. Эти цифры не отражают полного размещения весов. `num_gpu` — число запрошенных слоёв. Точные доли памяти CPU/GPU по этим данным не определяются. Результат 16384 подтверждает возможность работы при текущей нагрузке. Условия другой сессии могут отличаться.
+For all four runs, `ollama ps` showed `100% GPU` at about 1 GB for a model of about 18 GB. These figures do not reflect the full placement of the scales. `num_gpu` - number of requested layers. The exact shares of CPU/GPU memory are not determined from these data. The result 16384 confirms the ability to work with the current load. Conditions for other sessions may vary.
 
-### Дополнительные живые сценарии
+### Additional live scenarios
 
-- «Привет» в авто-режиме дал 4096, `num_gpu=14`, `tools.count=0`, TTFT 28 393 мс, 21,3 ток/с.
-- История из 99 синтетических сообщений и вопроса. Сжатие сработало, ответ «ВЕГА». Код повторялся в истории. Повторная проверка с доступным инструментом истории заняла 61 548 мс, 4096, `num_gpu=15`. Сам вызов поиска здесь не подтверждён.
-- Автопродолжение при `num_predict=16`. Сначала на границе частей получалось «1415». После исправления три продолжения за 4099 мс дали числа 1–24 с пробелами без пропусков, повторов и склеек.
-- Сообщение из 75 000 символов при 2048 отклонено до генерации за 236 мс с `request_too_large`. Оценка 23 064 токена текста и 339 токенов инструкций. Исходный запрос не обрезан.
-- Создан PDF на 105 страниц. Найден код `RIVER-729` со страницы 93 за 4824 мс при 4096.
-- Файловые инструменты при 8192 за 36 041 мс создали `hello.txt` и `bye.txt` в папке тестового чата. Содержимое прочитано с диска и совпало с `hello` и `bye`. В запросе 14 определений инструментов. Вызов `request_tools` в этом сценарии не зафиксирован.
-- После запуска обновлённого приложения на 3210 контрольный чат при 4096 и `num_gpu=15` получил `pong` за 30 649 мс (свободно до запроса 5361 МиБ) и `ok` за 887 мс (6714 МиБ). TTFT 28 263 и 582 мс соответственно. В обоих случаях фактический контекст 4096. Диагностический чат перенесён в архив.
-- Проверка длинной истории с 9040 символами в старом ответе при 4096 и пороге автосжатия 95% в тестовой базе. В оценке 3032 токена, в ответе Ollama только 370 входных токенов. Получен `pong`, в журнале только `ok`. Этот тест не доказывает, что старый ответ целиком попал в модель. Восстановления после ошибки в этом запуске не было.
+- “Hello” in auto mode gave 4096, `num_gpu=14`, `tools.count=0`, TTFT 28,393 ms, 21.3 current/s.
+- A story of 99 synthetic messages and a question. The compression worked, the answer is “VEGA”. The code has been repeated throughout history. Rechecking with the available history tool took 61,548 ms, 4096, `num_gpu=15`. The search call itself is not confirmed here.
+- Auto-continue at `num_predict=16`. At first, at the border of the parts it turned out to be “1415”. After correction, three continuations in 4099 ms produced numbers 1–24 with spaces without gaps, repeats, or splices.
+- A message of 75,000 characters at 2048 was rejected before generation in 236 ms with `request_too_large`. Estimated 23,064 text tokens and 339 instruction tokens. The original request is not truncated.
+- Created a PDF of 105 pages. Found code `RIVER-729` from page 93 in 4824 ms at 4096.
+- File tools at 8192 created `hello.txt` and `bye.txt` in the test chat folder in 36,041 ms. The contents were read from disk and matched `hello` and `bye`. There are 14 tool definitions in the query. The call to `request_tools` is not fixed in this scenario.
+- After launching the updated application on 3210, the control chat at 4096 and `num_gpu=15` received `pong` in 30,649 ms (5361 MiB free before request) and `ok` in 887 ms (6714 MiB). TTFT 28,263 and 582 ms respectively. In both cases, the actual context is 4096. The diagnostic chat has been moved to the archive.
+- Checking a long history with 9040 characters in the old answer at 4096 and the auto-compression threshold of 95% in the test database. While the estimate has 3032 tokens, Ollama's response only has 370 input tokens. Received `pong`, only `ok` in the log. This test does not prove that the old answer was completely included in the model. There was no recovery from the error in this launch.
 
-## Mock-тесты и проверка восстановления
+## Mock tests and recovery verification
 
-`node recovery-test.mjs simulated_crash` вызвал одну искусственную ошибку `runner_crash` до первого токена в тестовом клиенте на 33327. Повтор действительно выполнен на локальной Gemma. Журнал в хронологическом порядке — `runner_crash (4096, 15) → recovery (4096, 11) → recovered (4096, 11) → ok (4096, 11)`. Ответ `pong` за 32 140 мс, TTFT 29 809 мс, 11,6 ток/с. Минимумы свободной памяти 1581 МиБ VRAM и 4686 МиБ RAM. Контекст остался 4096. Реального падения CUDA не было. Рабочий клиент на 3210 не подменялся.
+`node recovery-test.mjs simulated_crash` caused one synthetic error `runner_crash` before the first token in the test client on 33327. The replay was indeed performed on the local Gemma. Journal in chronological order - `runner_crash (4096, 15) → recovery (4096, 11) → recovered (4096, 11) → ok (4096, 11)`. Reply `pong` in 32,140 ms, TTFT 29,809 ms, 11.6 current/s. Free memory minimums are 1581 MiB VRAM and 4686 MiB RAM. The context remained 4096. There was no real crash in CUDA. The working client on 3210 was not replaced.
 
-### Автотесты и сборка
+### Autotests and assembly
 
-Команды выполнены в `D:\nexus-ai-studio-main`. Автотесты используют mock Ollama, отдельные тесты работают с реальными файлами и SQLite. Первая полная проверка при занятой памяти дала 16 ошибок в пяти наборах. Следующий прогон с добавленным тестом истории выявил ещё два зависимых от машины случая в `multi-analysis`. В тестовом приложении для mock-моделей теперь воспроизводимый объём памяти. Тесты планировщика с дефицитом RAM и неполным отчётом Ollama сохранены отдельно.
+Commands executed in `D:\nexus-ai-studio-main`. Autotests use mock Ollama, separate tests work with real files and SQLite. The first full test with full memory yielded 16 errors in five sets. The next run with the added history test revealed two more machine-dependent cases in `multi-analysis`. The test application for mock models now has a reproducible amount of memory. Scheduler tests with RAM shortage and incomplete Ollama report are stored separately.
 
-| Команда | Результат |
+| Team | Result |
 |---|---|
-| `npm.cmd install` | Установка выполнена. Две находки аудита в зависимостях разработки. `npm.cmd audit --omit=dev` показала 0. |
-| `npx.cmd tsc -p server/tsconfig.json --noEmit` | Код 0, диагностик нет. |
-| `npx.cmd tsc -p web/tsconfig.json --noEmit` | Код 0, диагностик нет. |
-| `npm.cmd exec -w server -- vitest run test/unit/context-engine.mock.test.ts` | `22 passed (22)`, включая поиск уникального кода в сжатой истории. |
-| `npm.cmd test` | Сервер `295 passed (295)`, 33 набора. Клиент `11 passed (11)`, 5 наборов. |
-| `npm.cmd run build` | Код 0, Vite `built in 2.98s`, сервер `tsc -p tsconfig.json`. Предупреждение Vite о размере Monaco более 900 кБ. |
-| `npm.cmd start --prefix desktop` | `kovrelon-studio-desktop@1.0.0-rc.2 start`, окно Kovrelon Studio, порт 3210. |
+| `npm.cmd install` | The installation is complete. Two audit findings in development dependencies. `npm.cmd audit --omit=dev` showed 0. |
+| `npx.cmd tsc -p server/tsconfig.json --noEmit` | Code 0, no diagnostics. |
+| `npx.cmd tsc -p web/tsconfig.json --noEmit` | Code 0, no diagnostics. |
+| `npm.cmd exec -w server -- vitest run test/unit/context-engine.mock.test.ts` | `22 passed (22)`, including searching for a unique code in the compressed history. |
+| `npm.cmd test` | Server `295 passed (295)`, 33 sets. Client `11 passed (11)`, 5 sets. |
+| `npm.cmd run build` | Code 0, Vite `built in 2.98s`, server `tsc -p tsconfig.json`. Vite warning about Monaco being over 900kb in size. |
+| `npm.cmd start --prefix desktop` | `kovrelon-studio-desktop@1.0.0-rc.2 start`, Kovrelon Studio window, port 3210. |
 | `Invoke-RestMethod http://127.0.0.1:3210/api/health` | `{"ok":true,"app":"kovrelon-studio","version":"1.0.0-rc.2","activeStreams":0}` |
 
-## Что ещё не подтверждено
+## What has not yet been confirmed
 
-- Реальный аварийный выход CUDA, переключение между двумя установленными моделями, параллельные генерации и 30-минутное наблюдение за расходом RAM процессов.
-- Сквозная отправка всех частей через кнопку в окне. Есть модульные тесты сохранности текста и пар эмодзи в UTF-16.
-- Работа всех режимов агента и Computer Use на настоящем рабочем столе с моделью.
-- Portable EXE и установщик отложены по решению пользователя. GitHub не изменялся.
+- Real CUDA emergency exit, switching between two installed models, parallel generation and 30-minute monitoring of RAM consumption of processes.
+- End-to-end sending of all parts via a button in the window. There are unit tests for the integrity of text and emoji pairs in UTF-16.
+- Work of all agent and Computer Use modes on a real desktop with a model.
+- Portable EXE and installer are deferred by user decision. GitHub has not changed.

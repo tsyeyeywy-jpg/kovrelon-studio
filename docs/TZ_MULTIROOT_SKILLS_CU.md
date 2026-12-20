@@ -1,151 +1,151 @@
-# Техническое задание: мультипапочная рабочая область, навыки, Computer Use
+# Terms of reference: multi-folder workspace, skills, Computer Use
 
-Версия исходников на момент аудита: `1.0.0-rc.2`.
-Рабочая папка исходников: `D:\nexus-ai-studio-main`.
-Установленное приложение: `D:\Kovrelon Studio` (собранный Electron, без исходников TypeScript).
-Дата: 19.12.2026.
+Source version at the time of audit: `1.0.0-rc.2`.
+Working source folder: `D:\nexus-ai-studio-main`.
+Installed application: `D:\Kovrelon Studio` (built by Electron, without TypeScript sources).
+Date: 12/19/2026.
 
-Документ составлен по коду, а не по ощущениям. **Уже есть** — функция работает в исходниках. **Доделать** — пункт этого задания, которого в коде нет или он неполный.
+The document is compiled by code, not by feeling. **Already exists** - the function works in the source code. **Complete** is a point in this task that is not in the code or is incomplete.
 
-## Общие правила
+## General rules
 
-- Не пересоздавать проект и не ломать рабочие функции.
-- Сохранить визуальный стиль: графит, фиолетовый акцент, компактная навигация.
-- Не менять модели Ollama и файлы вне проекта.
-- Не отправлять изменения на GitHub.
-- Не утверждать, что живой Windows, DPI, несколько мониторов, Chrome, Блокнот или Steam проверены, если этого не было.
-- Честные статусы Computer Use сохраняются: «Остановлено», «не выполнено», «изменений не видно».
-- Локальный ИИ в программе должен знать о Computer Use, навыках и нескольких рабочих папках и не выдумывать, что действие выполнено.
+- Do not recreate the project and do not break working functions.
+- Save visual style: graphite, purple accent, compact navigation.
+- Do not change Ollama models and files outside the project.
+- Do not push changes to GitHub.
+- Do not claim that live Windows, DPI, multiple monitors, Chrome, Notepad or Steam are checked if they are not.
+- Honest Computer Use statuses are saved: “Stopped”, “not completed”, “no changes visible”.
+- Local AI in the program should know about Computer Use, skills and several working folders and not invent that the action has been completed.
 
-## 1. Мультипапочная рабочая область
+## 1. Multi-folder workspace
 
-### Уже есть
+### Already available
 
-- Таблица SQLite `project_roots`: `id`, `project_id`, `path`, `label`, `enabled`.
-- Добавление, отключение и удаление одной папки.
-- Поиск по включённым корням с `rootName` и `relativePath`.
-- Сборщик контекста с заголовком `[rootName] relative/path (lines X–Y)` и лимитом символов.
-- Защита от `..`, абсолютных путей вне корня и symlink/junction.
-- Ошибка неоднозначного пути, если файл есть в нескольких корнях.
-- Вкладки Monaco с ключом `rootId:relativePath` и бейджем имени корня.
-- Инструменты агента принимают `rootId` / `rootName` / `relativePath`.
+- SQLite table `project_roots`: `id`, `project_id`, `path`, `label`, `enabled`.
+- Add, disable and delete one folder.
+- Search by included roots with `rootName` and `relativePath`.
+- Context collector with `[rootName] relative/path (lines X–Y)` header and character limit.
+- Protection against `..`, absolute paths outside the root and symlink/junction.
+- Ambiguous path error if the file is in multiple roots.
+- Monaco tabs with key `rootId:relativePath` and root name badge.
+- Agent tools accept `rootId` / `rootName` / `relativePath`.
 
-### Доделать
+### Finish
 
-1. Кнопка «Добавить папки» и нативный диалог с выбором нескольких папок сразу.
-2. Перетаскивание нескольких папок на панель рабочей области.
-3. Список корней: имя, переключатель, удаление с подтверждением, обрезанный путь.
-4. Счётчики: сколько корней включено и сколько файлов в индексе.
-5. Поле порядка корней в SQLite (`sort_order`).
-6. API добавления сразу нескольких путей: `{ paths: string[] }`.
-7. Агент в конце задачи сообщает, какие корни смотрел и какие файлы читал или менял.
-8. Тест добавления нескольких корней за один вызов.
+1. “Add folders” button and a native dialog with selecting several folders at once.
+2. Drag and drop multiple folders onto the workspace panel.
+3. List of roots: name, switch, delete with confirmation, truncated path.
+4. Counters: how many roots are included and how many files are in the index.
+5. Root order field in SQLite (`sort_order`).
+6. API for adding several paths at once: `{ paths: string[] }`.
+7. At the end of the task, the agent reports which roots it looked at and which files it read or changed.
+8. Test of adding multiple roots in one call.
 
-Пути вроде `D:\gta\d3d12` в код не зашиваются.
+Paths like `D:\gta\d3d12` are not included in the code.
 
-## 2. Навыки
+## 2. Skills
 
-### Уже есть
+### Already available
 
-- Страница «Навыки»: имя, описание, инструменты, права, статус, переключатель.
-- Включение и выключение глобально или для проекта.
-- Настройки навыков лежат в SQLite (`settings` и `projects.settings`).
-- Выключенный навык убирает свои инструменты у модели.
+- “Skills” page: name, description, tools, rights, status, switch.
+- Enable/disable globally or per project.
+- Skill settings are in SQLite (`settings` and `projects.settings`).
+- A disabled skill removes its tools from the model.
 
-### Доделать
+### Finish
 
-1. Категория навыка и бейджи возможностей: vision, tools, computer use, web search.
-2. Предупреждение, если **текущая** модель не умеет нужное (например, навык требует vision, а модель текстовая).
-3. Кнопка «Проверить навык»: без побочных действий, только доступность модели, инструментов и прав.
-4. Таймлайн выполнения: запланированные шаги, инструменты, результаты, ошибки.
-5. Навыки подчиняются тем же подтверждениям, что и агент: без автовхода, без автоотправки форм, без разрушительных действий без спроса.
-6. Тесты сохранения вкл/выкл и предупреждения о возможностях модели.
+1. Skill category and capability badges: vision, tools, computer use, web search.
+2. Warning if the **current** model does not have the required skills (for example, the skill requires vision, but the model is text).
+3. “Check skill” button: no side effects, only availability of the model, tools and rights.
+4. Execution timeline: planned steps, tools, results, errors.
+5. Skills are subject to the same confirmations as an agent: no auto-login, no auto-submitting forms, no destructive actions without asking.
+6. On/off saving tests and warnings about model capabilities.
 
-## 3. Инструменты агента
+## 3. Agent tools
 
-### Уже есть
+### Already available
 
 - `list_dir` / `list_directory`, `read_file`, `search_files`, `search_text` / `search_in_files`, `propose_patch`, `apply_patch`.
-- Предпросмотр патча показывает `[rootName] relativePath`.
-- Ошибка инструмента возвращается модели, бесконечный цикл ограничен лимитом шагов.
+- The patch preview shows `[rootName] relativePath`.
+- Tool error is returned to the model, the infinite loop is limited by the step limit.
 
-### Доделать
+### Finish
 
-- Отчёт агента: осмотренные корни, прочитанные файлы, изменённые файлы.
-- При неоднозначном пути — явная ошибка с просьбой указать корень.
-- Отключённый корень недоступен инструментам и ИИ.
+- Agent report: inspected roots, read files, modified files.
+- If the path is ambiguous, there is an obvious error with a request to indicate the root.
+- A disabled root is not accessible to tools and AI.
 
 ## 4. Computer Use
 
-### Уже есть
+### Already available
 
-- Панель в чате только во время реальной сессии рабочего стола.
-- Пауза, «Вернуть управление», Стоп, Esc, Ctrl+Shift+F12.
-- Пауза, если пользователь сам двинул мышь или нажал клавишу.
-- Повтор одинакового снимка модели не отправляется.
-- Адаптивное уменьшение снимка, JPEG, лимит действий.
-- Проверка после действия: «окно изменилось» / «изменений не видно» / «окно закрылось».
-- Поля паролей закрашиваются, ввод в них запрещён.
-- Помощник Windows выводит окно на передний план и учитывает DPI окна.
+- Chat panel only during a real desktop session.
+- Pause, “Return control”, Stop, Esc, Ctrl+Shift+F12.
+- Pause if the user himself moved the mouse or pressed a key.
+- A repeat of the same model photo is not sent.
+- Adaptive photo reduction, JPEG, action limit.
+- Check after action: “the window has changed” / “no changes are visible” / “the window has closed.”
+- Password fields are shaded and entry into them is prohibited.
+- Windows Assistant brings the window to the foreground and takes into account the window's DPI.
 
-### Доделать
+### Finish
 
-Интерфейс:
+Interface:
 
-- Верхняя строка: окно, статус (активно / пауза / остановлено), время, действия `2/7`, счётчик ошибок.
-- Таймлайн: значок, имя инструмента, длительность, статус «готово / ошибка / выполняется», короткий результат.
-- Живое превью: масштаб и «вписать», время последнего снимка, в памяти не больше 5 последних снимков.
-- Сворачиваемые блоки: «Рассуждения модели», «Скриншоты», «Действия», «Ошибки».
-- Панель Пауза / Стоп / Вернуть управление с подсказками горячих клавиш.
-- Баннер «Вы управляете — ИИ ждёт» с обратным отсчётом и кнопками продолжить / пауза.
-- Точная причина ошибки: SendInput не удался, окно не в фокусе, координаты вне окна, несовпадение DPI.
-- Диагностика: масштаб DPI, число мониторов, окно в фокусе, время последнего снимка.
+- Top line: window, status (active / paused / stopped), time, actions `2/7`, error counter.
+- Timeline: icon, tool name, duration, ready/error/running status, short result.
+- Live preview: scale and “fit”, time of the last shot, no more than 5 last shots in memory.
+- Collapsible blocks: “Model Reasoning”, “Screenshots”, “Actions”, “Errors”.
+- Panel Pause / Stop / Return control with hotkey prompts.
+- “You control - AI is waiting” banner with countdown and continue/pause buttons.
+- Exact cause of error: SendInput failed, window not in focus, coordinates outside window, DPI mismatch.
+- Diagnostics: DPI scale, number of monitors, window in focus, last shot time.
 
-Скорость:
+Speed:
 
-- Если один и тот же инструмент с теми же аргументами вызван 2–3 раза без прогресса — остановка `NO_PROGRESS`.
-- Лимит шагов (по умолчанию 20) и лимит подряд идущих ошибок (по умолчанию 3).
-- Повтор одного и того же рассуждения останавливает цикл.
-- Снимок по запросу, пропуск дублей, уменьшение до 1280×720 или 1024×768.
-- Ожидания асинхронные, Стоп сразу отменяет ожидание и очередь.
+- If the same tool with the same arguments is called 2-3 times without progress - stop `NO_PROGRESS`.
+- Limit of steps (default 20) and limit of consecutive errors (default 3).
+- Repeating the same reasoning stops the cycle.
+- On-demand snapshot, skipping takes, downsizing to 1280×720 or 1024×768.
+- Waits are asynchronous, Stop immediately cancels the wait and the queue.
 
-Надёжность:
+Reliability:
 
-- Перед кликом: конечные координаты, не NaN и не отрицательные, точка внутри окна, учёт масштаба снимка и DPI.
-- После действия — повторное наблюдение; если состояния нет, `NO_CHANGE`, без слепого повтора.
-- Перед каждым действием заново читать прямоугольник окна.
-- Для браузера по возможности читать заголовок и адресную строку через UI Automation.
-- Пароли не вводить. Формы сами не отправлять. Поле входа — пауза и вопрос пользователю.
-- Журнал шага: время, инструмент, аргументы, длительность, результат, причина ошибки, хеш снимка.
+- Before clicking: final coordinates, not NaN or negative, a point inside the window, taking into account the image scale and DPI.
+- After the action - repeated observation; if there is no state, `NO_CHANGE`, no blind repeat.
+- Before each action, read the window rectangle again.
+- It is possible for the browser to read the title and address bar through UI Automation.
+- Do not enter passwords. Do not submit the forms yourself. The entry field is a pause and a question to the user.
+- Step log: time, tool, arguments, duration, result, error reason, snapshot hash.
 
-## 5. Знания локального ИИ
+## 5. Local AI knowledge
 
-В системный промпт всегда добавляется короткий блок о программе:
+A short block about the program is always added to the system prompt:
 
-- Computer Use существует, включается настройкой и просьбой пользователя, видит только разрешённое окно.
-- Навыки можно включать и выключать; выключенный навык не даёт инструментов.
-- Проект может состоять из нескольких папок; путь без корня неоднозначен.
-- Нельзя утверждать, что клик, файл или команда выполнены, если инструмент этого не подтвердил.
+- Computer Use exists, is enabled by settings and user requests, and only sees the allowed window.
+- Skills can be turned on and off; a disabled skill does not provide tools.
+- A project can consist of several folders; a path without a root is ambiguous.
+- You cannot claim that a click, file or command has been completed unless the tool has confirmed it.
 
-## 6. Проверки
+## 6. Checks
 
-Автотесты (реальная файловая система или mock, без живого рабочего стола):
+Autotests (real file system or mock, no live desktop):
 
-- добавление нескольких корней сразу;
-- добавление, удаление, включение корней;
-- поиск по корням с метками;
-- сборщик контекста берёт файлы из разных корней;
-- обход пути между корнями блокируется;
-- неоднозначный путь даёт ошибку;
-- сохранение вкл/выкл навыка;
-- предупреждение о возможностях навыка;
-- проверка координат: вне окна, отрицательные, NaN;
-- перевод DPI;
-- обнаружение одинакового кадра;
-- повтор действия `NO_PROGRESS`;
-- отмена во время ожидания;
-- проверка фокуса окна перед кликом.
+- adding several roots at once;
+- adding, deleting, including roots;
+- search by roots with tags;
+- the context collector takes files from different roots;
+- traversal of the path between the roots is blocked;
+- an ambiguous path gives an error;
+- saving skill on/off;
+- warning about the capabilities of the skill;
+- checking coordinates: outside the window, negative, NaN;
+- DPI translation;
+- detection of the same frame;
+- repeat action `NO_PROGRESS`;
+- cancellation while waiting;
+- checking window focus before clicking.
 
-Команды: `npm run build`, `npm test`.
+Commands: `npm run build`, `npm test`.
 
-Живая проверка на Windows (DPI 100/125/150%, несколько мониторов, Chrome, Блокнот, Steam) в автотестах не считается пройденной.
+Live testing on Windows (DPI 100/125/150%, multiple monitors, Chrome, Notepad, Steam) is not considered passed in autotests.

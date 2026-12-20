@@ -29,7 +29,7 @@ try {
   assert.ok((await page.goto(url))?.ok(), 'Failed to load Studio');
   assert.ok((await created).ok(), 'Failed to create the initial chat');
   const input = page.locator('textarea:visible').first();
-  await input.fill('Какая сегодня дата?');
+  await input.fill('What date is today?');
   const before = new Date();
   await input.press('Enter');
   const reply = page.getByText(/Местное время —/).first();
@@ -41,7 +41,7 @@ try {
   )), 'Expected the local calendar date in chat');
   await page.locator('nav .nav-item').filter({ hasText: 'Computer Use' }).click();
   await page.getByRole('button', { name: /^Поиск в Google/ }).click();
-  const task = page.getByLabel('Задача', { exact: true });
+  const task = page.getByLabel('Task', { exact: true });
   assert.match(await task.inputValue(), /Google.*сегодняшнюю дату/);
   await page.getByRole('button', { name: /^Окна/ }).click();
   assert.match(await task.inputValue(), /Перечисли открытые окна/);
@@ -50,10 +50,10 @@ try {
   console.log('PASS: date, Computer Use drafts and compact layout');
   if (process.argv.includes('--observe')) {
     assert.ok(process.env.NEXUS_TEST_MODEL, 'Set NEXUS_TEST_MODEL to an installed model');
-    await page.getByLabel('Локальная модель').selectOption(process.env.NEXUS_TEST_MODEL);
-    await page.getByLabel('Доступ', { exact: true }).selectOption('observe');
-    await page.locator('.cu-start').filter({ hasText: 'Запустить' }).click();
-    await page.getByText('Завершено', { exact: true }).first().waitFor({ timeout: 45000 });
+    await page.getByLabel('Local model').selectOption(process.env.NEXUS_TEST_MODEL);
+    await page.getByLabel('Access', { exact: true }).selectOption('observe');
+    await page.locator('.cu-start').filter({ hasText: 'Launch' }).click();
+    await page.getByText('Completed', { exact: true }).first().waitFor({ timeout: 45000 });
     console.log('PASS: Windows observation completed');
   }
   assert.deepEqual(errors, []);

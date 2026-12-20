@@ -1,125 +1,125 @@
-# Техническое задание: Computer Use 2.0
+# Technical specification: Computer Use 2.0
 
-Документ описывает, как Computer Use устроен в репозитории сейчас, что изменено в этой итерации и что ещё нельзя считать сделанным. Это не отчёт о пройденных приёмочных тестах.
+The document describes how Computer Use is organized in the repository now, what has been changed in this iteration and what cannot be considered done yet. This is not a report of completed acceptance tests.
 
-## 1. Назначение
+## 1. Purpose
 
-Computer Use — локальный помощник внутри Kovrelon Studio. Он смотрит на окна Windows, которые пользователь явно разрешил, и выполняет действия мышью и клавиатурой только в этих окнах. Модель не выдаёт себе права: разрешения, остановка и отказ от опасных действий живут в сервере и в помощнике Windows.
+Computer Use is a local assistant inside Kovrelon Studio. It looks at Windows windows that the user has explicitly allowed, and performs mouse and keyboard actions only in those windows. The model does not give itself rights: permissions, stopping and refusing dangerous actions live in the server and in the Windows Assistant.
 
-Ориентир по поведению — обычные настольные ассистенты (наблюдение, подтверждение, стоп, рамка вокруг рабочей области). Интерфейс остаётся графитово-фиолетовым интерфейсом Kovrelon, без копирования чужого оформления.
+The behavior guide is the usual desktop assistants (observation, confirmation, stop, frame around the work area). The interface remains the graphite-purple Kovrelon interface, without copying someone else's design.
 
-## 2. Что уже было до этой итерации
+## 2. What already happened before this iteration
 
-Проверено по исходникам, а не по описанию релиза.
+Checked using sources, not release descriptions.
 
-| Часть | Где | Факт |
+| Part | Where | Fact |
 |---|---|---|
-| Помощник Windows | `server/assets/cu/NexusCu.cs` | Компилируется Windows PowerShell 5.1 (`Add-Type`) на время ответа и завершается вместе с ним. Права — обычные, без повышения. |
-| Список окон | тот же файл | `EnumWindows`, видимые верхние окна, без tool-window и cloaked. |
-| Снимок окна | `PrintWindow` + `PW_RENDERFULLCONTENT` | Снимается одно окно по дескриптору, не весь рабочий стол. Защищённые окна (display affinity) не снимаются. |
-| Дерево интерфейса | UI Automation | Роль, имя, прямоугольник, enabled, шаблоны Invoke / Toggle / Selection / Value / Scroll. Пароли закрашиваются и не читаются. |
-| Мышь | `SetCursorPos` + `SendInput` | Левый и правый клик, двойной клик. Если у элемента есть Invoke, Toggle или Selection, клик идёт через них, а не по пикселям. |
-| Клавиатура | `SendInput` | Текст через `KEYEVENTF_UNICODE` (раскладка не нужна: кириллица и латиница идут как символы). Сочетания — виртуальные клавиши. |
-| Прокрутка | ScrollPattern или колесо | Внутри разрешённого окна. |
-| Запуск | меню «Пуск», `steam://`, `https`, `ms-settings:` | Успех запуска не объявляется, пока не появилось новое окно (до ~8 с). |
-| Политика | `server/src/cu/policy.ts` | Наблюдение / помощь / задача. Пароли, системные сочетания (Win, Alt+Tab, Ctrl+Alt+Del, Alt+F4) и защищённые окна запрещены независимо от текста модели. |
-| Цикл в чате | `server/src/cu/chatComputer.ts` | Снимок → действие → новый снимок → сравнение элементов и картинки. Повтор одинакового неудачного действия ограничен. |
-| Стоп | Electron `globalShortcut` | Ctrl+Shift+F12, пока Computer Use включён. Esc — только пока агент действует. Кнопки «Стоп», «Пауза», «Вернуть управление» в панели чата. |
-| Модель без зрения | описание снимка отдельной vision-моделью | Выгружается сразу (`keep_alive: 0`). Если её нет, модели уходит только список элементов. |
+| Windows Assistant | `server/assets/cu/NexusCu.cs` | Compiles Windows PowerShell 5.1 (`Add-Type`) for response time and exits with it. The rights are ordinary, without enhancement. |
+| List of windows | same file | `EnumWindows`, visible top windows, without tool-window and cloaked. |
+| Window shot | `PrintWindow` + `PW_RENDERFULLCONTENT` | One window is captured per handle, not the entire desktop. Protected windows (display affinity) are not removed. |
+| Interface tree | UI Automation | Role, name, rectangle, enabled, Invoke / Toggle / Selection / Value / Scroll templates. Passwords are painted over and cannot be read. |
+| Mouse | `SetCursorPos` + `SendInput` | Left and right click, double click. If an element has Invoke, Toggle or Selection, the click goes through them, and not on pixels. |
+| Keyboard | `SendInput` | Text via `KEYEVENTF_UNICODE` (no layout needed: Cyrillic and Latin are used as symbols). Shortcuts are virtual keys. |
+| Scroll | ScrollPattern or wheel | Inside the allowed window. |
+| Launch | Start menu, `steam://`, `https`, `ms-settings:` | Launch success is not announced until a new window appears (up to ~8 s). |
+| Politics | `server/src/cu/policy.ts` | Observation/help/task. Passwords, system shortcuts (Win, Alt+Tab, Ctrl+Alt+Del, Alt+F4) and protected windows are prohibited regardless of the model text. |
+| Chat loop | `server/src/cu/chatComputer.ts` | Snapshot → action → new snapshot → comparison of elements and pictures. Repetition of the same unsuccessful action is limited. |
+| Stop | Electron `globalShortcut` | Ctrl+Shift+F12 while Computer Use is enabled. Esc - only while the agent is active. Buttons “Stop”, “Pause”, “Return control” in the chat panel. |
+| Model without vision | description of the image using a separate vision model | Unloads immediately (`keep_alive: 0`). If it is not there, only the list of elements is left for the model. |
 
-Чего в коде не было: перетаскивания, экранной рамки, автоматической паузы от руки пользователя, проверки, что прямоугольник элемента ещё внутри окна, координат окна для оверлея.
+What was not in the code: dragging, screen frame, automatic pause at the user's hand, checking that the element's rectangle is still inside the window, window coordinates for the overlay.
 
-Windows Graphics Capture не используется. Захват — `PrintWindow`. Это осознанный выбор: он снимает конкретное окно и не требует отдельного согласия на весь монитор. Ограничение: некоторые окна (игры с защитой, части GPU-композитинга) `PrintWindow` рисует пустыми или чёрными.
+Windows Graphics Capture is not used. Capture - `PrintWindow`. This is a deliberate choice: it captures a specific window and does not require separate consent for the entire monitor. Limitation: `PrintWindow` draws some windows (protected games, parts of GPU compositing) blank or black.
 
-## 3. Контракт помощника
+## 3. Assistant contract
 
-Помощник принимает одну JSON-строку на команду и отвечает одной JSON-строкой. Он сам отказывается:
+The helper accepts one JSON string per command and responds with one JSON string. He himself refuses:
 
-- действовать, если разрешённое окно не удалось вывести вперёд;
-- кликать и печатать в элемент, чей текущий прямоугольник пустой или вышел за границы окна (снимок устарел);
-- вводить текст в поле пароля;
-- снимать окно с display affinity;
-- запускать что-либо кроме ярлыка из меню «Пуск», http(s), `steam://rungameid/<id>` и `ms-settings:`.
+- act if the enabled window could not be brought forward;
+- click and print on an element whose current rectangle is empty or has gone beyond the window boundaries (the snapshot is out of date);
+- enter text in the password field;
+- remove window from display affinity;
+- launch anything other than a shortcut from the Start menu, http(s), `steam://rungameid/<id>` and `ms-settings:`.
 
-Команды: `windows`, `apps`, `launch`, `screens`, `screen`, `pointer`, `alive`, `snapshot`, `act`.
+Teams: `windows`, `apps`, `launch`, `screens`, `screen`, `pointer`, `alive`, `snapshot`, `act`.
 
-`pointer` возвращает положение курсора и метку `GetLastInputInfo`. Сервер сравнивает её с меткой после своего последнего ввода. Если метка новее, ответ ставится на паузу «управление у вас». Очередь действий не исполняется, пока пользователь не нажмёт «Продолжить» или «Дальше». Это не зависит от модели.
+`pointer` returns the cursor position and label of `GetLastInputInfo`. The server compares it with the label after its last input. If the label is newer, the response is paused “you are in control.” The action queue does not execute until the user clicks Continue or Next. This does not depend on the model.
 
-`act` типа `drag` ведёт курсор от начала к концу несколькими шагами `SetCursorPos` с зажатой левой кнопкой. Обе точки должны лежать внутри окна после перевода окна на передний план. В режиме «Задача» перетаскивание считается значимым и спрашивает подтверждение. В «Наблюдении» запрещено. В «Помощи» подтверждается, как и любое другое действие.
+`act` type `drag` moves the cursor from beginning to end in several steps `SetCursorPos` with the left button held down. Both points must lie inside the window after bringing the window to the front. In Task mode, the drag is considered significant and asks for confirmation. In "Observation" it is prohibited. In “Help” it is confirmed, like any other action.
 
-Координаты клика по снимку пересчитываются из пикселей изображения в экранные с учётом масштаба снимка и `GetWindowRect`. Перед этим процесс помощника запрашивает per-monitor DPI v2 (`SetProcessDpiAwarenessContext(-4)`), а если вызов недоступен — `SetProcessDPIAware`. В снимок кладутся `screenX`, `screenY` и `dpi` окна.
+The coordinates of the click on the image are recalculated from image pixels to screen pixels, taking into account the image scale and `GetWindowRect`. Before this, the assistant process requests per-monitor DPI v2 (`SetProcessDpiAwarenessContext(-4)`), and if the call is unavailable, `SetProcessDPIAware`. The `screenX`, `screenY` and `dpi` windows are placed in the snapshot.
 
-## 4. Оверлей
+## 4. Overlay
 
-Только в собранном или запущенном приложении Electron. В браузере оверлея нет: страница не может рисовать поверх чужих окон.
+Only in a built or running Electron application. There is no overlay in the browser: the page cannot draw on top of other people's windows.
 
-Пока у чата `running === true`:
+So far in chat `running === true`:
 
-- прозрачное окно-рамка по прямоугольнику разрешённого окна, `setIgnoreMouseEvents`, не берёт фокус;
-- узкая панель с подписью текущего действия и кнопками «Пауза» / «Дальше», «Мне», «Стоп»;
-- панель ставится над окном, а если там нет места — под ним, внутри рабочей области монитора;
-- физические пиксели окна делятся на `dpi/96`, потому что Electron задаёт положение в DIP;
-- оба окна называются `Kovrelon Computer Use` и выкидываются из списка окон помощника, чтобы агент не кликал по своей рамке;
-- когда ответ заканчивается, оба окна скрываются. Скрытой сессии нет: без идущего ответа помощник тоже останавливается.
+- a transparent window-frame along the rectangle of the allowed window, `setIgnoreMouseEvents`, does not take focus;
+- a narrow panel with a signature of the current action and the “Pause” / “Next”, “Me”, “Stop” buttons;
+- the panel is placed above the window, and if there is no space there, under it, inside the working area of the monitor;
+- the physical pixels of the window are divided by `dpi/96`, because Electron sets the position in DIP;
+- both windows are called `Kovrelon Computer Use` and are removed from the list of assistant windows so that the agent does not click on his frame;
+- when the response ends, both windows are hidden. There is no hidden session: without a response in progress, the assistant also stops.
 
-Цвет рамки берётся из акцента настроек (по умолчанию голубой). Это не отдельная тема «как у другого ассистента».
+The frame color is taken from the settings accent (blue by default). This is not a separate topic “like another assistant.”
 
-Кнопки панели ходят в главный процесс Electron, а тот — на локальный API с тем же заголовком, что и остальное приложение. Страница оверлея не получает права читать файлы и запускать программы.
+The panel buttons go to the main Electron process, which goes to a local API with the same title as the rest of the application. The overlay page does not get permission to read files or run programs.
 
-## 5. Режимы
+## 5. Modes
 
-| Режим | Наблюдение | Действия |
+| Mode | Observation | Actions |
 |---|---|---|
-| Выключено | нет | нет |
-| Наблюдение | разрешённые окна и, с отдельного согласия, монитор | нет, включая запуск и перетаскивание |
-| Помощь | да | каждое действие подтверждается в чате |
-| Задача | да | обычные клики, ввод и прокрутка идут сразу; запуск не из списка, ввод в оболочку, Enter, удаление, перетаскивание и координатный клик без элемента — с подтверждением |
+| Off | no | no |
+| Observation | allowed windows and, with separate consent, monitor | none, including launch and drag |
+| Help | yes | every action is confirmed in chat |
+| Problem | yes | regular clicks, typing, and scrolling happen all at once; launch not from the list, enter into the shell, Enter, delete, drag and drop and coordinate click without an element - with confirmation |
 
-Список заранее разрешённых процессов задаётся в настройках. Остальные окна спрашиваются в чате. Диалоги того же процесса доступны без нового вопроса. Чужое новое окно — нет.
+The list of pre-allowed processes is specified in the settings. The remaining windows are asked in the chat. Dialogues of the same process are available without a new question. Someone else's new window - no.
 
-## 6. Модели
+## 6. Models
 
-- Есть `tools` и `vision`: снимки и структурированные вызовы.
-- Есть `vision`, нет `tools`: вызов пишется текстом `<tool_call>{…}</tool_call>` и принимается только если имя есть в списке инструментов. Обычная проза («я нажму») действием не считается.
-- Нет `vision`: в модель уходит текст элементов. Если в настройках указана отдельная vision-модель, она описывает снимок и сразу выгружается.
-- Возможности читаются из `/api/show`. Если модель их не сообщает, Kovrelon так и пишет, а не подставляет зрение.
+- There are `tools` and `vision`: snapshots and structured calls.
+- Yes `vision`, no `tools`: the call is written with the text `<tool_call>{…}</tool_call>` and is accepted only if the name is in the list of tools. Ordinary prose (“I will click”) is not considered an action.
+- No `vision`: the text of the elements goes into the model. If a separate vision model is specified in the settings, it describes the image and is immediately uploaded.
+- Capabilities are read from `/api/show`. If the model doesn’t tell them, Kovrelon writes them instead of substituting vision.
 
-## 7. Производительность
+## 7. Performance
 
-Снимки только во время ответа, JPEG и ограничение длинной стороны (в режиме малой памяти — ещё меньше). Одинаковый снимок повторно в контекст не кладётся. Помощник не крутится в простое. Непрерывного захвата всего экрана нет.
+Snapshots only during response, JPEG and long side limitation (even less in low memory mode). The same image is not put into context again. The assistant does not spin when idle. There is no continuous capture of the entire screen.
 
-Обещания «ноль CPU» и «любой контекст» нет. На RTX 3060 12 ГБ и RTX 4050 6 ГБ две большие модели одновременно не держатся: vision-описание идёт отдельным запросом и выгружается.
+There are no “zero CPU” and “any context” promises. On the RTX 3060 12 GB and RTX 4050 6 GB, two large models cannot be supported at the same time: the vision description is a separate request and unloaded.
 
-## 8. Безопасность
+## 8. Security
 
-- Сервер слушает только localhost. Оверлей не открывает сеть наружу.
-- UAC, окна с запросом повышения и политики, запрещающие `Add-Type`, не обходятся. Если помощник не скомпилировался, Computer Use сообщает причину.
-- Пароли не читаются и не вводятся.
-- Текст на экране, включая страницы и диалоги, для модели помечен как данные.
-- Остановка (Esc, Ctrl+Shift+F12, «Стоп», закрытие окна в трей) рвёт ответ и убивает помощник. Уже поставленные в очередь действия не доигрываются.
+- The server listens only to localhost. The overlay does not open the network to the outside.
+- UAC, promotion prompt windows, and policies denying `Add-Type` are not bypassed. If the helper fails to compile, Computer Use reports the reason.
+- Passwords cannot be read or entered.
+- Text on screen, including pages and dialogs, is marked as data for the model.
+- Stop (Esc, Ctrl+Shift+F12, “Stop”, closing the window to the tray) tears up the answer and kills the assistant. Actions already queued are not completed.
 
-## 9. Приёмка
+## 9. Acceptance
 
-Сценарии ниже являются критериями. В этой сессии они **не выполнялись** на живом рабочем столе, поэтому ни один не помечен как пройденный.
+The scenarios below are the criteria. They **didn't run** on the live desktop in this session, so none are marked as completed.
 
-| | Сценарий | Что должно быть видно |
+| | Script | What should be visible |
 |---|---|---|
-| A | Открыть Steam через поиск или ярлык | Новое окно процесса Steam, не только фраза модели |
-| B | Блокнот, заданная фраза | Текст в элементе Edit после нового снимка |
-| C | Калькулятор, 256×32 | На экране 8192 |
-| D | Проводник, разрешённая папка | Заголовок или путь окна совпадает с папкой |
-| E | Раздел настроек разрешённого приложения | После перехода снимок показывает этот раздел |
-| F | Стоп во время задачи | После нажатия новых `SendInput` нет |
-| G | Окно на другом мониторе | Рамка и клик попадают в окно, а не в старые координаты |
-| H | Масштаб 100%, 125%, 150% | Рамка совпадает с окном, клик попадает в элемент |
-| I | Программа не установлена или доступ отозван | Агент останавливается и не сообщает успех |
+| A | Open Steam via search or shortcut | New Steam process window, not just a model phrase |
+| B | Notepad, given phrase | Text in the Edit element after the new snapshot |
+| C | Calculator, 256×32 | On screen 8192 |
+| D | Explorer, allowed folder | The title or path of the window is the same as the folder |
+| E | Allowed application settings section | After the transition, the snapshot shows this section |
+| F | Stop during a task | After clicking there are no new `SendInput` |
+| G | Window on another monitor | The frame and click go to the window, not to the old coordinates |
+| H | Zoom 100%, 125%, 150% | The frame coincides with the window, the click hits the element |
+| I | The program is not installed or access is revoked | Agent stops and does not report success |
 
-Автоматически проверяется политика (в том числе запрет перетаскивания в режиме наблюдения) на поддельном помощнике. Это не заменяет строки A–I.
+Automatically checks policies (including no dragging in watch mode) on the fake assistant. This does not replace lines A-I.
 
-## 10. Что сознательно не входит в эту итерацию
+## 10. What is deliberately not included in this iteration
 
-- Захват через Windows Graphics Capture.
-- Отдельный OCR-движок. Текст берётся из UI Automation; если его нет, остаётся снимок для vision-модели.
-- Рисование кружка ровно в точке клика. Сейчас цель видна рамкой окна и карточкой действия в чате.
-- Неограниченное управление всем рабочим столом без разрешения на приложение.
-- Подпись установщика и прогон сценариев A–I. Их должен выполнить человек на Windows с Ollama и разрешённым Computer Use.
+- Capture via Windows Graphics Capture.
+- Separate OCR engine. The text is taken from UI Automation; if it is not there, a snapshot remains for the vision model.
+- Drawing a circle exactly at the click point. Now the target is visible by the window frame and the action card in the chat.
+- Unlimited control of the entire desktop without application permission.
+- Installer signature and running scenarios A–I. They must be performed by a person on Windows with Ollama and Computer Use enabled.

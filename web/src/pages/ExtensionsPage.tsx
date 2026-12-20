@@ -28,7 +28,7 @@ const examples = {
     id: 'line-numbers',
     version: '1.0.0',
     api: 1,
-    description: 'Нумерация строк',
+    description: 'Line numbering',
     permissions: ['text:input'],
     dependencies: [],
     operations: ['number'],
@@ -59,7 +59,7 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
     if (busy) return;
     if (
       details &&
-      !(await confirmDialog({ title: id + ' · ' + action, body: details, okLabel: 'Подтвердить', danger: action === 'remove' }))
+      !(await confirmDialog({ title: id + ' · ' + action, body: details, okLabel: 'Confirm', danger: action === 'remove' }))
     )
       return;
     wait(true);
@@ -84,16 +84,16 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
   function submit() {
     try {
       const x = JSON.parse(raw);
-      if (!x.id) throw Error('Нужен id');
+      if (!x.id) throw Error('ID required');
       if (mcp) {
         void act(
           'save',
           x.id,
-          'Заменить конфигурацию и отключить сервер? Разрешения сбросятся. Запуска до проверки подключения не будет.',
+          'Replace the configuration and disable the server? Permissions will be reset. There will be no launch until the connection is checked.',
           { config: secret ? { ...x, token: secret } : x },
         );
       } else {
-        if (x.api !== 1) throw Error('Поддерживается API 1');
+        if (x.api !== 1) throw Error('API 1 supported');
         void act(
           collection.installed.some((i) => i.current.manifest.id === x.id) ? 'update' : 'install',
           x.id,
@@ -102,7 +102,7 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
         );
       }
     } catch {
-      report('Проверьте формат JSON, поля манифеста и версию API 1.');
+      report('Check the JSON format, manifest fields and API version 1.');
     }
   }
   const catalog = [
@@ -114,11 +114,11 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
       <div className="cu-head">
         {mcp ? <Cable /> : <Blocks />}
         <h1>
-          {mcp ? 'MCP-серверы' : 'Плагины'}
+          {mcp ? 'MCP servers' : 'Plugins'}
           <small>{mcp ? servers.length : 'API 1'}</small>
         </h1>
         <div className="cu-space" />
-        <button className="cu-button" title="Обновить" onClick={() => load().catch((e) => report(e.message))}>
+        <button className="cu-button" title="Update" onClick={() => load().catch((e) => report(e.message))}>
           <RotateCw size={15} />
         </button>
         <button
@@ -130,17 +130,17 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
           }}
         >
           <Plus size={15} />
-          {form ? 'Скрыть' : mcp ? 'Добавить сервер' : 'Свой источник'}
+          {form ? 'Hide' : mcp ? 'Add server' : 'Your source'}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
       {form && (
         <section className="cu-panel">
-          <h2>{mcp ? 'Подключение MCP' : 'Установка из JSON'}</h2>
+          <h2>{mcp ? 'MCP connection' : 'Installation from JSON'}</h2>
           <p>
             {mcp
-              ? 'Вставьте одну конфигурацию. Команда запускается с правами вашей учётной записи. Используйте только доверенные программы. Секреты передавайте через env или поле токена.'
-              : 'Сверьте SHA-256 с доверенным источником. Расширению доступны только операции с переданным текстом.'}
+              ? 'Insert one configuration. The command is launched with the rights of your account. Use only trusted programs. Pass secrets via env or token field.'
+              : 'Verify SHA-256 with a trusted source. The extension can only perform operations on the transmitted text.'}
           </p>
           <div className="cu-row">
             {mcp &&
@@ -157,21 +157,21 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
                 </button>
               ))}
             <input
-              aria-label="Импорт JSON"
+              aria-label="JSON import"
               type="file"
               accept=".json"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (f && f.size < 65536) change(await f.text());
-                else report('Файл должен быть меньше 64 КБ');
+                else report('The file must be less than 64 KB');
               }}
             />
           </div>
-          <textarea aria-label="Конфигурация JSON" spellCheck={false} value={raw} onChange={(e) => change(e.target.value)} />
+          <textarea aria-label="JSON configuration" spellCheck={false} value={raw} onChange={(e) => change(e.target.value)} />
           <div className="cu-row">
             {mcp ? (
               <input
-                placeholder="HTTP Bearer (необязательно)"
+                placeholder="HTTP Bearer (optional)"
                 autoComplete="off"
                 type="password"
                 value={secret}
@@ -179,12 +179,12 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
               />
             ) : (
               <>
-                <input placeholder="Источник" value={source} onChange={(e) => setSource(e.target.value)} />
-                <input placeholder="SHA-256 файла" value={hash} onChange={(e) => setHash(e.target.value)} />
+                <input placeholder="Source" value={source} onChange={(e) => setSource(e.target.value)} />
+                <input placeholder="SHA-256 file" value={hash} onChange={(e) => setHash(e.target.value)} />
               </>
             )}
             <button className="cu-start" disabled={busy} onClick={submit}>
-              {mcp ? 'Сохранить' : 'Проверить и установить'}
+              {mcp ? 'Save' : 'Check and install'}
             </button>
           </div>
         </section>
@@ -192,10 +192,10 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
       {mcp ? (
         <>
           <section className="cu-panel">
-            <h2>Подключение инструментов</h2>
+            <h2>Connecting instruments</h2>
             <p>
-              Добавьте сервер, включите его и проверьте соединение. Выберите разрешённые инструменты. В чате с локальной моделью
-              начните сообщение с <code>/mcp имя-сервера</code>. Каждый вызов требует подтверждения.
+              Add the server, turn it on and check the connection. Select allowed tools. Chat with a local model
+              start your message with <code>/mcp servername</code>. Each call requires confirmation.
             </p>
           </section>
           {servers.map((s) => (
@@ -204,12 +204,12 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
                 <h2>{s.id}</h2>
                 <span className={'cu-signal ' + (s.online ? 'on' : '')}>
                   <i />
-                  {s.online ? 'Подключён' : s.enabled ? 'Нет соединения' : 'Выключен'}
+                  {s.online ? 'Connected' : s.enabled ? 'No connection' : 'Off'}
                 </span>
                 <span className="cu-space" />
                 <button className="cu-button" disabled={busy} onClick={() => act(s.enabled ? 'disable' : 'enable', s.id)}>
                   <Power size={14} />
-                  {s.enabled ? 'Отключить' : 'Включить'}
+                  {s.enabled ? 'Disable' : 'Enable'}
                 </button>
                 <button
                   className="cu-button"
@@ -219,23 +219,23 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
                       s.online ? 'restart' : 'test',
                       s.id,
                       s.transport === 'stdio'
-                        ? 'Запустить локальную команду ' + s.endpoint + ' с сохранёнными аргументами и переменными?'
-                        : 'Подключиться к ' + s.endpoint + '?',
+                        ? 'Run local command ' + s.endpoint + ' with saved arguments and variables?'
+                        : 'Connect to ' + s.endpoint + '?',
                     )
                   }
                 >
-                  {s.online ? 'Перезапустить' : 'Проверить'}
+                  {s.online ? 'Restart' : 'Check'}
                 </button>
                 <button
                   className="cu-button stop"
                   disabled={busy}
-                  onClick={() => act('remove', s.id, 'Удалить подключение и его секреты?')}
+                  onClick={() => act('remove', s.id, 'Delete the connection and its secrets?')}
                 >
                   <Trash2 size={14} />
                 </button>
               </div>
               <p>
-                {s.transport} · {s.endpoint} · {s.timeoutMs} мс · {s.tools.length} инструментов
+                {s.transport} · {s.endpoint} · {s.timeoutMs} ms · {s.tools.length} tools
               </p>
               {s.tools.map((t) => (
                 <div key={t.name} className="cu-row">
@@ -258,7 +258,7 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
                 </div>
               ))}
               <details>
-                <summary>Журнал подключения</summary>
+                <summary>Connection log</summary>
                 <pre>{s.logs.join('\n')}</pre>
               </details>
             </article>
@@ -268,9 +268,9 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
         <>
           <div className="cu-row">
             <Search size={17} />
-            <input type="search" placeholder="Поиск по каталогу" value={query} onChange={(e) => search(e.target.value)} />
+            <input type="search" placeholder="Catalog search" value={query} onChange={(e) => search(e.target.value)} />
             <span className="cu-space" />
-            <small>В чате используйте /plugin имя-плагина и текст задачи</small>
+            <small>In chat, use /plugin plugin-name and task text</small>
           </div>
           <div className="ext-grid">
             {catalog
@@ -286,7 +286,7 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
                       <small>v{installed?.current.manifest.version ?? m.version}</small>
                     </div>
                     <p>{m.description}</p>
-                    <p>{installed?.current.source ?? 'Kovrelon Studio'} · Только переданный текст</p>
+                    <p>{installed?.current.source ?? 'Kovrelon Studio'} · Sent text only</p>
                     <div className="cu-row">
                       {(!installed || update) && (
                         <button
@@ -296,12 +296,12 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
                             act(
                               update ? 'update' : 'install',
                               m.id,
-                              'Версия ' + m.version + ' · ' + m.permissions.join(', ') + ' · ' + m.operations.join(' → '),
+                              'Version ' + m.version + ' · ' + m.permissions.join(', ') + ' · ' + m.operations.join(' → '),
                             )
                           }
                         >
                           <ArrowDownToLine size={14} />
-                          {update ? 'Обновить' : 'Установить'}
+                          {update ? 'Update' : 'Install'}
                         </button>
                       )}
                       {installed && (
@@ -312,23 +312,23 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
                             onClick={() => act(installed.enabled ? 'disable' : 'enable', m.id)}
                           >
                             <Power size={14} />
-                            {installed.enabled ? 'Отключить' : 'Включить'}
+                            {installed.enabled ? 'Disable' : 'Enable'}
                           </button>
                           {installed.previous && (
                             <button
                               className="cu-button"
                               disabled={busy}
-                              onClick={() => act('rollback', m.id, 'Вернуть предыдущую версию и отключить плагин?')}
+                              onClick={() => act('rollback', m.id, 'Revert to the previous version and disable the plugin?')}
                             >
-                              Откатить
+                              Rollback
                             </button>
                           )}
                           <button
                             className="cu-button stop"
                             disabled={busy}
-                            onClick={() => act('remove', m.id, 'Удалить плагин вместе с предыдущей версией?')}
+                            onClick={() => act('remove', m.id, 'Should I remove the plugin along with the previous version?')}
                           >
-                            Удалить
+                            Delete
                           </button>
                         </>
                       )}
@@ -338,7 +338,7 @@ export default function ExtensionsPage({ kind }: { kind: 'mcp' | 'plugins' }) {
               })}
           </div>
           <details>
-            <summary>Журнал изменений</summary>
+            <summary>Changelog</summary>
             <pre>{collection.logs.join('\n')}</pre>
           </details>
         </>
