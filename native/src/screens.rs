@@ -8,7 +8,7 @@ impl Studio {
         if ui
             .add_sized(
                 [ui.available_width(), 40.],
-                Button::new(bold("+   Новый чат", 15.).color(SIDE))
+                Button::new(bold("+ New chat", 15.).color(SIDE))
                     .fill(MINT)
                     .stroke(Stroke::NONE),
             )
@@ -30,11 +30,11 @@ impl Studio {
         ui.add_space(9.);
         ui.separator();
         ui.add_space(8.);
-        cap(ui, "ИСТОРИЯ");
+        cap(ui, "HISTORY");
         ui.add_space(3.);
         ui.add(
             TextEdit::singleline(&mut self.query)
-                .hint_text("Поиск чатов")
+                .hint_text("Search chats")
                 .desired_width(f32::INFINITY)
                 .margin(Margin::symmetric(9, 6)),
         );
@@ -46,7 +46,7 @@ impl Studio {
                 .max_height(height)
                 .show(ui, |ui| {
                     if self.s.chats.is_empty() {
-                        sub(ui, "Здесь появятся ваши чаты")
+                        sub(ui, "Your chats will appear here")
                     }
                     for (i, c) in self.s.chats.iter().enumerate().rev().filter(|(_, c)| {
                         c.title.to_lowercase().contains(&self.query.to_lowercase())
@@ -75,7 +75,7 @@ impl Studio {
                 });
         });
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-            if nav(ui, '\u{e713}', "Настройки", self.page == Page::Settings) {
+            if nav(ui, '\u{e713}', "Settings", self.page == Page::Settings) {
                 self.page = Page::Settings
             }
             ui.separator();
@@ -85,11 +85,11 @@ impl Studio {
                 ui.colored_label(c, "●");
                 ui.label(
                     RichText::new(if self.refresh.is_some() {
-                        "Проверяю Ollama"
+                        "Checking Ollama"
                     } else if self.online {
-                        "Ollama подключена"
+                        "Ollama connected"
                     } else {
-                        "Ollama недоступна"
+                        "Ollama is unavailable"
                     })
                     .size(13.)
                     .color(MUTED),
@@ -102,7 +102,7 @@ impl Studio {
         ComboBox::from_id_salt("model")
             .width(164.)
             .selected_text(if old.is_empty() {
-                "Нет моделей"
+                "No models"
             } else {
                 &old
             })
@@ -125,8 +125,8 @@ impl Studio {
             ui.set_width(ui.available_width());
             if self.vision {
                 ui.horizontal(|ui| {
-                    ui.colored_label(MINT, "Снимок окна приложен");
-                    if ui.small_button("Убрать").clicked() {
+                    ui.colored_label(MINT, "A screenshot of the window is attached.");
+                    if ui.small_button("Remove").clicked() {
                         self.vision = false
                     }
                 });
@@ -148,12 +148,12 @@ impl Studio {
                             .desired_width(f32::INFINITY)
                             .font(FontId::proportional(17.))
                             .frame(false)
-                            .hint_text("Напишите сообщение или команду…"),
+                            .hint_text("Write a message or command..."),
                     );
                 });
             ui.separator();
             ui.horizontal(|ui| {
-                if icon(ui, '\u{e723}', "Открыть документ или тест") {
+                if icon(ui, '\u{e723}', "Open a document or test") {
                     self.open_file()
                 }
                 self.model_select(ui);
@@ -167,14 +167,14 @@ impl Studio {
                         }
                     })
                     .response
-                    .on_hover_text("Уровень рассуждения");
+                    .on_hover_text("Level of reasoning");
                 self.dirty |= prev != self.s.level;
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if busy {
-                        if ui.button("Стоп").clicked() {
+                        if ui.button("Stop").clicked() {
                             self.cancel()
                         }
-                    } else if primary(ui, "Отправить  ↑").clicked() {
+                    } else if primary(ui, "Send ↑").clicked() {
                         send = true
                     }
                     if ui.available_width() > 110. {
@@ -201,10 +201,10 @@ impl Studio {
                         ui.push_id(n, |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(
-                                    bold(if msg.user { "Вы" } else { "Kovrelon" }, 15.)
+                                    bold(if msg.user { "You" } else { "Kovrelon" }, 15.)
                                         .color(if msg.user { MUTED } else { MINT }),
                                 );
-                                if icon(ui, '\u{e8c8}', "Копировать") {
+                                if icon(ui, '\u{e8c8}', "Copy") {
                                     ui.ctx().copy_text(msg.text.clone())
                                 }
                             });
@@ -226,25 +226,25 @@ impl Studio {
                     hero(ui);
                     self.composer(ui);
                     ui.add_space(19.);
-                    cap(ui, "БЫСТРЫЙ СТАРТ");
+                    cap(ui, "QUICK START");
                     ui.add_space(3.);
                     let cols = if ui.available_width() >= 770. { 4 } else { 2 };
                     let w = ((ui.available_width() + 8.) / cols as f32).floor() - 8.;
                     ui.horizontal_wrapped(|ui| {
-                        if tile(ui, w, '\u{e7be}', "Открыть тест", "Ссылка или файл", MINT)
+                        if tile(ui, w, '\u{e7be}', "Open test", "Link or file", MINT)
                         {
                             self.page = Page::Study
                         }
-                        if tile(ui, w, '\u{e7f4}', "Computer Use", "Окна и действия", BLUE)
+                        if tile(ui, w, '\u{e7f4}', "Computer Use", "Windows and actions", BLUE)
                         {
                             self.page = Page::Computer;
                             self.windows = desktop::windows()
                         }
-                        if tile(ui, w, '\u{e943}', "Проверить код", "Тесты проекта", LILAC)
+                        if tile(ui, w, '\u{e943}', "Check code", "Project tests", LILAC)
                         {
                             self.page = Page::Project
                         }
-                        if tile(ui, w, '\u{e74c}', "Навыки", "Настроить ассистента", GOLD)
+                        if tile(ui, w, '\u{e74c}', "Skills", "Set up an assistant", GOLD)
                         {
                             self.page = Page::Skills
                         }
@@ -255,11 +255,11 @@ impl Studio {
     fn study(&mut self, ui: &mut Ui) {
         intro(
             ui,
-            "Учёба и тесты",
-            "Откройте задание в браузере или потренируйтесь на этом компьютере.",
+            "Study and tests",
+            "Open the assignment in your browser or practice on this computer.",
         );
         card().show(ui, |ui| {
-            ui.label(bold("Онлайн-тест", 19.));
+            ui.label(bold("Online test", 19.));
             ui.horizontal_wrapped(|ui| {
                 for (name, url) in intent::SITES {
                     if ui.button(name).clicked() {
@@ -272,11 +272,11 @@ impl Studio {
                     .add(
                         TextEdit::singleline(&mut self.address)
                             .desired_width(ui.available_width() - 115.)
-                            .hint_text("Ссылка на тест, например forms.gle/…"),
+                            .hint_text("Link to the test, for example forms.gle/…"),
                     )
                     .lost_focus()
                     && ui.input(|i| i.key_pressed(Key::Enter));
-                if primary(ui, "Открыть").clicked() || submit {
+                if primary(ui, "Open").clicked() || submit {
                     match intent::link(&self.address) {
                         Ok(url) => self.propose(Action::Site(url)),
                         Err(e) => self.note = e,
@@ -285,10 +285,10 @@ impl Studio {
             });
             sub(
                 ui,
-                "Код от учителя вводится на сайте. На Урок и Всеосвіта откроют страницу входа.",
+                "The code from the teacher is entered on the website. A login page will open for Lesson and Vseosvita.",
             );
             ui.separator();
-            let options = ["Все сайты", "На Урок", "Всеосвіта"];
+            let options = ["All sites", "Na Urok", "Vseosvita"];
             ui.horizontal(|ui| {
                 ComboBox::from_id_salt("site")
                     .selected_text(options[self.site])
@@ -300,12 +300,12 @@ impl Studio {
                     });
                 ui.add(
                     TextEdit::singleline(&mut self.topic)
-                        .hint_text("Тема или название теста")
+                        .hint_text("Test topic or title")
                         .desired_width(ui.available_width() - 113.),
                 );
-                if ui.button("Найти").clicked() && !self.topic.trim().is_empty() {
+                if ui.button("Find").clicked() && !self.topic.trim().is_empty() {
                     self.propose(Action::Site(intent::search(
-                        &format!("тест {}", self.topic),
+                        &format!("test {}", self.topic),
                         self.site.checked_sub(1),
                     )))
                 }
@@ -313,22 +313,22 @@ impl Studio {
         });
         card().show(ui,|ui|{
             ui.set_width(ui.available_width());
-            ui.horizontal_wrapped(|ui|{ui.label(bold("Локальная тренировка",19.));if ui.button("Открыть файл").clicked(){self.open_file()}
-                if ui.button("Пример").clicked(){self.file="Пример".into();self.document="Столица Украины :: Київ\n12 × 7 :: 84\nФормула воды :: H2O".into();self.quiz=study::questions(&self.document).unwrap();self.graded=false}
+            ui.horizontal_wrapped(|ui|{ui.label(bold("Local training",19.));if ui.button("Open file").clicked(){self.open_file()}
+                if ui.button("Example").clicked(){self.file="Example".into();self.document="Capital of Ukraine :: Kiev\n12 × 7 :: 84\nWater formula :: H2O".into();self.quiz=study::questions(&self.document).unwrap();self.graded=false}
             });
-            sub(ui,"PDF, DOCX, TXT, MD, TSV и JSON. Для быстрой проверки пишите по одной паре «вопрос :: ответ» в строке.");
+            sub(ui,"PDF, DOCX, TXT, MD, TSV and JSON. For a quick check, write one “question::answer” pair per line.");
             if !self.document.is_empty(){
                 ui.horizontal(|ui|{
                     ui.colored_label(MINT,&self.file);
-                    if ui.small_button("Убрать файл").clicked(){self.document.clear();self.file.clear();self.quiz.clear()}
+                    if ui.small_button("Remove file").clicked(){self.document.clear();self.file.clear();self.quiz.clear()}
                 });
-                ui.collapsing("Текст документа",|ui|{ScrollArea::vertical().max_height(190.).show(ui,|ui|{ui.label(self.document.chars().take(16000).collect::<String>());});});
-                if ui.button("Разобрать в чате").clicked(){self.ask(format!("Объясни задания и проверь условия. Текст документа (до 6000 символов):\n{}",self.document.chars().take(6000).collect::<String>()))}
+                ui.collapsing("Document text",|ui|{ScrollArea::vertical().max_height(190.).show(ui,|ui|{ui.label(self.document.chars().take(16000).collect::<String>());});});
+                if ui.button("Discuss in chat").clicked(){self.ask(format!("Explain the tasks and check the conditions. Document text (up to 6000 characters):\n{}",self.document.chars().take(6000).collect::<String>()))}
             }
-            if self.document.is_empty(){ui.add(TextEdit::singleline(&mut self.topic).desired_width(f32::INFINITY).hint_text("Тема для тренировки"));}
+            if self.document.is_empty(){ui.add(TextEdit::singleline(&mut self.topic).desired_width(f32::INFINITY).hint_text("Topic for training"));}
             ui.horizontal_wrapped(|ui|{
                 self.model_select(ui);
-                if ui.add_enabled(self.task.is_none()&& !self.s.model.is_empty() &&(!self.topic.trim().is_empty()||!self.document.is_empty()),Button::new("Составить 5 вопросов")).clicked(){
+                if ui.add_enabled(self.task.is_none()&& !self.s.model.is_empty() &&(!self.topic.trim().is_empty()||!self.document.is_empty()),Button::new("Compose 5 questions")).clicked(){
                     self.generated.clear();
                     let model=self.s.model.clone();
                     let source=if self.document.is_empty(){&self.topic}else{&self.document};
@@ -336,7 +336,7 @@ impl Studio {
                     self.start(Job::Generate,move|tx,stop|worker::generate(model,data,tx,stop));
                 }
             });
-            if !self.document.is_empty(){sub(ui,"Для генерации используются первые 6000 символов документа.")}
+            if !self.document.is_empty(){sub(ui,"The first 6000 characters of the document are used for generation.")}
         });
         if !self.quiz.is_empty() {
             let n = self.quiz.len();
@@ -349,11 +349,11 @@ impl Studio {
             ui.label(bold(
                 if self.graded {
                     format!(
-                        "Верно {} из {n}",
+                        "Correct {} from {n}",
                         self.quiz.iter().filter(|q| q.correct()).count()
                     )
                 } else {
-                    format!("Отвечено {filled} из {n}")
+                    format!("Answered {filled} of {n}")
                 },
                 18.,
             ));
@@ -369,7 +369,7 @@ impl Studio {
                         ui.label(bold(format!("{}. {}", i + 1, q.prompt), 16.));
                         ui.add_enabled_ui(!self.graded, |ui| {
                             if q.choices.is_empty() {
-                                ui.add(TextEdit::singleline(&mut q.given).hint_text("Ваш ответ"));
+                                ui.add(TextEdit::singleline(&mut q.given).hint_text("Your answer"));
                             } else {
                                 for c in &q.choices {
                                     ui.radio_value(&mut q.given, c.clone(), c);
@@ -379,38 +379,38 @@ impl Studio {
                         if self.graded {
                             ui.colored_label(
                                 if q.correct() { MINT } else { GOLD },
-                                format!("Эталон: {}", q.answer),
+                                format!("Reference: {}", q.answer),
                             );
                         }
                     })
                 });
             }
             if !self.graded {
-                if primary(ui, "Проверить ответы").clicked() {
+                if primary(ui, "Check answers").clicked() {
                     self.graded = true
                 }
             } else {
                 ui.horizontal(|ui| {
-                    if primary(ui, "Заново").clicked() {
+                    if primary(ui, "Anew").clicked() {
                         self.graded = false;
                         for q in &mut self.quiz {
                             q.given.clear()
                         }
                     }
-                    if ui.button("Объяснить ошибки").clicked() {
+                    if ui.button("Explain errors").clicked() {
                         let errors = self
                             .quiz
                             .iter()
                             .filter(|q| !q.correct())
                             .map(|q| {
-                                format!("{}\nМой ответ: {}. Ключ: {}", q.prompt, q.given, q.answer)
+                                format!("{}\nMy answer: {}. Key: {}", q.prompt, q.given, q.answer)
                             })
                             .collect::<Vec<_>>();
                         if errors.is_empty() {
-                            self.note = "Все ответы верны".into()
+                            self.note = "All answers are correct".into()
                         } else {
                             self.ask(format!(
-                                "Объясни ошибки и проверь эталонные ответы:\n{}",
+                                "Explain the errors and check the standard answers:\n{}",
                                 errors.join("\n")
                             ))
                         }
@@ -440,13 +440,13 @@ impl Studio {
         }
         sub(
             ui,
-            "Выберите точку на снимке или попросите vision-модель найти её. Модель может ошибаться.",
+            "Select a point on the image or ask the vision model to find it. The model may be wrong.",
         );
         let point = shot.point;
         ui.horizontal_wrapped(|ui|{
             self.model_select(ui);
-            ui.add(TextEdit::singleline(&mut self.goal).hint_text("Например, поле кода учителя").desired_width(235.));
-            if ui.add_enabled(self.task.is_none()&&!self.goal.trim().is_empty()&&!self.s.model.is_empty(),Button::new("Найти на снимке")).clicked(){
+            ui.add(TextEdit::singleline(&mut self.goal).hint_text("For example, teacher code field").desired_width(235.));
+            if ui.add_enabled(self.task.is_none()&&!self.goal.trim().is_empty()&&!self.s.model.is_empty(),Button::new("Find in the picture")).clicked(){
                 let shot=self.shot.as_mut().unwrap();
                 shot.point=None;
                 self.location.clear();
@@ -458,15 +458,15 @@ impl Studio {
         ui.horizontal_wrapped(|ui| {
             if let Some(pt) = point
                 && self.task.is_none()
-                && primary(ui, "Клик по маркеру").clicked()
+                && primary(ui, "Click on the marker").clicked()
             {
                 self.pending = Some(Pending::Click(pt))
             }
-            if ui.button("Разобрать в чате").clicked() {
-                self.ask("Опиши, что видно в окне, и объясни следующий шаг.".into());
+            if ui.button("Discuss in chat").clicked() {
+                self.ask("Describe what is visible in the window and explain the next step.".into());
                 self.vision = true
             }
-            if ui.button("Убрать снимок").clicked() {
+            if ui.button("Remove photo").clicked() {
                 self.shot = None;
                 self.vision = false
             }
@@ -476,48 +476,48 @@ impl Studio {
         intro(
             ui,
             "Computer Use",
-            "Каждое действие требует подтверждения. Перед вводом проверяются окно, процесс и фокус.",
+            "Every action requires confirmation. Window, process, and focus are checked before input.",
         );
         card().show(ui,|ui|{
             ui.set_width(ui.available_width());
-            ui.label(bold("Быстрые действия",18.));
+            ui.label(bold("Quick Actions",18.));
             ui.horizontal_wrapped(|ui|{
-                for (name,exe) in [("Блокнот","notepad.exe"),("Проводник","explorer.exe"),("Калькулятор","calc.exe")]{if ui.button(name).clicked(){self.propose(Action::App(exe))}}
-                if ui.button("Открыть сайт или тест").clicked(){self.page=Page::Study}
+                for (name,exe) in [("Notepad","notepad.exe"),("Explorer","explorer.exe"),("Calculator","calc.exe")]{if ui.button(name).clicked(){self.propose(Action::App(exe))}}
+                if ui.button("Open site or test").clicked(){self.page=Page::Study}
             });
-            sub(ui,"Команды в чате — «открой Всеосвіту», «открой Блокнот», «введи Привет», «прокрути вниз».");
+            sub(ui,"Chat commands: “open Vseosvita”, “open Notepad”, “type Hello”, “scroll down”.");
         });
         card().show(ui,|ui|{
             ui.set_width(ui.available_width());
             ui.horizontal(|ui|{
-                ui.label(bold("Выбранное окно",18.));
-                if ui.button("Обновить").clicked(){self.windows=desktop::windows();self.target=None;}
+                ui.label(bold("Selected window",18.));
+                if ui.button("Update").clicked(){self.windows=desktop::windows();self.target=None;}
             });
-            ComboBox::from_id_salt("win").width(ui.available_width()).selected_text(self.target.as_ref().map_or("Выберите окно",|w|w.title.as_str())).show_ui(ui,|ui|{
+            ComboBox::from_id_salt("win").width(ui.available_width()).selected_text(self.target.as_ref().map_or("Select window",|w|w.title.as_str())).show_ui(ui,|ui|{
                 for w in &self.windows{ui.selectable_value(&mut self.target,Some(w.clone()),&w.title);}
             });
             ui.add_enabled_ui(self.target.is_some()&&self.s.controls,|ui|{
                 ui.horizontal_wrapped(|ui|{
-                    if ui.button("На передний план").clicked(){self.propose(Action::Focus)}
-                    if ui.button("Вверх").clicked(){self.propose(Action::Page(false))}
-                    if ui.button("Вниз").clicked(){self.propose(Action::Page(true))}
-                    if ui.add_enabled(self.task.is_none()&&self.capture.is_none(),Button::new("Снимок окна")).clicked(){
+                    if ui.button("To the foreground").clicked(){self.propose(Action::Focus)}
+                    if ui.button("Up").clicked(){self.propose(Action::Page(false))}
+                    if ui.button("Down").clicked(){self.propose(Action::Page(true))}
+                    if ui.add_enabled(self.task.is_none()&&self.capture.is_none(),Button::new("Window shot")).clicked(){
                         let w=self.target.clone().unwrap();
                         let (tx,rx)=mpsc::channel();self.capture=Some(rx);self.shot=None;
                         thread::spawn(move||{let r=w.capture();let _=tx.send((w,r));});
                     }
                 });
                 ui.horizontal(|ui|{
-                    ui.add(TextEdit::singleline(&mut self.typing).desired_width(ui.available_width()-110.).hint_text("Текст для активного поля"));
-                    if primary(ui,"Ввести").clicked(){self.propose(Action::Type(self.typing.clone()))}
+                    ui.add(TextEdit::singleline(&mut self.typing).desired_width(ui.available_width()-110.).hint_text("Text for active field"));
+                    if primary(ui,"Enter").clicked(){self.propose(Action::Type(self.typing.clone()))}
                 });
             });
-            sub(ui,"Снимок хранится в памяти. Перед отправкой модели проверьте, что на нём нет личных данных.");
+            sub(ui,"The picture is stored in memory. Before submitting your model, make sure there is no personal information on it.");
             if self.shot.as_ref().is_some_and(|s|self.target.as_ref()!=Some(&s.window)) {self.shot=None;self.vision=false;}
             if self.shot.is_some() && self.s.controls {self.shot_controls(ui);}
         });
         if !self.history.is_empty() {
-            cap(ui, "ЖУРНАЛ СЕАНСА");
+            cap(ui, "SESSION LOG");
             for s in self.history.iter().rev().take(16) {
                 sub(ui, s)
             }
@@ -526,33 +526,33 @@ impl Studio {
     fn project(&mut self, ui: &mut Ui) {
         intro(
             ui,
-            "Проекты",
-            "Проверяйте код и разбирайте вывод тестов вместе с локальной моделью.",
+            "Projects",
+            "Review code and parse test output alongside the local model.",
         );
         card().show(ui,|ui|{
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui|{
-                if primary(ui,"Выбрать папку").clicked() && let Some(dir)=rfd::FileDialog::new().pick_folder(){
+                if primary(ui,"Select folder").clicked() && let Some(dir)=rfd::FileDialog::new().pick_folder(){
                     self.runners=worker::runners(&dir);self.project=Some(dir);self.log.clear()
                 }
                 if let Some(dir)=&self.project{ui.label(dir.display().to_string());}
             });
             if self.runners.is_empty(){
-                if self.project.is_some(){ui.colored_label(GOLD,"Команд тестирования в корне не найдено. Проверьте выбранную папку.");}
-                sub(ui,"Поддерживаются npm, pnpm, Yarn, Cargo, Go, pytest, Maven и .NET. Нужны установленные инструменты и зависимости проекта.");
+                if self.project.is_some(){ui.colored_label(GOLD,"No testing commands were found in the root. Check the selected folder.");}
+                sub(ui,"Supports npm, pnpm, Yarn, Cargo, Go, pytest, Maven and .NET. Requires installed tools and project dependencies.");
             }
             for r in &self.runners{
                 ui.horizontal(|ui|{
                     ui.monospace(r.label());
-                    if ui.add_enabled(self.task.is_none()&&self.s.tests,Button::new("Запустить")).clicked(){self.pending=Some(Pending::Test(self.project.clone().unwrap(),*r))}
+                    if ui.add_enabled(self.task.is_none()&&self.s.tests,Button::new("Launch")).clicked(){self.pending=Some(Pending::Test(self.project.clone().unwrap(),*r))}
                 });
             }
         });
         if !self.log.is_empty() {
-            ui.horizontal(|ui|{ui.label(bold("Вывод тестов",18.));if icon(ui,'\u{e8c8}',"Копировать"){ui.ctx().copy_text(self.log.clone())}
-                if ui.button("Разобрать в чате").clicked(){
+            ui.horizontal(|ui|{ui.label(bold("Test output",18.));if icon(ui,'\u{e8c8}',"Copy"){ui.ctx().copy_text(self.log.clone())}
+                if ui.button("Discuss in chat").clicked(){
                     let tail=self.log.chars().rev().take(6000).collect::<Vec<_>>().into_iter().rev().collect::<String>();
-                    self.ask(format!("Разбери журнал тестов, найди причину сбоев и предложи исправления. Последние 6000 символов:\n{tail}"))
+                    self.ask(format!("Analyze the test log, find the cause of failures and suggest fixes. Last 6000 characters:\n{tail}"))
                 }
             });
             Frame::new()
@@ -573,27 +573,27 @@ impl Studio {
     fn skills(&mut self, ui: &mut Ui) {
         intro(
             ui,
-            "Навыки",
-            "Управляйте доступными действиями и задавайте собственные инструкции для чата.",
+            "Skills",
+            "Manage available actions and set your own chat instructions.",
         );
         card().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            cap(ui, "ВСТРОЕННЫЕ ДЕЙСТВИЯ");
+            cap(ui, "BUILT-IN ACTIONS");
             for (flag, name, desc) in [
                 (
                     &mut self.s.online,
-                    "Онлайн-тесты и ссылки",
-                    "Открытие сайта, поиск темы и вход на учебные платформы.",
+                    "Online tests and links",
+                    "Open the site, search for a topic, and log into the learning platforms.",
                 ),
                 (
                     &mut self.s.controls,
                     "Computer Use",
-                    "Запуск приложений, снимок выбранного окна, прокрутка и ввод.",
+                    "Launch applications, snapshot the selected window, scroll and enter.",
                 ),
                 (
                     &mut self.s.tests,
-                    "Тесты проекта",
-                    "Определение команды по файлам проекта и запуск после подтверждения.",
+                    "Project tests",
+                    "Defining a command from project files and launching after confirmation.",
                 ),
             ] {
                 self.dirty |= ui.checkbox(flag, bold(name, 16.)).changed();
@@ -608,7 +608,7 @@ impl Studio {
                     ui.horizontal(|ui| {
                         self.dirty |= ui.checkbox(&mut s.enabled, bold(&s.name, 16.)).changed();
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if icon(ui, '\u{e74d}', "Удалить навык") {
+                            if icon(ui, '\u{e74d}', "Delete skill") {
                                 delete = Some(i)
                             }
                         });
@@ -629,23 +629,23 @@ impl Studio {
             self.dirty = true
         }
         card().show(ui, |ui| {
-            ui.label(bold("Добавить навык", 18.));
+            ui.label(bold("Add a skill", 18.));
             sub(
                 ui,
-                "Инструкции передаются в чат и не предоставляют дополнительных прав.",
+                "Instructions are sent to the chat and do not provide additional rights.",
             );
             ui.add(
                 TextEdit::singleline(&mut self.skill)
-                    .hint_text("Название")
+                    .hint_text("Title")
                     .char_limit(60),
             );
             ui.add(
                 TextEdit::multiline(&mut self.instructions)
-                    .hint_text("Как ассистенту выполнять задачу?")
+                    .hint_text("How should an assistant complete a task?")
                     .desired_width(f32::INFINITY)
                     .char_limit(2000),
             );
-            if primary(ui, "Добавить и включить").clicked()
+            if primary(ui, "Add and enable").clicked()
                 && !self.skill.trim().is_empty()
                 && !self.instructions.trim().is_empty()
             {
@@ -659,9 +659,9 @@ impl Studio {
         });
     }
     fn models(&mut self, ui: &mut Ui) {
-        intro(ui, "Модели", "Локальные модели Ollama на этом компьютере.");
+        intro(ui, "Models", "Local Ollama models on this computer.");
         ui.horizontal(|ui| {
-            if ui.button("Обновить список").clicked() {
+            if ui.button("Update list").clicked() {
                 self.refresh()
             }
             sub(ui, "127.0.0.1:11434")
@@ -672,8 +672,8 @@ impl Studio {
                     ui.label(bold(m, 17.));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if *m == self.s.model {
-                            ui.colored_label(MINT, "Выбрана");
-                        } else if ui.button("Выбрать").clicked() {
+                            ui.colored_label(MINT, "Selected");
+                        } else if ui.button("Select").clicked() {
                             self.s.model = m.clone();
                             self.dirty = true
                         }
@@ -684,39 +684,39 @@ impl Studio {
         if self.models.is_empty() {
             sub(
                 ui,
-                "Запустите Ollama, установите чат-модель и обновите список.",
+                "Launch Ollama, install the chat model and update the list.",
             )
         }
         self.levels(ui);
     }
     fn levels(&mut self, ui: &mut Ui) {
         card().show(ui,|ui|{
-            ui.set_width(ui.available_width());ui.label(bold("Уровень рассуждения",18.));
+            ui.set_width(ui.available_width());ui.label(bold("Level of reasoning",18.));
             ui.horizontal_wrapped(|ui|{
                 for (i,l) in worker::LEVELS.iter().enumerate(){self.dirty|=ui.selectable_value(&mut self.s.level,i,*l).changed()}
             });
-            sub(ui,["Автоматический выбор по длине и типу запроса.","Короткий ответ, до 1024 токенов.","Стандартный ответ, до 3072 токенов.","Проверка условий и крайних случаев, до 5120 токенов.","Два прохода. Модель проверяет и исправляет черновик."][self.s.level]);
-            sub(ui,"Встроенное рассуждение зависит от модели. Простые действия выполняет программа без генерации.");
+            sub(ui,["Automatic selection based on request length and type.","Short answer, up to 1024 tokens.","Standard answer, up to 3072 tokens.","Check conditions and edge cases, up to 5120 tokens.","Two passes. The model checks and corrects the draft."][self.s.level]);
+            sub(ui,"The embedded reasoning is model dependent. Simple actions are performed by the program without generation.");
         });
     }
     fn settings(&mut self, ui: &mut Ui) {
-        intro(ui, "Настройки", "Параметры сохраняются на этом устройстве.");
+        intro(ui, "Settings", "The settings are saved on this device.");
         self.levels(ui);
         card().show(ui,|ui|{
-            ui.set_width(ui.available_width());ui.label(bold("Интерфейс",18.));
+            ui.set_width(ui.available_width());ui.label(bold("Interface",18.));
             ui.horizontal(|ui|{
                 for (i,s) in [(0.9,"90%"),(1.0,"100%"),(1.1,"110%"),(1.2,"120%")]{
                     if ui.selectable_value(&mut self.s.size,i,s).changed(){ui.ctx().set_zoom_factor(i);self.dirty=true}
                 }
             });
-            sub(ui,"Ctrl + N    Новый чат      •      Enter    Отправить      •      Shift + Enter    Новая строка      •      Esc    Стоп");
+            sub(ui,"Ctrl + N New chat • Enter Send • Shift + Enter New line • Esc Stop");
         });
         card().show(ui,|ui|{
-            ui.set_width(ui.available_width());ui.label(bold("История и перенос",18.));
-            sub(ui,format!("Данные Rust-версии хранятся в {}",store::home().display()));
-            sub(ui,"Импортирует текст чатов из файла data\\nexus.db. Исходная база открывается только для чтения. Вложения и настройки остаются в старой версии.");
-            if ui.add_enabled(self.task.is_none(),Button::new("Импортировать чаты")).clicked()&& let Some(db)=rfd::FileDialog::new().add_filter("SQLite",&["db","sqlite","sqlite3"]).pick_file(){
-                match self.s.import(&db){Ok(n)=>{self.active=self.active.map(|i|i+n);self.note=format!("Импортировано чатов: {n}");self.dirty=true},Err(e)=>self.note=e.to_string()}
+            ui.set_width(ui.available_width());ui.label(bold("History and transfer",18.));
+            sub(ui,format!("Rust version data is stored in {}",store::home().display()));
+            sub(ui,"Imports chat text from the data\\nexus.db file. The source database is opened read-only. Attachments and settings remain in the old version.");
+            if ui.add_enabled(self.task.is_none(),Button::new("Import chats")).clicked()&& let Some(db)=rfd::FileDialog::new().add_filter("SQLite",&["db","sqlite","sqlite3"]).pick_file(){
+                match self.s.import(&db){Ok(n)=>{self.active=self.active.map(|i|i+n);self.note=format!("Imported chats: {n}");self.dirty=true},Err(e)=>self.note=e.to_string()}
             }
         });
     }
@@ -768,19 +768,19 @@ impl eframe::App for Studio {
                                     .map(|i| {
                                         self.s.chats[i].title.chars().take(28).collect::<String>()
                                     })
-                                    .unwrap_or("Новый чат".into()),
+                                    .unwrap_or("New chat".into()),
                             )
                             .color(MUTED),
                         );
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if icon(ui, '\u{e713}', "Настройки") {
+                        if icon(ui, '\u{e713}', "Settings") {
                             self.page = Page::Settings
                         }
                         if self.page == Page::Chat
                             && let Some(i) = self.active
                             && self.task.is_none()
-                            && icon(ui, '\u{e74d}', "Удалить этот чат")
+                            && icon(ui, '\u{e74d}', "Delete this chat")
                         {
                             self.pending = Some(Pending::Delete(i))
                         }
@@ -789,7 +789,7 @@ impl eframe::App for Studio {
                                 .add(
                                     Button::new(
                                         RichText::new(if self.s.model.is_empty() {
-                                            "Выбрать модель"
+                                            "Select model"
                                         } else {
                                             &self.s.model
                                         })
@@ -817,11 +817,11 @@ impl eframe::App for Studio {
                         if let Some(t) = &self.task {
                             ui.spinner();
                             ui.label(&t.status);
-                            if ui.button("Остановить").clicked() {
+                            if ui.button("Stop").clicked() {
                                 self.cancel()
                             }
                         } else {
-                            if icon(ui, '\u{e711}', "Закрыть") {
+                            if icon(ui, '\u{e711}', "Close") {
                                 self.note.clear()
                             }
                             ui.add(Label::new(RichText::new(&self.note).color(GOLD)).truncate())

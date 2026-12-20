@@ -38,7 +38,7 @@ The result is stored according to the model digest: after updating the model, th
 
 ## Working folder
 
-- Chat without a project: `data/files/<id чата>` (the “Everything in ZIP” button downloads it).
+- Chat without a project: `data/files/<chat id>` (the “Everything in ZIP” button downloads it).
 - Chat linked to the project (switch 🔧 under the input field → “Working folder”): project folder.
 - All paths are checked: `..`, absolute paths, links (symlink/junction) outside and calls outside the folder are rejected.
 

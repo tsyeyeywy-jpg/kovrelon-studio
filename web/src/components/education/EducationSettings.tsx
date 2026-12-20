@@ -93,7 +93,7 @@ export function GoogleConnect({ st, onChange }: { st: EduStatus; onChange: () =>
       <button className="btn" onClick={() => void saveSecret()}>{secret.trim() ? 'Keep a secret' : g.hasSecret ? 'Delete secret' : 'The secret is not set'}</button>
       <div className="text-[11px] text-faint">Requested scope: {g.scopes.join(', ')}. Gmail, full Drive and assignment submission are not requested.</div>
       {g.grantedScope && <div className="text-[11px] text-muted">Google returned: {g.grantedScope}</div>}
-      {flow && <div className="text-xs">I'm waiting for Google's response to {flow.url.startsWith('https://accounts.google.com') ? 'accounts.google.com' : 'login page'}. <a className="text-cyan underline" href={flow.url} target="_blank" rel="noreferrer">Open entrance</a> · <button className="underline" onClick={() => void api.educationGoogleCancel(flow.id).then(() => setFlow(null))}>Cancel</button></div>}
+      {flow && <div className="text-xs">Waiting for Google's response from {flow.url.startsWith('https://accounts.google.com') ? 'accounts.google.com' : 'the sign-in page'}. <a className="text-cyan underline" href={flow.url} target="_blank" rel="noreferrer">Open sign-in page</a> · <button className="underline" onClick={() => void api.educationGoogleCancel(flow.id).then(() => setFlow(null))}>Cancel</button></div>}
     </div>
   );
 }

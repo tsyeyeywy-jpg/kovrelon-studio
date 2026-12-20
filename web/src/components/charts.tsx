@@ -209,7 +209,7 @@ export function Histogram({ bins, color = SERIES[0]!, label, height = 150 }: { b
       </svg>
       {hi !== null && (
         <div className="pointer-events-none absolute z-10 rounded-md border border-line bg-raised px-2 py-1.5 text-[11px] shadow-lg" style={{ left: Math.min(m.l + hi * bw + 10, width - 160), top: 10 }}>
-          <div className="font-semibold text-text">{pct[hi]!.toFixed(2)}% · {bins[hi]!.count} personnel</div>
+          <div className="font-semibold text-text">{pct[hi]!.toFixed(2)}% · {bins[hi]!.count} frames</div>
           <div className="text-muted">{bins[hi]!.fromMs.toFixed(2)}–{bins[hi]!.toMs.toFixed(2)} ms</div>
         </div>
       )}

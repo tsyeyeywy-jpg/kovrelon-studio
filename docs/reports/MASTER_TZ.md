@@ -100,5 +100,5 @@ npm test
 npm run build
 .\STOP_KOVRELON.cmd
 npm start --prefix desktop
-BUILD_DESKTOP_APP.cmd     (только когда окно приложения закрыто)
+BUILD_DESKTOP_APP.cmd     (only when the application window is closed)
 ```

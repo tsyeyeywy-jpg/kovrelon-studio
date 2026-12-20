@@ -10,7 +10,7 @@ What has been done: window and browser management has been rewritten at the leve
 |---|---|---|
 | Model confuses window numbers | `computer_open_window(window: N)` took `s.windows[N]`, and `s.windows` was overwritten after startup (`s.windows = found.now`, without filter and in a different order) and after each action (`s.windows = nowWins`). In addition, EnumWindows follows a z-order, and it changes with each change of focus | `WindowRegistry`: Each window has a constant id `wN`, bound to the HWND **and** PID. Before each action, the window is checked again (`helper.info`); if HWND is occupied by another process, the action is canceled. Line numbers are no longer used |
 | Outdated list of windows | Conclusion `computer_status` and `s.windows` diverged (see above) | The list is always synchronized with the registry; id from old output remains true while the window is open |
-| Edge opens instead of Chrome | `computer_launch(url)` opened the address through `Process.Start(url)`, that is, in the default browser (on Windows 11 this is usually Edge). The browser that the user named was not taken into account anywhere | Browser detection module: StartMenuInternet registry, App Paths, known folders, default ProgId, running processes. The browser named in the message (`хром`, `гугл хром`, `edge`, `фаерфокс`...) is saved in task state. The address opens as a tab in an **window of this browser that is already open**. If the browser is not running, its exe starts. If it is not installed, the agent honestly reports this, another browser does not open |
+| Edge opens instead of Chrome | `computer_launch(url)` opened the address through `Process.Start(url)`, that is, in the default browser (on Windows 11 this is usually Edge). The browser that the user named was not taken into account anywhere | Browser detection module: StartMenuInternet registry, App Paths, known folders, default ProgId, running processes. The browser named in the message (`chrome`, `Google Chrome`, `edge`, `Firefox`...) is saved in task state. The address opens as a tab in an **window of this browser that is already open**. If the browser is not running, its exe starts. If it is not installed, the agent honestly reports this, another browser does not open |
 | The browser opens and closes immediately | There is no call in the code that would close the browser itself. Three plausible paths have been found. 1) Ctrl+Shift+W and Ctrl+F4 were considered “normal” keys and closed the window or tab without asking. 2) The "Close" and "Close Tab" buttons were a "normal" click. 3) The window title buttons were included in the list of elements, and the small model, having mixed up the #id, could click “Close” | Ctrl+W, Ctrl+F4, Ctrl+Shift+W and Ctrl+Shift+Q, as well as the “Close” and “Turn in” buttons require confirmation. Alt+F4 is still disabled. For browser windows, the title buttons are not included in the list. If the window was closed after an action, the report names that action. **Not playable on live PC; if REAL_BENCHMARK shows FAIL in TEST 15, the reason is different** |
 | The model does not understand what to do next | Each round, the model reread the entire story: complete lists of elements from all previous steps, without a goal and without what has already been completed | `TaskState`: goal, plan, verified milestones, window, tab, URL, last action, errors. A compact block “Task STATE” (up to ~900 characters) is attached to the most recent observation. Old observations are reduced to the first lines (`compactComputerHistory`) |
 | Repeats the same reasoning | Nothing interrupted the looping flow | During the stream, the stream is checked for repetitions (`repetitive`: one phrase 3 times or block repeat). The round ends, the model receives a fresh state and the instruction “one action”. No more than 2 times, then a fair stop. `thinking: auto` mode: the model reasons at the first step and after an error, normal steps go without reasoning (for models where `think:false` works) |
@@ -25,16 +25,16 @@ What has been done: window and browser management has been rewritten at the leve
 
 ```
 server/src/cu/
-  windowRegistry.ts  стабильные id окон (HWND + PID + exe + класс), проверка перед действием
-  browsers.ts        какой браузер просил пользователь, какое окно ему принадлежит, URL-политика
-  taskState.ts       состояние задачи и фазы агента (Idle … Failed)
-  antiLoop.ts        защита от циклов на реальных действиях + детектор повторов в стриме
-  chatComputer.ts    инструменты computer_* / browser_* / task_*, политика, проверка каждого действия
-  helper.ts          мост к нативному помощнику (новые команды)
-server/assets/cu/NexusCu.cs   нативный помощник (C# 5, UI Automation, SendInput, PrintWindow)
-server/src/services/chatTools.ts  агентный цикл: автопродолжение, состояние, сжатие, обрыв повторов
-desktop/src/main.mjs, overlay.html  панель не мешает кликам, подсветка цели, передача Esc
-web/src/components/computer/*      живая панель задачи, новые настройки
+  windowRegistry.ts  stable window IDs (HWND + PID + exe + class), checked before acting
+  browsers.ts        requested browser, associated window, URL policy
+  taskState.ts       task state and agent phases (Idle … Failed)
+  antiLoop.ts        loop protection for actual actions and repeated stream output
+  chatComputer.ts    computer_* / browser_* / task_* tools, policy, action verification
+  helper.ts          bridge to the native helper (new commands)
+server/assets/cu/NexusCu.cs   native helper (C# 5, UI Automation, SendInput, PrintWindow)
+server/src/services/chatTools.ts  agent loop: auto continuation, state, compaction, repetition guard
+desktop/src/main.mjs, overlay.html  panel click through, target highlight, Esc handling
+web/src/components/computer/*      live task panel and settings
 ```
 
 ### Tools

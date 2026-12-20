@@ -16,13 +16,13 @@ Nothing gets installed without clicking "Install". The extension itself cannot g
 {
   "format": "nexus-skill",
   "id": "shader-review",
-  "name": "Ревью шейдеров",
+  "name": "Shader review",
   "version": "1.0.0",
-  "author": "Ваше имя",
-  "description": "Проверяет HLSL на типичные ошибки",
+  "author": "Your name",
+  "description": "Checks HLSL for common errors",
   "minAppVersion": "0.8.0",
   "permissions": ["read_file", "list_files", "search_files"],
-  "instructions": "Ты проверяешь HLSL-шейдеры. Сначала прочитай файлы..."
+  "instructions": "You review HLSL shaders. Read the files first..."
 }
 ```
 
@@ -30,14 +30,14 @@ Nothing gets installed without clicking "Install". The extension itself cannot g
 ```markdown
 ---
 format: nexus-skill
-name: Ревью шейдеров
+name: Shader review
 version: 1.0.0
-author: Ваше имя
+author: Your name
 minAppVersion: 0.8.0
 permissions: [read_file, list_files, search_files]
 ---
-# Ревью шейдеров
-Ты проверяешь HLSL-шейдеры...
+# Shader review
+You review HLSL shaders...
 ```
 
 The file without `format: nexus-skill` is also readable (like the old “skill-instruction”), but with a warning that the version and compatibility are not specified.

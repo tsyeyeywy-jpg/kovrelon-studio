@@ -67,7 +67,7 @@ impl Window {
         let hwnd = self.handle as HWND;
         if describe(hwnd).as_ref() != Some(self) {
             return Err(
-                "Окно или вкладка изменились. Обновите список и выберите окно заново.".into(),
+                "The window or tab has changed. Refresh the list and select the window again.".into(),
             );
         }
         Ok(hwnd)
@@ -86,18 +86,18 @@ impl Window {
                 std::thread::sleep(std::time::Duration::from_millis(40));
             }
         }
-        Err("Не удалось подтвердить фокус. Ничего не введено.".into())
+        Err("Failed to confirm focus. Nothing entered.".into())
     }
     pub fn click(&self, original: &image::RgbImage, point: [f32; 2]) -> Result<String, String> {
         if !point.iter().all(|v| (0.0..1.0).contains(v)) {
-            return Err("Точка вне окна".into());
+            return Err("Point outside the window".into());
         }
         let hwnd = self.focus()?;
         let latest = self.capture()?;
         let (w, h) = original.dimensions();
         let (x, y) = ((point[0] * w as f32) as u32, (point[1] * h as f32) as u32);
         if !same_target(original, &latest, x, y) {
-            return Err("Область клика изменилась. Сделайте новый снимок.".into());
+            return Err("The click area has changed. Take a new photo.".into());
         }
         unsafe {
             let mut rect: RECT = zeroed();
@@ -105,14 +105,14 @@ impl Window {
                 || rect.right - rect.left != w as i32
                 || rect.bottom - rect.top != h as i32
             {
-                return Err("Размер окна изменился".into());
+                return Err("The window size has changed".into());
             }
             let pt = POINT {
                 x: rect.left + x as i32,
                 y: rect.top + y as i32,
             };
             if GetAncestor(WindowFromPoint(pt), GA_ROOT) != hwnd || SetCursorPos(pt.x, pt.y) == 0 {
-                return Err("Цель перекрыта другим окном".into());
+                return Err("The target is blocked by another window".into());
             }
             let mut at: POINT = zeroed();
             if GetCursorPos(&mut at) == 0
@@ -124,7 +124,7 @@ impl Window {
                     .iter()
                     .any(|k| GetAsyncKeyState(*k as i32) < 0)
             {
-                return Err("Фокус или положение курсора изменились. Клик отменён.".into());
+                return Err("The focus or cursor position has changed. Click cancelled.".into());
             }
             let inputs = [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP].map(|flags| INPUT {
                 r#type: INPUT_MOUSE,
@@ -136,10 +136,10 @@ impl Window {
                 },
             });
             if SendInput(2, inputs.as_ptr(), size_of::<INPUT>() as i32) != 2 {
-                return Err("Windows не подтвердила клик".into());
+                return Err("Windows did not confirm the click".into());
             }
         }
-        Ok("Клик передан. Сделайте новый снимок для проверки результата.".into())
+        Ok("Click transferred. Take a new photo to check the result.".into())
     }
     pub fn capture(&self) -> Result<image::RgbImage, String> {
         let h = self.checked()?;
@@ -147,15 +147,15 @@ impl Window {
         unsafe {
             let mut rect: RECT = zeroed();
             if IsIconic(h) != 0 || GetWindowRect(h, &mut rect) == 0 {
-                return Err("Сначала разверните окно".into());
+                return Err("First maximize the window".into());
             }
             let (w, hgt) = (rect.right - rect.left, rect.bottom - rect.top);
             if w < 2 || hgt < 2 || w as i64 * hgt as i64 > 20_000_000 {
-                return Err("Неподходящий размер окна".into());
+                return Err("Inappropriate window size".into());
             }
             let dc = GetDC(h);
             if dc.is_null() {
-                return Err("Окно недоступно".into());
+                return Err("Window not available".into());
             }
             let mem = CreateCompatibleDC(dc);
             let mut info: BITMAPINFO = zeroed();
@@ -191,7 +191,7 @@ impl Window {
             }
             ReleaseDC(h, dc);
             self.checked()?;
-            result.ok_or_else(|| "Окно не разрешило получить снимок или вернуло пустой кадр".into())
+            result.ok_or_else(|| "The window did not allow receiving a snapshot or returned an empty frame".into())
         }
     }
 }
@@ -239,7 +239,7 @@ fn send(w: &Window, inputs: &[INPUT]) -> Result<String, String> {
                 .iter()
                 .any(|k| GetAsyncKeyState(*k as i32) < 0)
         {
-            return Err("Проверьте фокус окна и отпустите клавиши-модификаторы".into());
+            return Err("Check window focus and release modifier keys".into());
         }
         if SendInput(
             inputs.len() as u32,
@@ -247,16 +247,16 @@ fn send(w: &Window, inputs: &[INPUT]) -> Result<String, String> {
             size_of::<INPUT>() as i32,
         ) != inputs.len() as u32
         {
-            return Err("Windows не подтвердила весь ввод. Проверьте окно перед повтором.".into());
+            return Err("Windows did not validate all input. Check the window before retrying.".into());
         }
     }
     Ok(format!(
-        "Windows приняла ввод для «{}». Проверьте результат в окне.",
+        "Windows accepted the input for \"{}\". Check the result in the window.",
         w.title
     ))
 }
 pub fn execute(a: &Action, target: Option<&Window>) -> Result<String, String> {
-    let window = || target.ok_or_else(|| "Выберите окно в разделе Computer Use".to_string());
+    let window = || target.ok_or_else(|| "Select the window under Computer Use".to_string());
     match a {
         Action::App(_) | Action::Site(_) => {
             let dest = match a {
@@ -269,7 +269,7 @@ pub fn execute(a: &Action, target: Option<&Window>) -> Result<String, String> {
                     }
                 }
                 Action::Site(url) => link(url)?,
-                _ => return Err("Приложение не в списке".into()),
+                _ => return Err("Application not listed".into()),
             };
             let utf: Vec<u16> = dest.encode_utf16().chain([0]).collect();
             let status = unsafe {
@@ -283,18 +283,18 @@ pub fn execute(a: &Action, target: Option<&Window>) -> Result<String, String> {
                 )
             } as isize;
             if status <= 32 {
-                return Err(format!("Windows не открыла адрес или программу ({status})"));
+                return Err(format!("Windows did not open the address or program ({status})"));
             }
             Ok(if matches!(a, Action::Site(_)) {
-                "Ссылка передана браузеру. Загрузку страницы и ввод кода проверьте в браузере."
+                "The link is sent to the browser. Check the page loading and entering the code in your browser."
             } else {
-                "Windows приняла команду запуска."
+                "Windows accepted the startup command."
             }
             .into())
         }
         Action::Focus => {
             window()?.focus()?;
-            Ok("Окно на переднем плане".into())
+            Ok("Window in the foreground".into())
         }
         Action::Page(down) => {
             let k = if *down { VK_NEXT } else { VK_PRIOR };
@@ -309,7 +309,7 @@ pub fn execute(a: &Action, target: Option<&Window>) -> Result<String, String> {
         Action::Type(text) => {
             if text.is_empty() || text.chars().any(char::is_control) || text.chars().count() > 1000
             {
-                return Err("Для ввода нужна одна строка до 1000 символов".into());
+                return Err("Entry requires one line of up to 1000 characters".into());
             }
             let events = text
                 .encode_utf16()
@@ -322,7 +322,7 @@ pub fn execute(a: &Action, target: Option<&Window>) -> Result<String, String> {
                 .collect::<Vec<_>>();
             send(window()?, &events)
         }
-        _ => Err("Действие недоступно".into()),
+        _ => Err("Action not available".into()),
     }
 }
 

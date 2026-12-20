@@ -394,7 +394,7 @@ function AnalyzeForm({ d, range, onStart }: { d: MediaDetail; range: { a: number
           <Sparkles size={13} /> Run analysis
         </button>
         <span className="text-xs text-faint">
-          ≈ {frameCount}{p.sceneDetect ? '+' : ''} personnel {useRange ? `in the range ${clock(range.a!)}–${clock(range.b!)}` : 'throughout the video'}. Time depends on model and GPU.
+          ≈ {frameCount}{p.sceneDetect ? '+' : ''} frames {useRange ? `in the range ${clock(range.a!)}–${clock(range.b!)}` : 'throughout the video'}. Time depends on the model and GPU.
         </span>
       </div>
       {p.gameplay && <div className="text-[11px] text-faint">Game FPS is not estimated from video: container frame rate reflects recording, not performance. For FPS, use Performance Lab with frametime logs.</div>}

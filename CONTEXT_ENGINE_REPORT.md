@@ -15,7 +15,7 @@ Both the TypeScript checks and the build failed with code 0. The final run yield
 ## How the context is selected
 
 1. `/api/show` → geometry: layers, KV heads (including array by layers), K/V head size, sliding window (for gemma3/gemma4 without a template in GGUF - every 6th layer is global, as in llama.cpp).
-2. KV cache = Σ by layers `kv_heads × (dK + dV) × ячейки × байт`; local layers are no larger than a window. KV type - from the setting (which is in `OLLAMA_KV_CACHE_TYPE` on the Ollama server).
+2. KV cache = Σ by layers `kv_heads × (dK + dV) × cells × bytes`; local layers are no larger than a window. KV type - from the setting (which is in `OLLAMA_KV_CACHE_TYPE` on the Ollama server).
 3. Computation buffers: 320 MiB + working lines; without Flash Attention (or “unknown”) - plus a KQ matrix of one layer `ctx × batch × heads × 4`.
 4. If weights + KV + buffers ≤ free VRAM (+ VRAM of loaded models that will be unloaded) − headroom → all on GPU, `num_gpu` is not sent.
 5. Otherwise, layers on GPU = ⌊(available − buffers) / (weight of layer + KV of layer)⌋, the rest is in RAM; if the CPU needs more than free RAM - reserve (3 GiB), the size is not available with an explanation.

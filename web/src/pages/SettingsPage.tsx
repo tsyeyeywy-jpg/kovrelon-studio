@@ -17,7 +17,7 @@ const HW: { id: NonNullable<Settings['hardwarePreset']>; label: string }[] = [
   { id: 'gpu-16gb', label: 'GPU 16 GB' },
   { id: 'gpu-24gb', label: 'GPU 24 GB' },
   { id: 'cpu-only', label: 'CPU only' },
-  { id: 'custom', label: 'Your VRAM volume' },
+  { id: 'custom', label: 'Custom VRAM amount' },
 ];
 
 const ACCENTS = ['#8b5cf6', '#22d3ee', '#6366f1', '#ec4899', '#10b981', '#f59e0b'];
@@ -96,7 +96,7 @@ export default function SettingsPage() {
           </Field>
         </div>
         <div className="card space-y-4 p-5">
-          <Field label="Equipment (for context and memory cues)" hint="This is a starting point, not a stop: the actual placement of the model is visible in the status bar after loading (GPU %).">
+          <Field label="Hardware (for context and memory estimates)" hint="This is an estimate, not a measurement. The status bar shows the model's actual GPU placement after loading.">
             <div className="flex gap-2">
               <select className="input" value={s.hardwarePreset ?? 'rtx3060-12gb'} onChange={(e) => setS({ ...s, hardwarePreset: e.target.value as Settings['hardwarePreset'] })}>
                 {HW.map((h) => <option key={h.id} value={h.id}>{h.label}</option>)}
@@ -272,7 +272,7 @@ function AppearanceCard({ s, setS }: { s: Settings; setS: (patch: Partial<Settin
   return (
     <div className="card space-y-4 p-5">
       <div className="text-sm font-medium">Registration</div>
-      <Field label="Set of flowers" hint="Changes the background and panels. “Paper” is a light option; the rest are dark. Changes are saved immediately.">
+      <Field label="Color scheme" hint="Changes the background and panels. Paper is light; the other schemes are dark. Changes are saved immediately.">
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => (
             <button key={p.id} className={`btn ${(s.themePreset ?? 'nexus') === p.id ? 'btn-primary' : ''}`} aria-pressed={(s.themePreset ?? 'nexus') === p.id} onClick={() => setS({ themePreset: p.id })}>

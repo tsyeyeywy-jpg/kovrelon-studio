@@ -103,7 +103,7 @@ export function ComputerSettings() {
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-[12.5px]"><span className="label mb-1 block">Actions for reply</span><input className="input h-9" type="number" min={1} max={200} value={cu.maxActions} onChange={(e) => void save({ maxActions: Math.max(1, Math.min(200, Number(e.target.value) || 1)) })} /></label>
         <label className="text-[12.5px]"><span className="label mb-1 block">Minutes per answer</span><input className="input h-9" type="number" min={1} max={120} value={cu.maxMinutes} onChange={(e) => void save({ maxMinutes: Math.max(1, Math.min(120, Number(e.target.value) || 1)) })} /></label>
-        <label className="text-[12.5px]"><span className="label mb-1 block">Repeats of the unsuccessful</span><input className="input h-9" type="number" min={0} max={5} value={cu.retries} onChange={(e) => void save({ retries: Math.max(0, Math.min(5, Number(e.target.value) || 0)) })} /></label>
+        <label className="text-[12.5px]"><span className="label mb-1 block">Retries after failure</span><input className="input h-9" type="number" min={0} max={5} value={cu.retries} onChange={(e) => void save({ retries: Math.max(0, Math.min(5, Number(e.target.value) || 0)) })} /></label>
       </div>
       <div>
         <div className="label mb-2">Screenshots and Memory</div>

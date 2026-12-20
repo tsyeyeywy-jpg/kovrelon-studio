@@ -57,8 +57,8 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "MIT License"
 !insertmacro MUI_UNPAGE_COMPONENTS
 !insertmacro MUI_UNPAGE_INSTFILES
 
-!insertmacro MUI_LANGUAGE "Russian"
 !insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "Russian"
 
 LangString RunApp ${LANG_RUSSIAN} "Запустить Kovrelon Studio"
 LangString RunApp ${LANG_ENGLISH} "Run Kovrelon Studio"
@@ -100,7 +100,7 @@ Section "$(SecApp)" SEC_APP
       ${If} $1 != "."
       ${AndIf} $1 != ".."
         FindClose $0
-        MessageBox MB_ICONSTOP|MB_OK "Выберите пустую папку для установки Kovrelon Studio."
+        MessageBox MB_ICONSTOP|MB_OK "Choose an empty folder to install Kovrelon Studio."
         Abort
       ${EndIf}
       FindNext $0 $1

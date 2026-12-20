@@ -52,7 +52,7 @@ export function TaskPlan({ items }: { items: Item[] }) {
   return <section aria-label="Task plan" className="my-3 overflow-hidden rounded-xl border border-line-soft bg-raised/30 text-[13px]">
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-raised">
       <ListChecks size={17} className="shrink-0 text-cyan" /><span className="font-medium">Plan</span>
-      <span aria-live="polite" className="shrink-0 tabular-nums text-muted">{done} from {items.length}</span>
+      <span aria-live="polite" className="shrink-0 tabular-nums text-muted">{done} of {items.length}</span>
       <span className="min-w-0 flex-1 truncate text-muted">{!open && active?.title}</span>
       <span className="flex w-16 gap-0.5" aria-hidden>{items.map((x,i) => <span key={i} className={'h-1 flex-1 rounded-full ' + (x.status === 'done' ? 'bg-ok' : x.status === 'active' ? 'bg-cyan' : 'bg-faint/30')} />)}</span>
       <ChevronDown size={15} className={'text-muted transition-transform ' + (open ? '' : '-rotate-90')} />

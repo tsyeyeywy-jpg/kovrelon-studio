@@ -5,7 +5,7 @@ The **Plugins** section opens the built-in directory. The search works by name a
 ## How to run
 
 1. Select the plugin, check the version, rights and list of operations, click **Install** and confirm.
-2. Enable the plugin separately. In chat, select the local model with tools and enable tools. Write `/plugin line-editor Удали повторяющиеся строки и отсортируй список` and add the original lines.
+2. Enable the plugin separately. In chat, select the local model with tools and enable tools. Write `/plugin line-editor Remove duplicate lines and sort the list` and add the original lines.
 3. Check the request in the card. The plugin only receives explicitly passed text. Each call requires confirmation.
 4. After updating, check the new version and re-enable the plugin. **Rollback** restores one previous version and disables the plugin. **Delete** deletes both local versions after confirmation.
 
@@ -16,7 +16,7 @@ The **Plugins** section opens the built-in directory. The search works by name a
   "api": 1,
   "id": "line-numbers",
   "version": "1.0.0",
-  "description": "Пронумеровать строки",
+  "description": "Number the lines",
   "permissions": ["text:input"],
   "dependencies": [],
   "operations": ["number"]
@@ -35,6 +35,6 @@ The catalog is included in the assembly. For your own source, manual import is u
 | dependencies | Up to 8 objects of the form `{"id":"line-editor","version":"1.1.0"}`. Need accurate versions and no loops |
 | operations | 1–6 operations from `trim`, `deduplicate`, `sort`, `number`, `json`, `uppercase`, `lowercase`, `count` |
 
-Input - object `{"text":"строка"}`, limit 16000 characters. The API does not have a JavaScript loader, network requests, executable installation scripts, disk access, or system calls. The interpreter is limited to a list of transformations and runs inside the server. Call errors are handled in the tool loop. There is no separate process for plugins.
+Input - object `{"text":"line"}`, limit 16000 characters. The API does not have a JavaScript loader, network requests, executable installation scripts, disk access, or system calls. The interpreter is limited to a list of transformations and runs inside the server. Call errors are handled in the tool loop. There is no separate process for plugins.
 
 The `plugins-v1.json` store contains active and previous packages, hashes, statuses and 128 audit events. It is updated through a temporary file and rename after checking the packages. If the API version is incompatible, the hash is incorrect, or the dependencies are broken, the replacement is rejected. The repository read failure is blocked by the plugin manager until the file is fixed. The rest of the interface can work.

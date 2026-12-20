@@ -18,7 +18,7 @@
 To build the project from sources, run `INSTALL_KOVRELON.cmd --dev`: dev dependencies will be installed and `npm run build` will be executed.
 
 ## Where the data is stored
-Everything is in `<папка Kovrelon>\data\`:
+Everything is in `<Kovrelon folder>\data\`:
 | Path | What's there |
 |---|---|
 | `nexus.db` | SQLite: chats, messages, settings, overriding model capabilities |

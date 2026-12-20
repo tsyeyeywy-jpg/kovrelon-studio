@@ -260,21 +260,21 @@ pub fn hero(ui: &mut Ui) {
     p.text(
         r.left_top() + vec2(1., 19.),
         Align2::LEFT_TOP,
-        "ЛОКАЛЬНЫЙ  АССИСТЕНТ",
+        "LOCAL ASSISTANT",
         FontId::new(12., family("bold")),
         MINT,
     );
     p.text(
         r.left_top() + vec2(0., 40.),
         Align2::LEFT_TOP,
-        "С чего начнём?",
+        "Where do we start?",
         FontId::new(if w > 650. { 37. } else { 30. }, family("bold")),
         FG,
     );
     p.text(
         r.left_top() + vec2(1., 96.),
         Align2::LEFT_TOP,
-        "Задайте вопрос или выберите инструмент",
+        "Ask a question or select a tool",
         FontId::proportional(if w > 650. { 15. } else { 13. }),
         MUTED,
     );

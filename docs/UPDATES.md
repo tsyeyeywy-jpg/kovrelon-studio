@@ -13,7 +13,7 @@ Checking for updates is **disabled by default**. Enabled in “Settings → Netw
 The Kovrelon installer is not signed with a developer certificate. Windows SmartScreen will show "Windows has protected your PC": Click "More details" → "Run anyway" only if the file was downloaded from your repository and the SHA-256 sum matches. Kovrelon does not bypass or disable SmartScreen.
 
 ## For release
-For each release, attach `SHA256SUMS.txt` (format `sha256sum`: `<сумма>  <имя файла>`). Build 0.8 creates it next to zip, portable and installer.
+For each release, attach `SHA256SUMS.txt` (format `sha256sum`: `<checksum>  <filename>`). Build 0.8 creates it next to zip, portable and installer.
 
 ## Rollback
 The previous version can be installed using the installer from the old release. Backup copies of the database are located in `data\backups\`; recovery - “Settings → Backups”.

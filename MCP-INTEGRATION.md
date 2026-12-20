@@ -7,7 +7,7 @@ Kovrelon uses the official [TypeScript SDK, branch v1](https://github.com/modelc
 1. Open **MCP servers → Add server**. Insert a single JSON object or import a file. For multiple servers, repeat the import. Check the command, its arguments, variables, and program source.
 2. Save the configuration. The server will remain offline. Saving with the same ID replaces the settings and clears permissions.
 3. Click **Enable**, then **Check** and confirm launch. The stdio check runs the program with the rights of the current user. Use proven commands and absolute paths. Node.js for example should be available in PATH.
-4. Open the diagrams of the found tools. Select only the required checkboxes. In a new chat with a local model that supports tools, enable tools and write `/mcp local Вызови echo с текстом Привет`. Check the passed arguments in the confirmation card.
+4. Open the diagrams of the found tools. Select only the required checkboxes. In a new chat with a local model that supports tools, enable tools and write `/mcp local Call echo with the text Hello`. Check the passed arguments in the confirmation card.
 5. To reconnect, select **Restart**. When starting Studio again, the saved connection must be checked again. Shutting down closes the transport. Deleting removes settings and secrets from the current storage.
 
 ### Local example for project source folder

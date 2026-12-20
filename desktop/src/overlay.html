@@ -48,7 +48,7 @@
   document.body.className = role === 'panel' ? 'panel' : role === 'cursor' ? 'cursor' : 'border';
   let started = null;
   if (role === 'panel') {
-    document.body.innerHTML = '<div class="mark"></div><div class="meta"><div class="row"><span class="brand">Kovrelon</span><span class="phase" id="phase">Подключение</span><span class="time" id="time"></span></div><div class="op" id="op"></div></div><button id="pause" type="button">Пауза</button><button id="hand" type="button">Вернуть управление</button><button id="stop" class="stop" type="button">Стоп</button>';
+    document.body.innerHTML = '<div class="mark"></div><div class="meta"><div class="row"><span class="brand">Kovrelon</span><span class="phase" id="phase">Connecting</span><span class="time" id="time"></span></div><div class="op" id="op"></div></div><button id="pause" type="button">Pause</button><button id="hand" type="button">Return control</button><button id="stop" class="stop" type="button">Stop</button>';
     const cmd = (name) => { if (window.cuOverlay) void window.cuOverlay.command(name); };
     document.getElementById('pause').onclick = () => cmd('toggle');
     document.getElementById('hand').onclick = () => cmd('user');
@@ -72,11 +72,11 @@
     document.documentElement.style.setProperty('--thick', thick + 'px');
     document.body.dataset.motion = s.motion === 'off' || s.motion === 'strong' ? s.motion : 'soft';
     const phase = document.getElementById('phase');
-    if (phase) phase.textContent = s.label || (s.paused ? 'Пауза' : 'Наблюдение');
+    if (phase) phase.textContent = s.label || (s.paused ? 'Paused' : 'Observing');
     const op = document.getElementById('op');
     if (op) op.textContent = s.op || s.title || '';
     const b = document.getElementById('pause');
-    if (b) b.textContent = s.paused ? 'Продолжить' : 'Пауза';
+    if (b) b.textContent = s.paused ? 'Continue' : 'Pause';
     started = Number.isFinite(Number(s.startedAt)) ? Number(s.startedAt) : null;
   };
   if (window.cuOverlay) window.cuOverlay.onState(onState);

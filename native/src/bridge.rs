@@ -29,7 +29,7 @@ fn dispatch(kind: &str) -> Result<Value, String> {
         "--quiz" => {
             let Some(p) = rfd::FileDialog::new()
                 .add_filter(
-                    "Тесты и документы",
+                    "Tests and documents",
                     &["txt", "md", "tsv", "pdf", "docx", "json"],
                 )
                 .pick_file()
@@ -44,17 +44,17 @@ fn dispatch(kind: &str) -> Result<Value, String> {
         }
         "--tests" => {
             let Some(dir) = rfd::FileDialog::new()
-                .set_title("Выберите папку доверенного проекта")
+                .set_title("Select the trusted project folder")
                 .pick_folder()
             else {
                 return Ok(Value::Null);
             };
             let runners = worker::runners(&dir);
             if runners.is_empty() {
-                return Err("Команды тестирования не найдены. Выберите корень проекта.".into());
+                return Err("No testing commands found. Select the project root.".into());
             }
             for runner in runners {
-                let ok=rfd::MessageDialog::new().set_title("Запуск тестов проекта").set_description(format!("{}\n{}\n\nБудет выполнен код этого проекта с вашими правами. Продолжить только для доверенной папки?",dir.display(),runner.label()))
+                let ok=rfd::MessageDialog::new().set_title("Running project tests").set_description(format!("{}\n{}\n\nThe code of this project will be executed with your rights. Continue only for trusted folder?",dir.display(),runner.label()))
                     .set_buttons(rfd::MessageButtons::YesNoCancel).show();
                 match ok {
                     rfd::MessageDialogResult::No => continue,
@@ -77,7 +77,7 @@ fn dispatch(kind: &str) -> Result<Value, String> {
             }
             Ok(Value::Null)
         }
-        _ => Err("Неизвестное действие".into()),
+        _ => Err("Unknown action".into()),
     }
 }
 pub fn run() -> bool {

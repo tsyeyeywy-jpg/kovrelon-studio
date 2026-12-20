@@ -19,7 +19,7 @@ The files are **not signed** with a developer certificate. When you first start 
 - Otherwise, it starts its server (port 3210, or free if 3210 is occupied by another program) and when closed, stops it using a stop token; if the server has not completed within 5 seconds, it terminates the process.
 - **Ollama does not stop, restart or configure.** Models are not downloaded without your command.
 - Data: installed version - `%APPDATA%\Kovrelon Studio\data`, portable - `NexusData\data` next to exe. The folder can be changed (setting `dataDir` in `desktop.json`), valid after restart.
-- Logs: `<данные>\logs\desktop.log` and `server.log`.
+- Logs: `<data>\logs\desktop.log` and `server.log`.
 
 ## Window capabilities
 

@@ -470,7 +470,7 @@ function SessionView({ id, so, onChanged, onDeleted }: { id: string; so: Stutter
         </button>
       </div>
       <div className="text-[11px] text-faint">
-        {d.meta.originalName} format {d.meta.format}{d.meta.column && `, column "${d.meta.column}»`} units {d.meta.unit}{d.meta.unitDetected && ' (detected automatically)'} · {s.frames.toLocaleString()} personnel for {s.durationS.toFixed(1)} with
+        {d.meta.originalName} format {d.meta.format}{d.meta.column && `, column "${d.meta.column}»`} units {d.meta.unit}{d.meta.unitDetected && ' (detected automatically)'} · {s.frames.toLocaleString()} frames for {s.durationS.toFixed(1)} s
         {d.meta.notes.map((n) => <div key={n}>• {n}</div>)}
       </div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-5">

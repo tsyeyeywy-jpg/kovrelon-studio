@@ -13,7 +13,7 @@ function useNative() {
   return ready;
 }
 type Site = [string,string];
-const SITES: Site[] = [['To Lesson','https://naurok.com.ua/test/join'],['Vseosvita','https://vseosvita.ua/go'],['Classroom','https://classroom.google.com/'],['Google Forms','https://forms.google.com/']];
+const SITES: Site[] = [['Na Urok','https://naurok.com.ua/test/join'],['Vseosvita','https://vseosvita.ua/go'],['Classroom','https://classroom.google.com/'],['Google Forms','https://forms.google.com/']];
 function favorites():Site[] {
   try {
     const saved=JSON.parse(localStorage.getItem('kovrelon.test-sites') ?? '[]');
@@ -118,7 +118,7 @@ export function NativePanel({kind}:{kind:'tests'|'computer'|'quiz'}){
     <section className="studio-native"><Icon size={21} className="text-accent"/><div><strong>{title}</strong><p>{description}</p></div><button disabled={busy} onClick={()=>void run()} className="btn btn-primary">{busy?'In progress...':action}<ArrowUpRight size={15}/></button></section>
     {name&&<section className="card mb-4 space-y-3 p-5">
       <div className="flex items-center gap-2"><strong className="flex-1 truncate">{name}</strong><button className="icon-btn" title="Close" onClick={()=>setName('')}><X size={15}/></button></div>
-      {output&&<><pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-code p-4 text-xs">{output}</pre><button className="btn" onClick={()=>void openEducationChat({text:(kind==='quiz'?'Explain the tasks in the document and suggest practice questions.':'Analyze test results and suggest corrections.')+'\n'+(kind==='tests'?output.slice(-6000):output.slice(0,6000))})}>Disassemble in chat</button></>}
+      {output&&<><pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-code p-4 text-xs">{output}</pre><button className="btn" onClick={()=>void openEducationChat({text:(kind==='quiz'?'Explain the tasks in the document and suggest practice questions.':'Analyze test results and suggest corrections.')+'\n'+(kind==='tests'?output.slice(-6000):output.slice(0,6000))})}>Discuss in chat</button></>}
       {qs.map((q,i)=><div key={i} className="space-y-2 rounded-xl bg-raised p-4 text-sm"><strong>{i+1}. {q.prompt}</strong>
         {q.choices.length?q.choices.map(c=><label key={c} className="flex items-center gap-2"><input type="radio" disabled={graded} checked={given[i]===c} onChange={()=>answer(x=>Object.assign([...x],{[i]:c}))}/>{c}</label>):<input disabled={graded} className="input w-full" placeholder="Your answer" value={given[i]??''} onChange={e=>answer(Object.assign([...given],{[i]:e.target.value}))}/>}
         {graded&&<p className={correct(i)?'text-ok':'text-warn'}>{correct(i)?'That\'s right':`The correct answer is ${q.answer}`}</p>}

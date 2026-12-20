@@ -3,7 +3,7 @@ use std::{fs, io::Read, path::Path};
 
 pub fn read(path: &Path) -> Result<String, String> {
     if fs::metadata(path).map_err(|e| e.to_string())?.len() > 20 * 1024 * 1024 {
-        return Err("Максимальный размер файла 20 МБ".into());
+        return Err("Maximum file size 20 MB".into());
     }
     let txt = match path
         .extension()
@@ -23,7 +23,7 @@ pub fn read(path: &Path) -> Result<String, String> {
                 .read_to_string(&mut xml)
                 .map_err(|e| e.to_string())?;
             if xml.len() > 16_000_000 {
-                return Err("Слишком большой документ".into());
+                return Err("The document is too big".into());
             }
             use quick_xml::{Reader, events::Event};
             let mut reader = Reader::from_str(&xml);
@@ -39,14 +39,14 @@ pub fn read(path: &Path) -> Result<String, String> {
             }
             text
         }
-        _ => fs::read_to_string(path).map_err(|_| "Нужен текстовый файл UTF-8, PDF или DOCX")?,
+        _ => fs::read_to_string(path).map_err(|_| "Requires UTF-8, PDF or DOCX text file")?,
     };
     let t = txt.trim_start_matches('\u{feff}').trim();
     if t.is_empty() {
-        return Err("В файле нет текста. Для скана нужно распознавание.".into());
+        return Err("There is no text in the file. The scan requires recognition.".into());
     }
     if t.len() > 2_000_000 {
-        return Err("В документе больше 2 МБ текста. Разделите его на части.".into());
+        return Err("The document contains more than 2 MB of text. Divide it into parts.".into());
     }
     Ok(t.into())
 }
@@ -78,9 +78,9 @@ pub fn questions(text: &str) -> Result<Vec<Question>, String> {
             .get("questions")
             .unwrap_or(&doc)
             .as_array()
-            .ok_or("Нужен массив questions")?;
+            .ok_or("We need an array of questions")?;
         for (i, q) in list.iter().enumerate() {
-            let error = || format!("Проверьте текст, варианты и ключ вопроса №{}", i + 1);
+            let error = || format!("Check the text, options and question key No. {}", i + 1);
             let prompt = q
                 .get("prompt")
                 .or(q.get("question"))
@@ -92,7 +92,7 @@ pub fn questions(text: &str) -> Result<Vec<Question>, String> {
             let mut key = match answer {
                 Value::String(s) => s.trim().to_string(),
                 Value::Number(n) => n.to_string(),
-                Value::Bool(b) => if *b { "Да" } else { "Нет" }.into(),
+                Value::Bool(b) => if *b { "Yes" } else { "No" }.into(),
                 _ => return Err(error()),
             };
             if let Some(arr) = q.get("choices").and_then(Value::as_array) {
@@ -123,7 +123,7 @@ pub fn questions(text: &str) -> Result<Vec<Question>, String> {
                     return Err(error());
                 }
             } else if answer.is_boolean() {
-                choices = vec!["Да".into(), "Нет".into()]
+                choices = vec!["Yes".into(), "No".into()]
             }
             if key.is_empty() || prompt.is_empty() {
                 return Err(error());
@@ -141,7 +141,7 @@ pub fn questions(text: &str) -> Result<Vec<Question>, String> {
                 return Ok(vec![]);
             };
             if q.trim().is_empty() || a.trim().is_empty() {
-                return Err("После :: укажите ответ для проверки".into());
+                return Err("After :: indicate the answer for verification".into());
             }
             out.push(Question {
                 prompt: q.trim().into(),
@@ -151,7 +151,7 @@ pub fn questions(text: &str) -> Result<Vec<Question>, String> {
         }
     }
     if out.len() > 200 {
-        return Err("До 200 вопросов за один раз".into());
+        return Err("Up to 200 questions at a time".into());
     }
     Ok(out)
 }

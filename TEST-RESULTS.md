@@ -40,7 +40,7 @@ Additionally, the HTTP transport SDK was checked for loopback with Bearer and to
 
 ## End-to-end checks and real components
 
-- `cu5-loop.mock.test.ts` brings up the real application server. Sending `/desktop Открой YouTube` via messages and HTTP/SSE generation yielded one `computer_launch`, verified address, and `COMPLETED` without any additional request to the model. In this scenario, Ollama and Windows are replaced with test components.
+- `cu5-loop.mock.test.ts` brings up the real application server. Sending `/desktop Open YouTube` via messages and HTTP/SSE generation yielded one `computer_launch`, verified address, and `COMPLETED` without any additional request to the model. In this scenario, Ollama and Windows are replaced with test components.
 - `cu6.real.test.ts` uses a real local model `qwen3:4b`, a native tool call and a real execution loop. The task of opening YouTube URL in Chrome ended after one `browser_navigate`. The window and tabs are provided by FakeDesktop. The initial limit of 256 tokens resulted in running out of replays. For Qwen 3, the acceptable output within the budget has been increased, repeated runs are successful.
 - `ollama.real.test.ts` checks version, models, capabilities, streaming output, cancel, list of loaded models and image transfer. Vision tested with `gemma3:4b`.
 - Native Windows Assistant compiled and ran. The read-only check returned four windows and one monitor. Input was not sent to user applications.

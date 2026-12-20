@@ -29,7 +29,7 @@ try {
   assert.ok((await page.goto(url))?.ok(), 'Failed to load Studio');
   assert.ok((await created).ok(), 'Failed to create the initial chat');
   const input = page.locator('textarea:visible').first();
-  await input.fill('What date is today?');
+  await input.fill('Какая сегодня дата?');
   const before = new Date();
   await input.press('Enter');
   const reply = page.getByText(/Местное время —/).first();
@@ -40,11 +40,11 @@ try {
       .replace(/\s+/g, ' ').replace(/\.$/, '')
   )), 'Expected the local calendar date in chat');
   await page.locator('nav .nav-item').filter({ hasText: 'Computer Use' }).click();
-  await page.getByRole('button', { name: /^Поиск в Google/ }).click();
+  await page.getByRole('button', { name: /^Google Search/ }).click();
   const task = page.getByLabel('Task', { exact: true });
-  assert.match(await task.inputValue(), /Google.*сегодняшнюю дату/);
-  await page.getByRole('button', { name: /^Окна/ }).click();
-  assert.match(await task.inputValue(), /Перечисли открытые окна/);
+  assert.match(await task.inputValue(), /Google.*today's date/);
+  await page.getByRole('button', { name: /^Windows/ }).click();
+  assert.match(await task.inputValue(), /List open windows/);
   await page.setViewportSize({ width: 940, height: 700 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   console.log('PASS: date, Computer Use drafts and compact layout');

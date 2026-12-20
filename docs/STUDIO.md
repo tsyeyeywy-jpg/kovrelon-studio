@@ -19,7 +19,7 @@ Click "Open test" on the main page. There are Na Urok, Vseosvita, Classroom and 
 For self-test, select a TXT or MD file with one pair per line.
 
 ```text
-Столица Украины? :: Київ
+Capital of Ukraine? :: Kyiv
 2 + 2 :: 4
 ```
 

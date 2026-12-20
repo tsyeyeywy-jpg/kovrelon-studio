@@ -3,32 +3,32 @@
 ## Structure
 ```
 server/                 Node.js + TypeScript + Fastify
-  src/ollama/           нативный клиент Ollama: client, ndjson, capabilities (+ слой совместимости), errors, types
-  src/services/         conversations (SQLite), chat (генерация), models, settings, streams, prompts, diagnostics
-  src/routes/api.ts     HTTP API (zod-валидация, SSE)
-  src/security.ts       Host/Origin/CSRF-защита, CSP
-  src/db.ts             node:sqlite + миграции
-  test/unit/            автотесты (MOCK Ollama)
-  test/integration/     тесты на РЕАЛЬНОЙ Ollama
+  src/ollama/           native Ollama client: client, ndjson, capabilities (compatibility layer), errors, types
+  src/services/         conversations (SQLite), chat generation, models, settings, streams, prompts, diagnostics
+  src/routes/api.ts     HTTP API (Zod validation, SSE)
+  src/security.ts       Host/Origin/CSRF protection, CSP
+  src/db.ts             node:sqlite and migrations
+  test/unit/            unit tests (mock Ollama)
+  test/integration/     tests with a real Ollama instance
 web/                    React 19 + TypeScript + Vite + Tailwind 4
-  src/store.ts          состояние (zustand), стриминг с батчингом по кадрам
-  src/components/       чат, сообщения, Markdown, композер, просмотрщик, панели
-  src/pages/            модели, настройки, диагностика, изображения (lazy-loaded)
+  src/store.ts          state (Zustand), streaming with frame batching
+  src/components/       chat, messages, Markdown, composer, viewer, panels
+  src/pages/            models, settings, diagnostics, images (lazy loaded)
 ```
 
 ## Teams
 ```bash
-npm install              # все зависимости
+npm install              # all dependencies
 npm run build            # web → web/dist, server → server/dist
 npm start                # http://127.0.0.1:3210
-npm test                 # mock-тесты сервера и тесты веба
-npm run test:integration # реальная Ollama (OLLAMA_URL, NEXUS_TEST_MODEL, NEXUS_TEST_VISION_MODEL)
+npm test                 # server mock tests and web tests
+npm run test:integration # real Ollama (OLLAMA_URL, NEXUS_TEST_MODEL, NEXUS_TEST_VISION_MODEL)
 npm run typecheck
 ```
 Development mode with hot reload:
 ```bash
 NEXUS_DEV_ORIGINS=http://127.0.0.1:5173 npm run dev:server
-npm run dev:web          # http://127.0.0.1:5173, /api проксируется на 3210
+npm run dev:web          # http://127.0.0.1:5173, /api proxies to 3210
 ```
 
 ## API (briefly)

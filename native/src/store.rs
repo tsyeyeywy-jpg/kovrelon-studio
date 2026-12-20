@@ -39,8 +39,8 @@ impl Default for State {
     fn default() -> Self {
         Self{model:String::new(),level:0,chats:vec![],controls:true,online:true,tests:true,size:1.,
             skills:vec![
-                Skill{name:"Репетитор".into(),prompt:"Разбирай учебные вопросы по шагам, объясняй принцип на примере. Не выдумывай пропущенные условия. В конце дай задание для самопроверки.".into(),enabled:false},
-                Skill{name:"Ревью кода".into(),prompt:"Для ревью укажи конкретные ошибки, предложи минимальные исправления и тесты для проверки. Различай результаты запусков и предположения.".into(),enabled:false},
+                Skill{name:"Tutor".into(),prompt:"Go through the study questions step by step and explain the principle with an example. Don't make up missing terms. At the end, give a task for self-test.".into(),enabled:false},
+                Skill{name:"Code review".into(),prompt:"For the review, indicate specific errors, suggest minimal fixes and tests for verification. Distinguish between launch results and assumptions.".into(),enabled:false},
             ]}
     }
 }
